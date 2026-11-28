@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     diagnosis_engine_enabled: bool = True
     meeting_reminder_days: int = 3
     automation_email_enabled: bool = True
+    # Virgülle ayrılmış e-postalar: bu hesaplara sabah/gün sonu özeti gönderilmez
+    automation_email_exclude: str = ""
     company_email_domains: str = "behtechlabs.com"
 
     upload_dir: str = "uploads"

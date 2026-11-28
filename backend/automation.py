@@ -68,7 +68,13 @@ def collect_revenue_digest_lines(db: Session, user_id: int) -> list[str]:
 
 
 def _owner_users(db: Session) -> list[User]:
-    return db.query(User).filter(User.role == ROLE_OWNER).all()
+    excluded = {
+        email.strip().lower()
+        for email in settings.automation_email_exclude.split(",")
+        if email.strip()
+    }
+    owners = db.query(User).filter(User.role == ROLE_OWNER).all()
+    return [user for user in owners if (user.email or "").lower() not in excluded]
 
 
 def _automation_subject(kind: str) -> str:
