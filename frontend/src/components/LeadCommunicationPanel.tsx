@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Copy,
@@ -7,8 +7,11 @@ import {
   Mail,
   MessageCircle,
   Phone,
+  Save,
+  Trash2,
 } from 'lucide-react';
-import type { Lead, UserRole } from '../types';
+import type { CustomMessageTemplate, Lead, UserRole } from '../types';
+import { api } from '../api';
 import { useLocale } from '../i18n/locale';
 import {
   buildTemplateVars,
@@ -24,6 +27,17 @@ import {
 } from '../utils';
 import type { MessageTemplateId } from '../messageTemplates';
 import AiSuggestMessageButton from './ai/AiSuggestMessageButton';
+
+const CUSTOM_DRAFT_KEY = 'customMessageDraft';
+const CUSTOM_VARIABLES = ['hitap', 'yetkili', 'isletme_adi', 'sehir', 'personel_adi'] as const;
+
+function loadCustomDraft(): string {
+  try {
+    return localStorage.getItem(CUSTOM_DRAFT_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
 
 interface Props {
   leadId: number;
@@ -45,6 +59,13 @@ export default function LeadCommunicationPanel({
   const { app } = useLocale();
   const c = app.communication;
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [customDraft, setCustomDraft] = useState(loadCustomDraft);
+  const [savedTemplates, setSavedTemplates] = useState<CustomMessageTemplate[]>([]);
+  const [activeTemplateId, setActiveTemplateId] = useState<number | null>(null);
+  const [templateName, setTemplateName] = useState('');
+  const [templateBusy, setTemplateBusy] = useState(false);
+  const [templateNotice, setTemplateNotice] = useState<string | null>(null);
+  const customRef = useRef<HTMLTextAreaElement>(null);
   const [aiDrafts, setAiDrafts] = useState<Partial<Record<MessageTemplateId, string>>>({});
 
   const instagramUrl = lead.instagram ? toInstagramUrl(lead.instagram) : null;
@@ -79,6 +100,95 @@ export default function LeadCommunicationPanel({
       meeting: c.templateMeetingBody,
     },
   });
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getMessageTemplates()
+      .then((list) => {
+        if (!cancelled) setSavedTemplates(list);
+      })
+      .catch(() => {
+        /* şablon listesi alınamazsa yalnızca yerel taslak çalışır */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const flashNotice = (text: string) => {
+    setTemplateNotice(text);
+    window.setTimeout(() => setTemplateNotice(null), 2500);
+  };
+
+  const selectTemplate = (tpl: CustomMessageTemplate | null) => {
+    setActiveTemplateId(tpl ? tpl.id : null);
+    setTemplateName(tpl ? tpl.name : '');
+    if (tpl) updateCustomDraft(tpl.body);
+  };
+
+  const handleSaveTemplate = async () => {
+    const name = templateName.trim();
+    const body = customDraft.trim();
+    if (!name || !body) return;
+    setTemplateBusy(true);
+    try {
+      if (activeTemplateId !== null) {
+        const saved = await api.updateMessageTemplate(activeTemplateId, { name, body });
+        setSavedTemplates((prev) =>
+          prev.map((t) => (t.id === saved.id ? saved : t)).sort((a, b) => a.name.localeCompare(b.name, 'tr')),
+        );
+      } else {
+        const saved = await api.createMessageTemplate({ name, body });
+        setSavedTemplates((prev) => [...prev, saved].sort((a, b) => a.name.localeCompare(b.name, 'tr')));
+        setActiveTemplateId(saved.id);
+      }
+      flashNotice(c.templateSaved);
+    } catch {
+      flashNotice(c.templateSaveFailed);
+    } finally {
+      setTemplateBusy(false);
+    }
+  };
+
+  const handleDeleteTemplate = async (tpl: CustomMessageTemplate) => {
+    if (!window.confirm(c.templateDeleteConfirm)) return;
+    try {
+      await api.deleteMessageTemplate(tpl.id);
+      setSavedTemplates((prev) => prev.filter((t) => t.id !== tpl.id));
+      if (activeTemplateId === tpl.id) {
+        setActiveTemplateId(null);
+        setTemplateName('');
+      }
+      flashNotice(c.templateDeleted);
+    } catch {
+      flashNotice(c.templateSaveFailed);
+    }
+  };
+
+  const updateCustomDraft = (value: string) => {
+    setCustomDraft(value);
+    try {
+      localStorage.setItem(CUSTOM_DRAFT_KEY, value);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const insertVariable = (name: string) => {
+    const token = `{${name}}`;
+    const el = customRef.current;
+    const start = el?.selectionStart ?? customDraft.length;
+    const end = el?.selectionEnd ?? customDraft.length;
+    updateCustomDraft(customDraft.slice(0, start) + token + customDraft.slice(end));
+    window.requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(start + token.length, start + token.length);
+    });
+  };
+
+  const customMessage = fillMessageTemplate(customDraft, templateVars);
+  const waCustom = customMessage && phone ? toWhatsAppUrl(phone, customMessage) : null;
 
   const handleCopy = async (id: string, text: string) => {
     try {
@@ -159,6 +269,146 @@ export default function LeadCommunicationPanel({
       {!hasAnyChannel && (
         <p className="mt-2 text-xs text-surface-800/50">{c.unavailable}</p>
       )}
+
+      <div className="mt-4 rounded-xl border border-surface-200 bg-white p-4 sm:p-5">
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <p className="text-sm font-medium text-surface-900 sm:text-base">{c.customTitle}</p>
+          {customDraft ? (
+            <button
+              type="button"
+              onClick={() => updateCustomDraft('')}
+              className="inline-flex items-center gap-1 text-xs text-surface-800/60 hover:text-red-600"
+            >
+              <Trash2 size={14} />
+              {c.customClear}
+            </button>
+          ) : null}
+        </div>
+        <p className="mb-3 text-xs text-surface-800/55">{c.customHint}</p>
+        <div className="mb-3">
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-surface-800/45">
+            {c.savedTemplates}
+          </p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {savedTemplates.length === 0 ? (
+              <span className="text-xs text-surface-800/45">{c.templateNone}</span>
+            ) : (
+              savedTemplates.map((tpl) => (
+                <span
+                  key={tpl.id}
+                  className={`inline-flex items-center overflow-hidden rounded-full border text-xs font-medium ${
+                    activeTemplateId === tpl.id
+                      ? 'border-brand-500 bg-brand-100 text-brand-900'
+                      : 'border-surface-200 bg-surface-50 text-surface-800'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => selectTemplate(tpl)}
+                    className="px-2.5 py-1 hover:bg-brand-50"
+                  >
+                    {tpl.name}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteTemplate(tpl)}
+                    className="border-l border-surface-200 px-1.5 py-1 text-surface-800/50 hover:bg-red-50 hover:text-red-600"
+                    aria-label={`${c.customClear}: ${tpl.name}`}
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </span>
+              ))
+            )}
+            {activeTemplateId !== null ? (
+              <button
+                type="button"
+                onClick={() => selectTemplate(null)}
+                className="rounded-full border border-dashed border-surface-300 px-2.5 py-1 text-xs text-surface-800/60 hover:bg-surface-50"
+              >
+                + {c.templateNewDraft}
+              </button>
+            ) : null}
+          </div>
+        </div>
+        <textarea
+          ref={customRef}
+          value={customDraft}
+          onChange={(e) => updateCustomDraft(e.target.value)}
+          placeholder={c.customPlaceholder}
+          rows={5}
+          className="input-field w-full resize-y text-sm"
+        />
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-surface-800/45">
+            {c.customVariables}:
+          </span>
+          {CUSTOM_VARIABLES.map((name) => (
+            <button
+              key={name}
+              type="button"
+              onClick={() => insertVariable(name)}
+              className="rounded-full border border-brand-200 bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-800 hover:bg-brand-100"
+            >
+              {`{${name}}`}
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <input
+            type="text"
+            value={templateName}
+            maxLength={100}
+            onChange={(e) => setTemplateName(e.target.value)}
+            placeholder={c.templateNamePlaceholder}
+            className="input-field w-full text-sm sm:flex-1"
+          />
+          <button
+            type="button"
+            onClick={handleSaveTemplate}
+            disabled={templateBusy || !templateName.trim() || !customDraft.trim()}
+            className="btn-secondary min-h-[40px] justify-center gap-2 px-3 py-2 text-sm disabled:opacity-40 sm:min-h-0"
+          >
+            <Save size={16} />
+            {activeTemplateId !== null ? c.updateTemplate : c.saveTemplate}
+          </button>
+        </div>
+        {templateNotice ? (
+          <p className="mt-1.5 text-xs font-medium text-brand-700">{templateNotice}</p>
+        ) : null}
+        <div className="mt-3 rounded-xl border border-brand-200 bg-brand-50/60 p-4">
+          <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-brand-700">
+              {c.customPreview}
+            </p>
+            {customMessage ? (
+              <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() => handleCopy('custom', customMessage)}
+                  className="btn-secondary min-h-[40px] flex-1 justify-center gap-2 px-3 py-2 text-sm sm:min-h-0 sm:flex-none"
+                >
+                  {copiedId === 'custom' ? <Check size={16} /> : <Copy size={16} />}
+                  {copiedId === 'custom' ? c.copied : c.copy}
+                </button>
+                {waCustom ? (
+                  <button
+                    type="button"
+                    onClick={() => openExternal(waCustom)}
+                    className="btn-secondary min-h-[40px] flex-1 justify-center gap-2 px-3 py-2 text-sm sm:min-h-0 sm:flex-none"
+                  >
+                    <ExternalLink size={16} />
+                    {c.openWhatsApp}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+          <p className="whitespace-pre-wrap text-sm leading-relaxed text-surface-900/85">
+            {customMessage || <span className="text-surface-800/40">{c.customEmpty}</span>}
+          </p>
+        </div>
+      </div>
 
       <div className="mt-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">

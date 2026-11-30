@@ -123,6 +123,19 @@ class TagModel(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
 
+class CustomMessageTemplate(Base):
+    """Kullanıcıya özel, adlandırılmış mesaj şablonu ({hitap}, {isletme_adi} ... değişkenleri içerebilir)."""
+
+    __tablename__ = "custom_message_templates"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(100), nullable=False)
+    body = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
 class LeadTag(Base):
     __tablename__ = "lead_tags"
     __table_args__ = (UniqueConstraint("lead_id", "tag_id", name="uq_lead_tag"),)

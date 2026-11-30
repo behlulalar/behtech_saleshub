@@ -30,6 +30,7 @@ from config import settings
 from database import CategoryModel, EmailVerificationToken, Lead, LeadActivity, LeadAttachment, LeadRequest, LeadTag, PasswordResetToken, TagModel, User, get_db, init_db
 from ai.router import router as ai_router
 from intelligence.router import router as intelligence_router
+from message_templates import router as message_templates_router
 from intelligence.business_events import LEAD_CREATED, OFFER_SENT, TASK_COMPLETED, emit_business_event, emit_stage_change_if_needed
 from logging_config import log_event, setup_logging
 from app_timezone import local_today
@@ -186,6 +187,7 @@ app.add_middleware(
 
 app.include_router(ai_router, prefix="/api/ai", tags=["ai"])
 app.include_router(intelligence_router, prefix="/api/intelligence", tags=["intelligence"])
+app.include_router(message_templates_router, prefix="/api/message-templates", tags=["message-templates"])
 
 VALID_ICONS = {
     "pen-tool", "sparkles", "scissors", "building-2", "store", "heart",

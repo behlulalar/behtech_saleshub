@@ -1324,3 +1324,10 @@ export const EMPTY_CATEGORY: CategoryFormData = {
   icon: 'building-2',
   id: '',
 };
+
+export interface CustomMessageTemplate {
+  id: number;
+  name: string;
+  body: string;
+  updated_at: string;
+}

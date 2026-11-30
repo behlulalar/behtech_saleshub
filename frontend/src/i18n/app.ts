@@ -232,6 +232,24 @@ export interface AppCopy {
     templateDemoBody: string;
     templateMeetingBody: string;
     emailSubject: string;
+    customTitle: string;
+    customHint: string;
+    customPlaceholder: string;
+    customVariables: string;
+    customPreview: string;
+    customClear: string;
+    customEmpty: string;
+    savedTemplates: string;
+    saveTemplate: string;
+    updateTemplate: string;
+    templateNamePlaceholder: string;
+    templateSaved: string;
+    templateDeleted: string;
+    templateSaveFailed: string;
+    templateDeleteConfirm: string;
+    templateNone: string;
+    templateEditing: string;
+    templateNewDraft: string;
   };
   ai: {
     suggestButton: string;
@@ -989,6 +1007,24 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       templateMeetingBody:
         'Merhaba {yetkili}, {isletme_adi} için kısa bir online görüşme planlayabilir miyiz? Size en uygun gün ve saati yazarsanız hemen ayarlayalım.',
       emailSubject: '{isletme_adi} — BehTech Sales Hub',
+      customTitle: 'Kendi mesajını yaz',
+      customHint: 'Mesajı düzenle; değişkenler bu kişiye göre otomatik dolar. Yazdığın metin bir sonraki lead için de saklanır.',
+      customPlaceholder: 'Merhaba {hitap}, {isletme_adi} için…',
+      customVariables: 'Değişken ekle',
+      customPreview: 'Bu kişi için önizleme',
+      customClear: 'Temizle',
+      customEmpty: 'Önizleme için bir mesaj yaz',
+      savedTemplates: 'Kayıtlı şablonlarım',
+      saveTemplate: 'Şablon olarak kaydet',
+      updateTemplate: 'Şablonu güncelle',
+      templateNamePlaceholder: 'Şablon adı (örn. Fiyat teklifi)',
+      templateSaved: 'Şablon kaydedildi',
+      templateDeleted: 'Şablon silindi',
+      templateSaveFailed: 'Şablon kaydedilemedi',
+      templateDeleteConfirm: 'Bu şablon silinsin mi?',
+      templateNone: 'Henüz kayıtlı şablonun yok',
+      templateEditing: 'Düzenleniyor',
+      templateNewDraft: 'Yeni şablon',
     },
     ai: {
       suggestButton: 'AI öner',
@@ -1772,6 +1808,24 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       templateMeetingBody:
         'Hi {yetkili}, can we schedule a short online meeting for {isletme_adi}? Please share your preferred day and time.',
       emailSubject: '{isletme_adi} — BehTech Sales Hub',
+      customTitle: 'Write your own message',
+      customHint: 'Edit the message; variables are filled in for this contact automatically. Your text is kept for the next lead too.',
+      customPlaceholder: 'Hi {hitap}, regarding {isletme_adi}…',
+      customVariables: 'Insert variable',
+      customPreview: 'Preview for this contact',
+      customClear: 'Clear',
+      customEmpty: 'Type a message to see the preview',
+      savedTemplates: 'My saved templates',
+      saveTemplate: 'Save as template',
+      updateTemplate: 'Update template',
+      templateNamePlaceholder: 'Template name (e.g. Price offer)',
+      templateSaved: 'Template saved',
+      templateDeleted: 'Template deleted',
+      templateSaveFailed: 'Could not save template',
+      templateDeleteConfirm: 'Delete this template?',
+      templateNone: 'No saved templates yet',
+      templateEditing: 'Editing',
+      templateNewDraft: 'New template',
     },
     ai: {
       suggestButton: 'AI suggest',
