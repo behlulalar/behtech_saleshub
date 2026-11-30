@@ -196,6 +196,9 @@ export default function Dashboard({
             label={d.dailyContacts}
             value={safeData.gunluk_ozet!.toplam_iletisim ?? 0}
           />
+          <SummaryStat label={d.dailyDemoSent} value={safeData.gunluk_ozet!.aktivite?.demo ?? 0} />
+          <SummaryStat label={d.dailyOffers} value={safeData.gunluk_ozet!.aktivite?.teklif ?? 0} />
+          <SummaryStat label={d.dailyNegative} value={safeData.gunluk_ozet!.aktivite?.olumsuz ?? 0} />
           {safeData.gunluk_ozet!.satis_sayisi != null ? (
             <SummaryStat label={d.dailySales} value={safeData.gunluk_ozet!.satis_sayisi} />
           ) : null}
@@ -206,6 +209,21 @@ export default function Dashboard({
             />
           ) : null}
         </div>
+        {safeData.gunluk_ozet!.durum_toplam ? (
+          <div className="mt-4 border-t border-surface-100 pt-4">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-surface-800/45">
+              {d.totalsTitle}
+            </p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {Object.entries(safeData.gunluk_ozet!.durum_toplam).map(([status, count]) => (
+                <div key={status} className="flex items-center justify-between rounded-lg bg-surface-50 px-3 py-2">
+                  <StatusBadge durum={status} size="xs" />
+                  <span className="text-base font-semibold text-surface-900">{count}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
         {(safeData.gunluk_ozet!.kategori_iletisim?.length ?? 0) > 0 ? (
           <div className="mt-4 border-t border-surface-100 pt-4">
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-surface-800/45">

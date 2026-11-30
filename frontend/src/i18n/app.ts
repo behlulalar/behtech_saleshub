@@ -211,6 +211,11 @@ export interface AppCopy {
     dailyContactsByCategory: string;
     dailyContactsEmpty: string;
     contactCount: string;
+    dailyDemoSent: string;
+    dailyOffers: string;
+    dailyNegative: string;
+    totalsTitle: string;
+    totalsHint: string;
   };
   communication: {
     title: string;
@@ -978,10 +983,15 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       dailyNewCustomers: 'Yeni müşteri',
       dailySales: 'Satış',
       dailyRevenue: 'Gelir',
-      dailyContacts: 'İletişim',
+      dailyContacts: 'İletişime geçilen',
       dailyContactsByCategory: 'Kategori bazında bugünkü iletişim',
       dailyContactsEmpty: 'Bugün için kayıtlı iletişim yok. İlk mesaj tarihi veya aktivite ekleyin.',
       contactCount: 'kişi',
+      dailyDemoSent: 'Demo gönderilen',
+      dailyOffers: 'Teklif verilen',
+      dailyNegative: 'Olumsuz olan',
+      totalsTitle: 'Toplam (şu an bu durumda)',
+      totalsHint: 'Bugün yapılan işlemler üstte, o durumdaki toplam müşteri sayısı altta.',
     },
     communication: {
       title: 'İletişim Yönetimi',
@@ -1783,6 +1793,11 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       dailyContactsByCategory: 'Today’s contacts by category',
       dailyContactsEmpty: 'No contacts logged today. Add first message date or an activity.',
       contactCount: 'people',
+      dailyDemoSent: 'Demos sent',
+      dailyOffers: 'Offers made',
+      dailyNegative: 'Marked negative',
+      totalsTitle: 'Totals (currently in status)',
+      totalsHint: 'Today’s actions above, total leads currently in each status below.',
     },
     communication: {
       title: 'Communication Hub',

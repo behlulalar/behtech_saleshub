@@ -952,6 +952,8 @@ export interface DailySummarySnippet {
   donusum_orani?: number | null;
   toplam_iletisim?: number;
   kategori_iletisim?: DailyCategoryContactStat[];
+  aktivite?: { iletisim: number; demo: number; teklif: number; olumsuz: number };
+  durum_toplam?: Record<string, number>;
 }
 
 export interface FunnelStage {

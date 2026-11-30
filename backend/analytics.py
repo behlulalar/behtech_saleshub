@@ -3,6 +3,7 @@ from datetime import date, datetime
 
 from sqlalchemy.orm import Session
 
+from app_timezone import utc_naive_to_local_date
 from database import CategoryModel, Lead, LeadActivity
 from funnel import (
     FUNNEL_DEFINITIONS,
@@ -69,7 +70,7 @@ def build_daily_contact_analytics(db: Session, user_id: int, anchor: date | None
         .all()
     )
     for lead_id, _activity_type, activity_date in activity_rows:
-        if activity_date and activity_date.date() == day:
+        if activity_date and utc_naive_to_local_date(activity_date) == day:
             category = lead_category.get(lead_id)
             if category:
                 contacted[category].add(lead_id)

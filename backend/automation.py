@@ -91,6 +91,33 @@ def _send_time_banner() -> str:
     return f"Gönderim saati (Türkiye): {clock}\n"
 
 
+def format_activity_lines(db: Session, user_id: int, day, label: str) -> list[str]:
+    """Günlük aktivite sayıları + şu anki durum toplamları (e-posta için)."""
+    from daily_activity import (
+        STATUS_CONTACTED,
+        STATUS_DEMO,
+        STATUS_NEGATIVE,
+        STATUS_OFFER,
+        build_activity_counts,
+        build_status_totals,
+    )
+
+    counts = build_activity_counts(db, user_id, day)
+    totals = build_status_totals(db, user_id)
+    return [
+        f"{label} aktivite:",
+        f"  • İletişime geçilen müşteri: {counts['iletisim']}",
+        f"  • Demo gönderilen: {counts['demo']}",
+        f"  • Teklif verilen: {counts['teklif']}",
+        f"  • Olumsuz olan: {counts['olumsuz']}",
+        "Toplam (şu an bu durumda):",
+        f"  • {STATUS_CONTACTED}: {totals[STATUS_CONTACTED]}"
+        f" · {STATUS_DEMO}: {totals[STATUS_DEMO]}"
+        f" · {STATUS_OFFER}: {totals[STATUS_OFFER]}"
+        f" · {STATUS_NEGATIVE}: {totals[STATUS_NEGATIVE]}",
+    ]
+
+
 def _optional_ai_paragraph(db: Session, user_id: int) -> str:
     try:
         from ai.capabilities.daily_email_paragraph import build_daily_email_paragraph
@@ -146,6 +173,9 @@ def build_morning_digest_text(db: Session, user_id: int, include_revenue: bool =
     if not lines:
         return None
 
+    lines.append("")
+    lines.extend(format_activity_lines(db, user_id, local_today() - timedelta(days=1), "Dünkü"))
+
     header = (
         f"BehTech Sales Hub — Sabah özeti ({local_today().strftime('%d.%m.%Y')})\n"
         f"{_send_time_banner()}\n"
@@ -167,6 +197,9 @@ def build_eod_summary_text(db: Session, user_id: int, include_revenue: bool = Tr
     ]
     if report.get("donusum_orani") is not None:
         lines.append(f"Dönüşüm oranı: %{report['donusum_orani']}")
+
+    lines.append("")
+    lines.extend(format_activity_lines(db, user_id, local_today(), "Bugünkü"))
 
     if include_revenue:
         lines.append("")

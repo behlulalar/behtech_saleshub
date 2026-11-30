@@ -427,6 +427,8 @@ class DailySummarySnippet(BaseModel):
     donusum_orani: float | None = None
     toplam_iletisim: int = 0
     kategori_iletisim: list[DailyCategoryContactStat] = Field(default_factory=list)
+    aktivite: dict[str, int] = Field(default_factory=dict)
+    durum_toplam: dict[str, int] = Field(default_factory=dict)
 
 
 class FunnelStage(BaseModel):

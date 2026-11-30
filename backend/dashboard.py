@@ -222,6 +222,9 @@ def build_dashboard(db: Session, user_id: int) -> dict:
 
     daily = build_daily_report(db, user_id, today, include_revenue=True)
     contact = build_daily_contact_analytics(db, user_id, today)
+    from daily_activity import build_activity_counts, build_status_totals
+
+    activity_counts = build_activity_counts(db, user_id, today)
 
     return {
         "toplam_kayit": toplam,
@@ -246,6 +249,8 @@ def build_dashboard(db: Session, user_id: int) -> dict:
             "donusum_orani": daily.get("donusum_orani"),
             "toplam_iletisim": contact.get("toplam_iletisim", 0),
             "kategori_iletisim": contact.get("kategori_bazli", []),
+            "aktivite": activity_counts,
+            "durum_toplam": build_status_totals(db, user_id),
         },
         **followup_data,
     }
