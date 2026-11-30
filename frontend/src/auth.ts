@@ -1,5 +1,6 @@
 const TOKEN_KEY = 'crm_token';
 const REMEMBER_PREF_KEY = 'crm_remember_pref';
+const LAST_USERNAME_KEY = 'crm_last_username';
 const DEFAULT_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 
 let idleTimeoutMs = DEFAULT_IDLE_TIMEOUT_MS;
@@ -44,9 +45,18 @@ export function clearSessionExpired() {
   clearToken();
 }
 
+/** Çıkış yapınca "Beni hatırla" tercihi ve kullanıcı adı korunur; sadece token silinir. */
 export function clearAuth() {
   clearToken();
-  localStorage.removeItem(REMEMBER_PREF_KEY);
+}
+
+export function getLastUsername(): string {
+  return localStorage.getItem(LAST_USERNAME_KEY) ?? '';
+}
+
+export function setLastUsername(username: string | null) {
+  if (username) localStorage.setItem(LAST_USERNAME_KEY, username);
+  else localStorage.removeItem(LAST_USERNAME_KEY);
 }
 
 export function getUsername(): string | null {

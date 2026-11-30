@@ -1,5 +1,5 @@
 import type { ActionProposalItem, Activity, ActivityFormData, AiActionExecuteResponse, AiActionItem, AiActionListResponse, AiChatRequest, AiChatResponse, AiRunCreateRequest, AiRunCreateResponse, AiRunDetail, AiRunListResponse, AiStatusResponse, AssistantConversation, AssistantConversationDetailResponse, AssistantConversationListResponse, CompanyProfile, CustomMessageTemplate, AnalyticsData, Category, CategoryFormData, DashboardData, DeleteAccountData, DailyContactAnalytics, DiagnosisHistoryInterpretRequest, DiagnosisHistoryInterpretResponse, DiagnosisHistoryResponse, DiagnosisInterpretRequest, DiagnosisInterpretResponse, DiagnosisListResponse, DiagnosisSyncResponse, Employee, EmployeeFormData, FunnelData, Lead, LeadAttachment, LeadBulkUpdateData, LeadDiscoveryImportResult, LeadDiscoveryRequestResult, LeadDiscoveryResponse, LeadFormData, LeadImportBatch, LeadImportResult, LeadRequest, LeadRequestFormData, PaginatedLeads, PlacesUsage, PrioritiesResponse, ReportData, ReportPeriod, RevenueData, Stats, SuggestMessageRequest, SuggestMessageResponse, SummarizeLeadRequest, SummarizeLeadResponse, Tag, TagFormData, UpdateProfileData, UserProfile } from './types';
-import { clearSessionExpired, getToken, setIdleTimeoutMinutes, setRememberPreference, setToken } from './auth';
+import { clearSessionExpired, getToken, isRememberMe, setIdleTimeoutMinutes, setRememberPreference, setToken } from './auth';
 
 const API_BASE = '/api';
 
@@ -205,6 +205,18 @@ export const api = {
       }
       return res.json() as Promise<AuthResponse>;
     }),
+
+  extendSession: async () => {
+    const token = getToken();
+    if (!token) return;
+    const res = await fetchWithCredentials('/auth/extend', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return;
+    const data = (await res.json()) as AuthResponse;
+    setToken(data.access_token, isRememberMe());
+  },
 
   logout: () =>
     fetchWithCredentials('/auth/logout', { method: 'POST' }).then(async (res) => {

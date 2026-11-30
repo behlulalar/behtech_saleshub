@@ -438,6 +438,22 @@ def refresh_auth_session(
     )
 
 
+@app.post("/api/auth/extend", response_model=LoginResponse)
+def extend_auth_session(user: User = Depends(verify_token)):
+    """Aktif kullanıcı için access token'ı yeniler (boşta kalma süresi sıfırlanır)."""
+    token, expires_in = create_access_token(
+        user.id, user.username, user.token_version or 0
+    )
+    return LoginResponse(
+        access_token=token,
+        username=user.username,
+        role=user.role or ROLE_OWNER,
+        account_type=user.account_type or "company",
+        expires_in=expires_in,
+        idle_timeout_minutes=settings.idle_timeout_minutes,
+    )
+
+
 @app.post("/api/auth/logout", response_model=MessageResponse)
 def logout_auth_session(
     request: Request,

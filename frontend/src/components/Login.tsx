@@ -11,7 +11,7 @@ import {
   User,
 } from 'lucide-react';
 import { api, saveAuth } from '../api';
-import { getRememberPreference, setRememberPreference } from '../auth';
+import { getLastUsername, getRememberPreference, setLastUsername, setRememberPreference } from '../auth';
 import { authCopy } from '../i18n/auth';
 import { useLocale } from '../i18n/locale';
 import AuthShell, { type AuthBenefit } from './AuthShell';
@@ -41,7 +41,7 @@ function AuthCard({ children }: { children: React.ReactNode }) {
 export default function Login({ onLogin, initialView = 'login', onViewChange, onHome }: Props) {
   const [view, setView] = useState<AuthView>(initialView);
   const { locale } = useLocale();
-  const [username, setUsername] = useState('');
+  const [username, setUsername] = useState(() => (getRememberPreference() ? getLastUsername() : ''));
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(() => getRememberPreference());
   const [showPassword, setShowPassword] = useState(false);
@@ -87,6 +87,17 @@ export default function Login({ onLogin, initialView = 'login', onViewChange, on
     try {
       const res = await api.login(username.trim(), password, rememberMe);
       saveAuth(res, rememberMe);
+      setLastUsername(rememberMe ? username.trim() : null);
+      // Şifreyi uygulama saklamaz; tarayıcının kendi şifre yöneticisine kaydetmesini isteriz.
+      try {
+        const Cred = (window as unknown as { PasswordCredential?: new (d: { id: string; password: string }) => Credential })
+          .PasswordCredential;
+        if (Cred && navigator.credentials) {
+          await navigator.credentials.store(new Cred({ id: username.trim(), password }));
+        }
+      } catch {
+        /* tarayıcı desteklemiyor */
+      }
       onLogin();
     } catch (err) {
       setError(err instanceof Error ? err.message : t.login.loginFailed);
@@ -140,8 +151,9 @@ export default function Login({ onLogin, initialView = 'login', onViewChange, on
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder={t.login.usernamePlaceholder}
+                name="username"
                 autoComplete="username"
-                autoFocus
+                autoFocus={!username}
                 required
               />
             </div>
@@ -160,7 +172,9 @@ export default function Login({ onLogin, initialView = 'login', onViewChange, on
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={t.login.passwordPlaceholder}
+                name="password"
                 autoComplete="current-password"
+                autoFocus={!!username}
                 required
               />
               <button

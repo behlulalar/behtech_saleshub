@@ -76,6 +76,25 @@ def _load_valid_session(db: Session, raw_token: str) -> RefreshSession | None:
     return row
 
 
+ROTATION_GRACE_SECONDS = 30
+
+
+def _load_recently_rotated_session(db: Session, raw_token: str) -> RefreshSession | None:
+    """Aynı çerezle eşzamanlı gelen ikinci yenileme isteği (iki sekme / çift istek) için tolerans."""
+    token_hash = hash_token(raw_token)
+    cutoff = datetime.utcnow() - timedelta(seconds=ROTATION_GRACE_SECONDS)
+    return (
+        db.query(RefreshSession)
+        .filter(
+            RefreshSession.token_hash == token_hash,
+            RefreshSession.revoked_at.isnot(None),
+            RefreshSession.revoked_at > cutoff,
+            RefreshSession.expires_at > datetime.utcnow(),
+        )
+        .first()
+    )
+
+
 def rotate_refresh_session(
     db: Session,
     request: Request,
@@ -87,6 +106,10 @@ def rotate_refresh_session(
 
     row = _load_valid_session(db, raw)
     if not row:
+        recent = _load_recently_rotated_session(db, raw)
+        if recent:
+            # Kazanan istek yeni çerezi zaten verdi; çerezi ezme/silme, sadece yeni access token ver.
+            return db.query(User).filter(User.id == recent.user_id).first()
         clear_refresh_cookie(response)
         return None
 

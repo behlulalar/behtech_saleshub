@@ -433,14 +433,14 @@ function App() {
           setActiveView((current) => (current === 'dashboard' ? '' : current));
         }
       })
-      .catch(() => handleLogout());
+      .catch((err) => console.error('Profil alınamadı', err));
     loadCategories().catch(console.error);
     loadTags().catch(console.error);
     if (isOwner) {
       loadDashboard().catch(console.error);
       loadPendingCount().catch(console.error);
     }
-  }, [authenticated, handleLogout, isOwner, loadCategories, loadTags, loadDashboard, loadPendingCount, syncProfile]);
+  }, [authenticated, isOwner, loadCategories, loadTags, loadDashboard, loadPendingCount, syncProfile]);
 
   useEffect(() => {
     if (!authenticated || isCompanyAccount) return;
