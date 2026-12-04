@@ -1,23 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { LogOut, Menu, User } from 'lucide-react';
 import { api, saveAuth } from './api';
 import { clearAuth, getIdleTimeoutMinutes, getUsername, isAuthenticated, isRememberMe, setIdleTimeoutMinutes } from './auth';
 import { useIdleTimeout } from './hooks/useIdleTimeout';
 import { useConfirmDialog } from './hooks/useConfirmDialog';
-import AnalyticsPage from './components/AnalyticsPage';
-import LandingPage from './components/LandingPage';
 import Login from './components/Login';
 import ResetPassword from './components/ResetPassword';
 import VerifyEmail from './components/VerifyEmail';
 import CategoryManager from './components/CategoryManager';
 import TagManager from './components/TagManager';
 import Dashboard from './components/Dashboard';
-import IntelligencePage from './components/IntelligencePage';
 import LeadDetail from './components/LeadDetail';
 import LeadForm from './components/LeadForm';
-import LeadImportModal from './components/LeadImportModal';
-import LeadDiscoveryModal from './components/LeadDiscoveryModal';
-import AiChatWidget from './components/ai/AiChatWidget';
 import LeadTable from './components/LeadTable';
 import QuickTaskForm, {
   applyQuickTaskToExistingLead,
@@ -28,8 +22,6 @@ import QuickTaskForm, {
 import EmployeeManager from './components/EmployeeManager';
 import AccountSettings from './components/AccountSettings';
 import RequestForm from './components/RequestForm';
-import RequestsPage from './components/RequestsPage';
-import ReportsPage from './components/ReportsPage';
 import {
   addDays,
   addMonths,
@@ -38,7 +30,6 @@ import {
   isCurrentWeek,
   todayIso,
 } from './utils/reportPeriod';
-import RevenuePage from './components/RevenuePage';
 import PageTransition, { transitionVariant } from './components/PageTransition';
 import LocaleToggle from './components/LocaleToggle';
 import Sidebar from './components/Sidebar';
@@ -72,6 +63,17 @@ import type {
   UserRole,
 } from './types';
 import { ANALYTICS_VIEWS, INTELLIGENCE_VIEWS } from './types';
+
+// Ağır sayfalar ilk açılışta yüklenmez; ihtiyaç olunca indirilir.
+const AnalyticsPage = lazy(() => import('./components/AnalyticsPage'));
+const LandingPage = lazy(() => import('./components/LandingPage'));
+const IntelligencePage = lazy(() => import('./components/IntelligencePage'));
+const LeadImportModal = lazy(() => import('./components/LeadImportModal'));
+const LeadDiscoveryModal = lazy(() => import('./components/LeadDiscoveryModal'));
+const RequestsPage = lazy(() => import('./components/RequestsPage'));
+const ReportsPage = lazy(() => import('./components/ReportsPage'));
+const RevenuePage = lazy(() => import('./components/RevenuePage'));
+
 import { getPublicRoute, navigateTo, type PublicRoute } from './utils/navigation';
 
 function isAnalyticsView(view: string): view is AnalyticsView {
@@ -92,7 +94,7 @@ const PUBLIC_ROUTE_ORDER: Record<PublicRoute, number> = {
   register: 2,
 };
 
-function App() {
+function AppInner() {
   const { app, locale } = useLocale();
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const path = window.location.pathname.replace(/\/$/, '') || '/';
@@ -437,10 +439,10 @@ function App() {
     loadCategories().catch(console.error);
     loadTags().catch(console.error);
     if (isOwner) {
-      loadDashboard().catch(console.error);
+      // Dashboard'u görünüm efekti yükler; burada ikinci kez çağırmayız.
       loadPendingCount().catch(console.error);
     }
-  }, [authenticated, isOwner, loadCategories, loadTags, loadDashboard, loadPendingCount, syncProfile]);
+  }, [authenticated, isOwner, loadCategories, loadTags, loadPendingCount, syncProfile]);
 
   useEffect(() => {
     if (!authenticated || isCompanyAccount) return;
@@ -463,9 +465,13 @@ function App() {
   }, [activeView]);
 
   useEffect(() => {
+    if (!authenticated || activeView !== 'dashboard' || !isOwner) return;
+    loadDashboard().catch(console.error);
+  }, [authenticated, activeView, isOwner, loadDashboard]);
+
+  useEffect(() => {
     if (!authenticated) return;
-    if (activeView === 'dashboard' && isOwner) {
-      loadDashboard().catch(console.error);
+    if (activeView === 'dashboard') {
       return;
     }
     if (activeView === 'gelir') {
@@ -1225,9 +1231,22 @@ function App() {
       )}
 
       {confirmDialog}
-      <AiChatWidget />
       </PageTransition>
     </>
+  );
+}
+
+function App() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-dvh items-center justify-center bg-surface-50 text-sm text-surface-800/50">
+          …
+        </div>
+      }
+    >
+      <AppInner />
+    </Suspense>
   );
 }
 

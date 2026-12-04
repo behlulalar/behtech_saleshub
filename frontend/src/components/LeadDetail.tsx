@@ -98,7 +98,12 @@ export default function LeadDetail({
   }
 
   return (
-    <div className="modal-overlay">
+    <div
+      className="modal-overlay"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="modal-panel modal-panel-lg">
         <div className="shrink-0 border-b border-surface-200 px-5 py-4">
           <div className="flex items-start justify-between gap-3">
