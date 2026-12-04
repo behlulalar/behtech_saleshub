@@ -3,6 +3,8 @@ import {
   Sparkles,
   CalendarDays,
   ChevronDown,
+  ChevronsLeft,
+  ChevronsRight,
   CircleDollarSign,
   ClipboardList,
   Clock,
@@ -82,6 +84,32 @@ function useSidebarSection(sectionId: string, defaultOpen: boolean, forceOpen: b
   return [open, toggle] as const;
 }
 
+interface NavItemProps {
+  active?: boolean;
+  icon: ReactNode;
+  label: string;
+  onClick: () => void;
+  badge?: ReactNode;
+}
+
+function NavItem({ active = false, icon, label, onClick, badge }: NavItemProps) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      className={`nav-item relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-xs font-medium transition lg:text-sm ${
+        active ? 'nav-active' : 'nav-inactive'
+      }`}
+    >
+      {icon}
+      <span className="nav-label min-w-0 flex-1 truncate">{label}</span>
+      {badge}
+    </button>
+  );
+}
+
 interface SidebarSectionProps {
   sectionId: string;
   title: string;
@@ -107,13 +135,13 @@ function SidebarCollapsibleSection({
   const panelId = `sidebar-section-${sectionId}`;
 
   return (
-    <div className={className}>
+    <div className={`sidebar-section ${className}`}>
       <button
         type="button"
         onClick={toggle}
         aria-expanded={open}
         aria-controls={panelId}
-        className="flex w-full items-center gap-1 rounded-lg px-2 py-2 text-left transition hover:bg-brand-50"
+        className="sidebar-section-head flex w-full items-center gap-1 rounded-lg px-2 py-2 text-left transition hover:bg-brand-50"
       >
         <span className="min-w-0 flex-1 truncate px-1 text-[10px] font-semibold uppercase tracking-wider text-surface-500">
           {title}
@@ -160,6 +188,11 @@ interface Props {
   onManageAccount: () => void;
 }
 
+interface RailProps {
+  rail?: boolean;
+  onToggleRail?: () => void;
+}
+
 function SidebarPanel({
   categories,
   active,
@@ -182,7 +215,9 @@ function SidebarPanel({
   onManageAccount,
   showClose,
   onClose,
-}: Props & { onNavigate?: () => void; showClose?: boolean; onClose?: () => void }) {
+  rail = false,
+  onToggleRail,
+}: Props & RailProps & { onNavigate?: () => void; showClose?: boolean; onClose?: () => void }) {
   const { app } = useLocale();
   const isOwner = role === 'owner';
   const isCompanyAccount = accountType === 'company';
@@ -205,18 +240,52 @@ function SidebarPanel({
     collapse: app.sidebar.collapseSection,
   };
 
+  const iconSize = 18;
+  const catalogSection = (
+    <SidebarCollapsibleSection
+      sectionId="categories"
+      title={app.sidebar.categories}
+      forceOpen={isCategoryActive}
+      expandLabel={sectionLabels.expand}
+      collapseLabel={sectionLabels.collapse}
+      className="pt-2"
+    >
+      {categories.length === 0 ? (
+        <p className="nav-label px-3 py-2 text-xs text-surface-500 lg:text-sm">
+          {isOwner ? app.sidebar.noCategoriesOwner : app.sidebar.noCategoriesEmployee}
+        </p>
+      ) : (
+        categories.map((cat) => (
+          <NavItem
+            key={cat.id}
+            active={active === cat.id}
+            icon={<CategoryIcon name={cat.icon} size={iconSize} />}
+            label={cat.label}
+            onClick={go(() => onSelect(cat.id))}
+          />
+        ))
+      )}
+    </SidebarCollapsibleSection>
+  );
+
   return (
     <>
-      <div className="flex shrink-0 items-center gap-2 border-b border-surface-200 px-3 py-3">
-        <BrandLogo className="h-9 shrink-0" showTagline={false} />
+      <div className="sidebar-head flex shrink-0 items-center gap-2 border-b border-surface-200 px-3 py-3">
+        <div className="sidebar-logo shrink-0">
+          {rail ? (
+            <img src="/behtech-mark.png" alt="BehTech" />
+          ) : (
+            <BrandLogo className="h-9" showTagline={false} />
+          )}
+        </div>
         {companyName ? (
-          <div className="min-w-0 flex-1 border-l border-surface-200 pl-2">
+          <div className="rail-hide min-w-0 flex-1 border-l border-surface-200 pl-2">
             <p className="truncate text-xs font-semibold leading-tight text-surface-900 lg:text-sm" title={companyName}>
               {companyName}
             </p>
           </div>
         ) : (
-          <div className="flex-1" />
+          <div className="rail-hide flex-1" />
         )}
         {showClose && onClose ? (
           <button
@@ -233,15 +302,12 @@ function SidebarPanel({
       <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain p-2">
         {isOwner && (
           <>
-            <button
+            <NavItem
+              active={isDashboard}
+              icon={<LayoutDashboard size={iconSize} />}
+              label={app.sidebar.dashboard}
               onClick={go(onSelectDashboard)}
-              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-xs font-medium transition lg:text-sm ${
-                isDashboard ? 'nav-active' : 'nav-inactive'
-              }`}
-            >
-              <LayoutDashboard size={18} />
-              {app.sidebar.dashboard}
-            </button>
+            />
 
             <SidebarCollapsibleSection
               sectionId="intelligence"
@@ -252,72 +318,56 @@ function SidebarPanel({
               className="pt-1"
             >
               {INTELLIGENCE_ICONS.map((item) => {
-                const isActive = active === item.id;
                 const Icon = item.icon;
-                const label = app.sidebar.intelligenceItems[item.id];
-
                 return (
-                  <button
+                  <NavItem
                     key={item.id}
+                    active={active === item.id}
+                    icon={<Icon size={iconSize} />}
+                    label={app.sidebar.intelligenceItems[item.id]}
                     onClick={go(() => onSelectIntelligence(item.id))}
-                    className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-xs font-medium transition lg:text-sm ${
-                      isActive ? 'nav-active' : 'nav-inactive'
-                    }`}
-                  >
-                    <Icon size={18} />
-                    <span className="truncate">{label}</span>
-                  </button>
+                  />
                 );
               })}
             </SidebarCollapsibleSection>
 
             {showCompanyFeatures && (
               <>
-                <button
+                <NavItem
+                  active={isRevenue}
+                  icon={<CircleDollarSign size={iconSize} />}
+                  label={app.sidebar.revenue}
                   onClick={go(onSelectRevenue)}
-                  className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-xs font-medium transition lg:text-sm ${
-                    isRevenue ? 'nav-active' : 'nav-inactive'
-                  }`}
-                >
-                  <CircleDollarSign size={18} />
-                  {app.sidebar.revenue}
-                </button>
-
-                <button
+                />
+                <NavItem
+                  active={isRequests}
+                  icon={<ClipboardList size={iconSize} />}
+                  label={app.sidebar.requests}
                   onClick={go(onSelectRequests)}
-                  className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-xs font-medium transition lg:text-sm ${
-                    isRequests ? 'nav-active' : 'nav-inactive'
-                  }`}
-                >
-                  <ClipboardList size={18} />
-                  <span className="truncate">{app.sidebar.requests}</span>
-                  {(pendingRequestCount ?? 0) > 0 && (
-                    <span className="ml-auto rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                      {pendingRequestCount}
-                    </span>
-                  )}
-                </button>
+                  badge={
+                    (pendingRequestCount ?? 0) > 0 ? (
+                      <span className="nav-badge ml-auto rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        {pendingRequestCount}
+                      </span>
+                    ) : null
+                  }
+                />
               </>
             )}
 
-            <button
+            <NavItem
+              active={isReports}
+              icon={<FileBarChart size={iconSize} />}
+              label={app.sidebar.reports}
               onClick={go(onSelectReports)}
-              className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-xs font-medium transition lg:text-sm ${
-                isReports ? 'nav-active' : 'nav-inactive'
-              }`}
-            >
-              <FileBarChart size={18} />
-              {app.sidebar.reports}
-            </button>
+            />
 
             {onSelectLeadDiscovery ? (
-              <button
+              <NavItem
+                icon={<Compass size={iconSize} />}
+                label={app.sidebar.leadDiscovery}
                 onClick={go(onSelectLeadDiscovery)}
-                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-xs font-medium transition nav-inactive lg:text-sm"
-              >
-                <Compass size={18} />
-                {app.sidebar.leadDiscovery}
-              </button>
+              />
             ) : null}
 
             <SidebarCollapsibleSection
@@ -329,21 +379,15 @@ function SidebarPanel({
               className="pt-2"
             >
               {ANALYTICS_ICONS.map((item) => {
-                const isActive = active === item.id;
                 const Icon = item.icon;
-                const label = app.sidebar.analyticsItems[item.id];
-
                 return (
-                  <button
+                  <NavItem
                     key={item.id}
+                    active={active === item.id}
+                    icon={<Icon size={iconSize} />}
+                    label={app.sidebar.analyticsItems[item.id]}
                     onClick={go(() => onSelectAnalytics(item.id))}
-                    className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-xs font-medium transition lg:text-sm ${
-                      isActive ? 'nav-active' : 'nav-inactive'
-                    }`}
-                  >
-                    <Icon size={18} />
-                    <span className="truncate">{label}</span>
-                  </button>
+                  />
                 );
               })}
             </SidebarCollapsibleSection>
@@ -351,62 +395,23 @@ function SidebarPanel({
         )}
 
         {!isOwner && (
-          <button
+          <NavItem
+            active={isRequests}
+            icon={<ClipboardList size={iconSize} />}
+            label={app.sidebar.myRequests}
             onClick={go(onSelectRequests)}
-            className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-xs font-medium transition lg:text-sm ${
-              isRequests ? 'nav-active' : 'nav-inactive'
-            }`}
-          >
-            <ClipboardList size={18} />
-            {app.sidebar.myRequests}
-          </button>
+          />
         )}
 
         {!isOwner && onSelectLeadDiscovery ? (
-          <button
+          <NavItem
+            icon={<Compass size={iconSize} />}
+            label={app.sidebar.leadDiscovery}
             onClick={go(onSelectLeadDiscovery)}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-xs font-medium transition nav-inactive lg:text-sm"
-          >
-            <Compass size={18} />
-            {app.sidebar.leadDiscovery}
-          </button>
+          />
         ) : null}
 
-        <SidebarCollapsibleSection
-          sectionId="categories"
-          title={app.sidebar.categories}
-          forceOpen={isCategoryActive}
-          expandLabel={sectionLabels.expand}
-          collapseLabel={sectionLabels.collapse}
-          className="pt-2"
-        >
-          {categories.length === 0 ? (
-            <p className="px-3 py-2 text-xs text-surface-500 lg:text-sm">
-              {isOwner ? app.sidebar.noCategoriesOwner : app.sidebar.noCategoriesEmployee}
-            </p>
-          ) : (
-            categories.map((cat) => {
-              const isActive = active === cat.id;
-
-              return (
-                <button
-                  key={cat.id}
-                  onClick={go(() => onSelect(cat.id))}
-                  className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-xs font-medium transition lg:text-sm ${
-                    isActive ? 'nav-active' : 'nav-inactive'
-                  }`}
-                >
-                  <CategoryIcon
-                    name={cat.icon}
-                    size={18}
-                    className={isActive ? 'text-white' : undefined}
-                  />
-                  <span className="truncate">{cat.label}</span>
-                </button>
-              );
-            })
-          )}
-        </SidebarCollapsibleSection>
+        {catalogSection}
       </nav>
 
       {isOwner && (
@@ -421,22 +426,28 @@ function SidebarPanel({
             <div className="space-y-1.5">
               <button
                 onClick={go(onManageCategories)}
+                title={app.sidebar.manageCategories}
                 className="btn-secondary w-full justify-center py-2 text-xs"
               >
                 <Settings size={14} />
-                {app.sidebar.manageCategories}
+                <span className="nav-label">{app.sidebar.manageCategories}</span>
               </button>
-              <button onClick={go(onManageTags)} className="btn-secondary w-full justify-center py-2 text-xs">
+              <button
+                onClick={go(onManageTags)}
+                title={app.sidebar.manageTags}
+                className="btn-secondary w-full justify-center py-2 text-xs"
+              >
                 <Tag size={14} />
-                {app.sidebar.manageTags}
+                <span className="nav-label">{app.sidebar.manageTags}</span>
               </button>
               {showCompanyFeatures && (
                 <button
                   onClick={go(onManageEmployees)}
+                  title={app.sidebar.manageEmployees}
                   className="btn-secondary w-full justify-center py-2 text-xs"
                 >
                   <Users size={14} />
-                  {app.sidebar.manageEmployees}
+                  <span className="nav-label">{app.sidebar.manageEmployees}</span>
                 </button>
               )}
             </div>
@@ -445,23 +456,52 @@ function SidebarPanel({
       )}
 
       <div className={`shrink-0 border-t border-surface-200 p-2 ${isOwner ? 'pt-0' : ''}`}>
-        <button onClick={go(onManageAccount)} className="btn-secondary w-full justify-center py-2 text-xs">
+        <button
+          onClick={go(onManageAccount)}
+          title={app.sidebar.accountSettings}
+          className="btn-secondary w-full justify-center py-2 text-xs"
+        >
           <User size={14} />
-          {app.sidebar.accountSettings}
+          <span className="nav-label">{app.sidebar.accountSettings}</span>
         </button>
+        {onToggleRail ? (
+          <button
+            type="button"
+            onClick={onToggleRail}
+            title={rail ? 'Menüyü genişlet' : 'Menüyü daralt'}
+            aria-label={rail ? 'Menüyü genişlet' : 'Menüyü daralt'}
+            className="rail-toggle mt-1.5 hidden w-full items-center justify-center rounded-lg py-2 text-white/80 transition hover:bg-white/10 lg:flex"
+          >
+            {rail ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
+          </button>
+        ) : null}
       </div>
     </>
   );
 }
 
+const RAIL_KEY = 'crm-sidebar-rail';
+
 export default function Sidebar(props: Props) {
   const { mobileOpen, onMobileClose, ...panelProps } = props;
   const { app } = useLocale();
+  const [rail, setRail] = useState(() => localStorage.getItem(RAIL_KEY) !== '0');
+
+  const toggleRail = () => {
+    setRail((prev) => {
+      localStorage.setItem(RAIL_KEY, prev ? '0' : '1');
+      return !prev;
+    });
+  };
 
   return (
     <>
-      <aside className="hidden h-full w-56 shrink-0 flex-col border-r border-surface-200 bg-white lg:flex xl:w-60">
-        <SidebarPanel {...panelProps} />
+      <aside
+        className={`app-sidebar hidden h-full shrink-0 flex-col border-r border-surface-200 bg-white lg:flex ${
+          rail ? 'rail w-[88px]' : 'w-56 xl:w-60'
+        }`}
+      >
+        <SidebarPanel {...panelProps} rail={rail} onToggleRail={toggleRail} />
       </aside>
 
       {mobileOpen ? (
@@ -472,7 +512,7 @@ export default function Sidebar(props: Props) {
             aria-label={app.header.closeMenu}
             onClick={onMobileClose}
           />
-          <aside className="app-content relative flex h-full w-[min(100%,288px)] max-w-[85vw] flex-col overflow-hidden bg-white shadow-2xl">
+          <aside className="app-content app-sidebar relative flex h-full w-[min(100%,288px)] max-w-[85vw] flex-col overflow-hidden bg-white shadow-2xl">
             <SidebarPanel {...panelProps} showClose onClose={onMobileClose} onNavigate={onMobileClose} />
           </aside>
         </div>

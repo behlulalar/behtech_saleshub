@@ -288,12 +288,12 @@ export default function RegisterPage({ onSuccess, onBack, onHome }: Props) {
         </div>
 
         <div className="relative mx-auto flex min-h-screen max-w-5xl flex-col px-4 py-10 sm:px-6">
-          <div className="mb-8 flex items-center justify-between gap-4">
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-x-4 gap-y-4">
             {onHome ? (
               <button
                 type="button"
                 onClick={onHome}
-                className="inline-flex items-center gap-2 text-sm text-surface-800/55 transition hover:text-brand-500"
+                className="inline-flex items-center gap-2 whitespace-nowrap text-sm text-surface-800/55 transition hover:text-brand-500"
               >
                 <ArrowLeft size={16} />
                 {t.backHome}
@@ -301,9 +301,10 @@ export default function RegisterPage({ onSuccess, onBack, onHome }: Props) {
             ) : (
               <span />
             )}
+            <BrandLogo className="order-first h-9 basis-full sm:hidden" />
             <div className="flex items-center gap-3">
               <LocaleToggle />
-              <BrandLogo className="h-9" />
+              <BrandLogo className="hidden h-9 sm:block" />
             </div>
           </div>
 

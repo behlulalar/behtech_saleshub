@@ -114,7 +114,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-surface-50 px-3 py-2.5 ring-1 ring-surface-100">
       <p className="text-[11px] text-surface-800/50">{label}</p>
-      <p className="mt-0.5 text-base font-semibold tabular-nums text-surface-900">{value}</p>
+      <p className="kpi-number mt-0.5 text-xl font-bold tabular-nums leading-tight lg:text-2xl">{value}</p>
     </div>
   );
 }

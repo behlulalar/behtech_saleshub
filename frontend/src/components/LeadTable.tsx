@@ -36,6 +36,7 @@ interface Props {
   onBulkUpdate?: (leadIds: number[], changes: LeadBulkUpdateData) => Promise<void>;
   readOnly?: boolean;
   addButtonLabel?: string;
+  statusCounts?: Record<string, number>;
 }
 
 function ContactQuickActions({
@@ -260,6 +261,7 @@ export default function LeadTable({
   onBulkUpdate,
   readOnly = false,
   addButtonLabel,
+  statusCounts,
 }: Props) {
   const { app } = useLocale();
   const c = app.common;
@@ -297,12 +299,12 @@ export default function LeadTable({
       onChange={() => toggleSelect(lead.id)}
     />
   );
+  const gridClass = selectable ? 'lead-grid lead-grid-sel' : 'lead-grid';
   const activeFilterCount = [durumFilter, tagFilter, oncelikFilter, sehirFilter].filter(Boolean).length;
 
-  const filterSelects = (
-    <>
+  const durumSelect = (
       <select
-        className="input-field min-w-0 max-w-full py-1.5 text-sm"
+        className="input-field w-auto min-w-0 max-w-full py-1.5 text-sm"
         value={durumFilter}
         onChange={(e) => {
           onDurumChange(e.target.value);
@@ -314,8 +316,13 @@ export default function LeadTable({
           <option key={status.value} value={status.value}>{app.statuses[status.value] ?? status.label}</option>
         ))}
       </select>
+  );
+
+  const filterSelects = (
+    <>
+      {durumSelect}
       <select
-        className="input-field min-w-0 max-w-full py-1.5 text-sm"
+        className="input-field w-auto min-w-0 max-w-full py-1.5 text-sm"
         value={tagFilter}
         onChange={(e) => {
           onTagChange(e.target.value);
@@ -328,7 +335,7 @@ export default function LeadTable({
         ))}
       </select>
       <select
-        className="input-field min-w-0 max-w-full py-1.5 text-sm"
+        className="input-field w-auto min-w-0 max-w-full py-1.5 text-sm"
         value={oncelikFilter}
         onChange={(e) => {
           onOncelikChange(e.target.value);
@@ -341,7 +348,51 @@ export default function LeadTable({
         ))}
       </select>
       <select
-        className="input-field min-w-0 max-w-full py-1.5 text-sm"
+        className="input-field w-auto min-w-0 max-w-full py-1.5 text-sm"
+        value={sehirFilter}
+        onChange={(e) => {
+          onSehirChange(e.target.value);
+          onPageChange(1);
+        }}
+      >
+        <option value="">{c.allCities}</option>
+        {cities.map((city) => (
+          <option key={city} value={city}>{city}</option>
+        ))}
+      </select>
+    </>
+  );
+
+  const desktopFilterSelects = (
+    <>
+      <select
+        className="input-field w-auto min-w-0 max-w-full py-1.5 text-sm"
+        value={tagFilter}
+        onChange={(e) => {
+          onTagChange(e.target.value);
+          onPageChange(1);
+        }}
+      >
+        <option value="">{c.allTags}</option>
+        {tags.map((tag) => (
+          <option key={tag.id} value={tag.id}>{tag.label}</option>
+        ))}
+      </select>
+      <select
+        className="input-field w-auto min-w-0 max-w-full py-1.5 text-sm"
+        value={oncelikFilter}
+        onChange={(e) => {
+          onOncelikChange(e.target.value);
+          onPageChange(1);
+        }}
+      >
+        <option value="">{c.allPriorities}</option>
+        {ONCELIK_OPTIONS.map((option) => (
+          <option key={option.value} value={option.value}>{app.priorities[option.value] ?? option.label}</option>
+        ))}
+      </select>
+      <select
+        className="input-field w-auto min-w-0 max-w-full py-1.5 text-sm"
         value={sehirFilter}
         onChange={(e) => {
           onSehirChange(e.target.value);
@@ -358,6 +409,34 @@ export default function LeadTable({
 
   return (
     <div className="card flex min-h-0 flex-1 flex-col overflow-hidden max-lg:min-w-0 max-lg:rounded-none max-lg:border-x-0 max-lg:shadow-none">
+      <div className="hidden flex-wrap items-center gap-2 px-4 pt-4 lg:flex">
+        <button
+          type="button"
+          onClick={() => {
+            onDurumChange('');
+            onPageChange(1);
+          }}
+          className={`status-chip ${durumFilter === '' ? 'status-chip-active' : ''}`}
+        >
+          {c.allStatuses}
+          {statusCounts ? <span className="status-chip-n">{Object.values(statusCounts).reduce((sum, n) => sum + n, 0)}</span> : null}
+        </button>
+        {DURUM_STATUSES.filter((status) => durumFilter === status.value || (statusCounts ? (statusCounts[status.value] ?? 0) > 0 : true)).map((status) => (
+          <button
+            key={status.value}
+            type="button"
+            onClick={() => {
+              onDurumChange(durumFilter === status.value ? '' : status.value);
+              onPageChange(1);
+            }}
+            className={`status-chip ${durumFilter === status.value ? 'status-chip-active' : ''}`}
+          >
+            {app.statuses[status.value] ?? status.label}
+            {statusCounts ? <span className="status-chip-n">{statusCounts[status.value] ?? 0}</span> : null}
+          </button>
+        ))}
+      </div>
+
       <div className="shrink-0 border-b border-surface-200 p-3 max-lg:p-2.5">
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
           <div className="relative min-w-0 flex-1">
@@ -407,7 +486,7 @@ export default function LeadTable({
           ) : null}
 
           <div className="hidden min-w-0 max-w-full flex-wrap items-center gap-2 lg:flex lg:w-auto">
-            {filterSelects}
+            {desktopFilterSelects}
             <button onClick={onAdd} className="btn-primary justify-center py-1.5 text-sm">
               <Plus size={15} />
               {addButtonLabel ?? c.newLead}
@@ -523,139 +602,126 @@ export default function LeadTable({
       </div>
 
       <div className="hidden min-h-0 flex-1 overflow-auto lg:block">
-        <table className="w-full text-left text-sm">
-          <thead className="sticky top-0 z-10 bg-surface-50 shadow-sm">
-            <tr className="border-b border-surface-200 text-[11px] font-medium uppercase tracking-wide text-surface-800/50">
-              {selectable ? (
-                <th className="w-8 py-2 pl-3 pr-0">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 cursor-pointer align-middle accent-brand-500"
-                    checked={allSelected}
-                    disabled={loading || leads.length === 0}
-                    aria-label={c.selectAll}
-                    title={c.selectAll}
-                    onChange={toggleSelectAll}
-                  />
-                </th>
-              ) : null}
-              <th className="px-3 py-2">{c.business}</th>
-              <th className="hidden px-3 py-2 md:table-cell">{c.tag}</th>
-              <th className="px-3 py-2">{c.priority}</th>
-              <th className="px-3 py-2">{c.status}</th>
-              <th className="hidden px-3 py-2 lg:table-cell">{c.contact}</th>
-              <th className="hidden px-3 py-2 xl:table-cell">{c.process}</th>
-              <th className="w-16 px-2 py-2 text-center">{readOnly ? '' : c.actions}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={selectable ? 8 : 7} className="px-3 py-10 text-center text-surface-800/50">
-                  {c.loading}
-                </td>
-              </tr>
-            ) : leads.length === 0 ? (
-              <tr>
-                <td colSpan={selectable ? 8 : 7} className="px-3 py-10 text-center text-surface-800/50">
-                  {c.noRecords}
-                </td>
-              </tr>
-            ) : (
-              leads.map((lead) => {
-                const instagramUrl = lead.instagram ? toInstagramUrl(lead.instagram) : null;
+        <div className={`${gridClass} lead-row-head sticky top-0 z-10 grid items-center gap-x-4 border-b border-surface-200 bg-surface-50 px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-surface-800/50`}>
+          {selectable ? (
+            <input
+              type="checkbox"
+              className="h-4 w-4 cursor-pointer accent-brand-500"
+              checked={allSelected}
+              disabled={loading || leads.length === 0}
+              aria-label={c.selectAll}
+              title={c.selectAll}
+              onChange={toggleSelectAll}
+            />
+          ) : null}
+          <span>{c.business}</span>
+          <span>{c.status}</span>
+          <span>{c.priority}</span>
+          <span>{c.contact}</span>
+          <span className="hidden xl:block">{c.process}</span>
+          <span className="text-right">{readOnly ? '' : c.actions}</span>
+        </div>
 
-                return (
-                  <tr
-                    key={lead.id}
-                    onClick={() => onView(lead)}
-                    className={`cursor-pointer border-b border-surface-100 transition hover:bg-brand-50/40 ${
-                      selectedIds.has(lead.id) ? 'bg-brand-50/60' : ''
-                    }`}
-                  >
-                    {selectable ? (
-                      <td className="w-8 py-2 pl-3 pr-0 align-middle">{selectBox(lead, 'align-middle')}</td>
-                    ) : null}
-                    <td className="max-w-[220px] px-3 py-2">
-                      <p className="truncate font-medium text-surface-900" title={lead.isletme_adi}>
-                        {lead.isletme_adi}
-                      </p>
-                      <p className="truncate text-xs text-surface-800/50">
-                        {[lead.yetkili, lead.sehir].filter(Boolean).join(' · ') || `#${lead.id}`}
-                      </p>
-                      <div className="mt-1 flex flex-wrap gap-1 md:hidden">
+        {loading ? (
+          <p className="px-3 py-10 text-center text-surface-800/50">{c.loading}</p>
+        ) : leads.length === 0 ? (
+          <p className="px-3 py-10 text-center text-surface-800/50">{c.noRecords}</p>
+        ) : (
+          leads.map((lead) => {
+            const instagramUrl = lead.instagram ? toInstagramUrl(lead.instagram) : null;
+            const initials = lead.isletme_adi
+              .split(/\s+/)
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((word) => word[0])
+              .join('')
+              .toLocaleUpperCase('tr-TR');
+
+            return (
+              <div
+                key={lead.id}
+                onClick={() => onView(lead)}
+                className={`${gridClass} lead-row grid cursor-pointer items-center gap-x-4 border-b border-surface-100 px-5 py-3.5 transition hover:bg-brand-50/60 ${
+                  selectedIds.has(lead.id) ? 'bg-brand-50' : ''
+                }`}
+              >
+                {selectable ? <div>{selectBox(lead)}</div> : null}
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="lead-avatar">{initials}</div>
+                  <div className="min-w-0">
+                    <p className="truncate text-[15px] font-semibold text-surface-900" title={lead.isletme_adi}>
+                      {lead.isletme_adi}
+                    </p>
+                    <p className="truncate text-xs text-surface-800/60">
+                      {[lead.yetkili, lead.sehir].filter(Boolean).join(' · ') || `#${lead.id}`}
+                    </p>
+                    {(lead.tags?.length ?? 0) > 0 ? (
+                      <div className="mt-1">
                         <TagBadges tags={lead.tags || []} />
                       </div>
-                    </td>
-                    <td className="hidden max-w-[130px] px-3 py-2 md:table-cell">
-                      <TagBadges tags={lead.tags || []} />
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2">
-                      <PriorityBadge oncelik={lead.oncelik || 'orta'} size="xs" />
-                    </td>
-                    <td className="px-3 py-2">
-                      <StatusBadge durum={lead.durum} size="xs" />
-                    </td>
-                    <td className="hidden max-w-[140px] px-3 py-2 lg:table-cell">
-                      <div className="space-y-0.5 text-xs">
-                        {lead.instagram ? (
-                          instagramUrl ? (
-                            <a
-                              href={instagramUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={(e) => e.stopPropagation()}
-                              className="inline-flex max-w-full items-center gap-1 truncate text-brand-500 hover:underline"
-                            >
-                              {lead.instagram}
-                              <ExternalLink size={10} />
-                            </a>
-                          ) : (
-                            <span className="truncate">{lead.instagram}</span>
-                          )
-                        ) : null}
-                        {lead.whatsapp && (
-                          <p className="truncate text-surface-800/60">{lead.whatsapp}</p>
-                        )}
-                        {!lead.instagram && !lead.whatsapp && !lead.eposta && '—'}
-                        <ContactQuickActions lead={lead} stopPropagation={(e) => e.stopPropagation()} />
-                      </div>
-                    </td>
-                    <td className="hidden max-w-[160px] px-3 py-2 xl:table-cell">
-                      <ProcessSummary lead={lead} hideOffer={readOnly} />
-                    </td>
-                    <td className="px-2 py-2">
-                      {!readOnly && (
-                        <div className="flex items-center justify-center gap-0.5">
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onEdit(lead);
-                            }}
-                            className="rounded-lg p-1.5 text-surface-800/60 hover:bg-brand-50 hover:text-brand-500"
-                            title="Düzenle"
-                          >
-                            <Edit2 size={14} />
-                          </button>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onDelete(lead);
-                            }}
-                            className="rounded-lg p-1.5 text-surface-800/60 hover:bg-red-50 hover:text-red-600"
-                            title="Sil"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+                    ) : null}
+                  </div>
+                </div>
+                <div>
+                  <StatusBadge durum={lead.durum} size="xs" />
+                </div>
+                <div className="whitespace-nowrap">
+                  <PriorityBadge oncelik={lead.oncelik || 'orta'} size="xs" />
+                </div>
+                <div className="min-w-0 space-y-0.5 text-xs">
+                  {lead.instagram ? (
+                    instagramUrl ? (
+                      <a
+                        href={instagramUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex max-w-full items-center gap-1 truncate text-brand-500 hover:underline"
+                      >
+                        {lead.instagram}
+                        <ExternalLink size={10} />
+                      </a>
+                    ) : (
+                      <span className="truncate">{lead.instagram}</span>
+                    )
+                  ) : null}
+                  {lead.whatsapp && <p className="truncate text-surface-800/60">{lead.whatsapp}</p>}
+                  {!lead.instagram && !lead.whatsapp && !lead.eposta && '—'}
+                  <ContactQuickActions lead={lead} stopPropagation={(e) => e.stopPropagation()} />
+                </div>
+                <div className="hidden min-w-0 xl:block">
+                  <ProcessSummary lead={lead} hideOffer={readOnly} />
+                </div>
+                <div className="flex items-center justify-end gap-1">
+                  {!readOnly && (
+                    <>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEdit(lead);
+                        }}
+                        className="rounded-lg p-2 text-surface-800/60 hover:bg-brand-50 hover:text-brand-500"
+                        title="Düzenle"
+                      >
+                        <Edit2 size={15} />
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDelete(lead);
+                        }}
+                        className="rounded-lg p-2 text-surface-800/60 hover:bg-red-50 hover:text-red-600"
+                        title="Sil"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })
+        )}
       </div>
 
       {totalPages > 1 && (

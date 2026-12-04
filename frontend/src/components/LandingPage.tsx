@@ -14,6 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
+import { CountUp, Reveal } from './Reveal';
 import LocaleToggle from './LocaleToggle';
 import { landingCopy } from '../i18n/landing';
 import { useLocale } from '../i18n/locale';
@@ -73,14 +74,14 @@ export default function LandingPage({ onLogin, onRegister }: Props) {
   return (
     <div className="min-h-screen overflow-y-auto bg-[#fafbff] text-surface-900">
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -left-32 top-0 h-96 w-96 rounded-full bg-brand-200/40 blur-3xl" />
-        <div className="absolute right-0 top-32 h-[28rem] w-[28rem] rounded-full bg-brand-500/10 blur-3xl" />
+        <div className="absolute -left-32 top-0 h-96 w-96 rounded-full bg-brand-200/40 blur-3xl blob-drift" />
+        <div className="absolute right-0 top-32 h-[28rem] w-[28rem] rounded-full bg-brand-500/10 blur-3xl blob-drift [animation-delay:-6s]" />
         <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-indigo-200/30 blur-3xl" />
       </div>
 
-      <header className="sticky top-0 z-40 border-b border-white/60 bg-white/80 backdrop-blur-lg">
+      <header className="app-topbar sticky top-0 z-40 bg-white/80 backdrop-blur-lg">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <BrandLogo className="h-9" showTagline={false} />
+          <BrandLogo className="h-11" />
           <nav className="hidden items-center gap-6 text-sm font-medium text-surface-800/70 md:flex">
             <button type="button" onClick={() => scrollTo('features')} className="hover:text-brand-500">
               {t.nav.features}
@@ -108,14 +109,14 @@ export default function LandingPage({ onLogin, onRegister }: Props) {
       </header>
 
       <main className="relative">
-        <section className="mx-auto max-w-6xl px-4 pb-20 pt-16 sm:px-6 sm:pt-24">
-          <div className="grid items-center gap-12 lg:grid-cols-2">
-            <div>
-              <span className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-600">
+        <section className="mx-auto max-w-6xl px-4 pb-14 pt-12 sm:px-6 sm:pt-16">
+          <div className="grid items-center gap-10 lg:grid-cols-[1fr_1.15fr]">
+            <div className="hero-in">
+              <span className="eyebrow inline-flex items-center gap-2">
                 <Sparkles size={14} />
                 {t.hero.badge}
               </span>
-              <h1 className="mt-6 text-4xl font-bold leading-tight tracking-tight sm:text-5xl lg:text-[3.25rem]">
+              <h1 className="mt-5 text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.5rem]">
                 {t.hero.title}{' '}
                 <span className="bg-brand-gradient-h bg-clip-text text-transparent">{t.hero.highlight}</span>
               </h1>
@@ -134,39 +135,74 @@ export default function LandingPage({ onLogin, onRegister }: Props) {
             </div>
 
             <div className="relative">
-              <div className="card overflow-hidden border-brand-100 shadow-xl shadow-brand-500/10">
-                <div className="border-b border-surface-100 bg-brand-gradient-h px-4 py-3 text-sm font-medium text-white">
-                  {t.hero.productName}
+              <div className="absolute -inset-3 rounded-[2rem] bg-brand-500/10 blur-2xl" />
+              <div className="relative float-slow overflow-hidden rounded-2xl border border-surface-200 bg-white shadow-xl shadow-brand-500/10">
+                <div className="flex items-center justify-between bg-brand-gradient-h px-5 py-3.5 text-sm font-semibold text-white">
+                  <span>{t.hero.productName}</span>
+                  <span className="flex gap-1.5">
+                    <i className="h-2 w-2 rounded-full bg-white/40" />
+                    <i className="h-2 w-2 rounded-full bg-white/40" />
+                    <i className="h-2 w-2 rounded-full bg-white/70" />
+                  </span>
                 </div>
-                <div className="space-y-3 p-4">
+                <div className="grid grid-cols-4 divide-x divide-surface-100 border-b border-surface-100">
                   {[
-                    { label: 'Zephyr Labs', status: 'Demo Gönderildi', color: 'bg-indigo-100 text-indigo-700' },
-                    { label: 'Glow Beauty Studio', status: 'Görüşme Planlandı', color: 'bg-violet-100 text-violet-700' },
-                    { label: 'Urban Barber', status: 'Yeni', color: 'bg-slate-100 text-slate-700' },
-                  ].map((item) => (
-                    <div key={item.label} className="flex items-center justify-between rounded-xl border border-surface-100 bg-surface-50 px-3 py-3">
-                      <div>
-                        <p className="text-sm font-semibold">{item.label}</p>
-                        <p className="text-xs text-surface-800/45">İstanbul · Orta öncelik</p>
-                      </div>
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${item.color}`}>
-                        {item.status}
-                      </span>
+                    { n: 24, l: 'Aktif' },
+                    { n: 12, l: 'Demo' },
+                    { n: 8, l: 'Müşteri' },
+                    { n: 3, l: 'Talep' },
+                  ].map((stat) => (
+                    <div key={stat.l} className="px-4 py-4">
+                      <p className="kpi-number text-3xl font-bold leading-none"><CountUp to={stat.n} /></p>
+                      <p className="mt-1.5 text-xs text-surface-800/55">{stat.l}</p>
                     </div>
                   ))}
                 </div>
-                <div className="grid grid-cols-3 gap-2 border-t border-surface-100 bg-white p-4 text-center">
-                  <div>
-                    <p className="text-lg font-bold text-brand-500">24</p>
-                    <p className="text-[10px] text-surface-800/45">Aktif</p>
+                <div className="grid sm:grid-cols-[1.4fr_1fr]">
+                  <div className="px-5 pt-1 sm:border-r sm:border-surface-100">
+                    {[
+                      { label: 'Zephyr Labs', status: 'Demo Gönderildi', color: 'bg-sky-100 text-sky-800' },
+                      { label: 'Glow Beauty Studio', status: 'Görüşme', color: 'bg-brand-50 text-brand-700' },
+                      { label: 'Urban Barber', status: 'Yeni', color: 'bg-surface-100 text-surface-800' },
+                      { label: 'Klasik Makas', status: 'Müşteri', color: 'bg-emerald-100 text-emerald-800' },
+                    ].map((item, index) => (
+                      <div
+                        key={item.label}
+                        className={`flex items-center justify-between gap-3 py-3 ${index > 0 ? 'border-t border-surface-100' : ''}`}
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <div className="lead-avatar !h-9 !w-9 !text-xs">
+                            {item.label.split(' ').slice(0, 2).map((w) => w[0]).join('')}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold">{item.label}</p>
+                            <p className="text-xs text-surface-800/55">İstanbul · Orta</p>
+                          </div>
+                        </div>
+                        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${item.color}`}>
+                          {item.status}
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                  <div>
-                    <p className="text-lg font-bold text-emerald-600">8</p>
-                    <p className="text-[10px] text-surface-800/45">Müşteri</p>
-                  </div>
-                  <div>
-                    <p className="text-lg font-bold text-amber-600">3</p>
-                    <p className="text-[10px] text-surface-800/45">Talep</p>
+                  <div className="space-y-3 px-5 py-4">
+                    <p className="eyebrow">{locale === 'tr' ? 'Satış hunisi' : 'Sales funnel'}</p>
+                    {[
+                      { l: locale === 'tr' ? 'Yeni' : 'New', w: '100%' },
+                      { l: 'Demo', w: '62%' },
+                      { l: locale === 'tr' ? 'Teklif' : 'Offer', w: '38%' },
+                      { l: locale === 'tr' ? 'Müşteri' : 'Won', w: '24%' },
+                    ].map((bar) => (
+                      <div key={bar.l}>
+                        <div className="mb-1 flex justify-between text-[11px] text-surface-800/60">
+                          <span>{bar.l}</span>
+                          <span>{bar.w}</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-surface-100">
+                          <div className="h-2 rounded-full bg-brand-gradient-h bar-grow" style={{ width: bar.w }} />
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </div>
@@ -174,64 +210,90 @@ export default function LandingPage({ onLogin, onRegister }: Props) {
           </div>
         </section>
 
-        <section id="features" className="border-y border-surface-200/80 bg-white py-20">
+        <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+          <Reveal className="grid grid-cols-2 gap-x-8 gap-y-8 rounded-2xl border border-surface-200 bg-white px-8 py-8 shadow-sm md:grid-cols-4 md:divide-x md:divide-surface-100">
+            {(locale === 'tr'
+              ? [['6+', 'Hazır modül', 'Dashboard, huni, gelir, analiz'], ['2', 'Rol', 'Sahip ve personel yetkileri'], ['1', 'Panel', 'Lead, görev ve gelir tek yerde'], ['TR · EN', 'Dil', 'Çift dil desteği']]
+              : [['6+', 'Modules', 'Dashboard, funnel, revenue, analytics'], ['2', 'Roles', 'Owner and staff permissions'], ['1', 'Panel', 'Leads, tasks and revenue together'], ['TR · EN', 'Languages', 'Bilingual interface']]
+            ).map(([big, label, small]) => (
+              <div key={label} className="md:pl-8 md:first:pl-0">
+                <p className="eyebrow">{label}</p>
+                <p className="kpi-number mt-2 text-4xl font-bold leading-none">{big}</p>
+                <p className="mt-2 text-xs leading-relaxed text-surface-800/60">{small}</p>
+              </div>
+            ))}
+          </Reveal>
+        </section>
+
+        <section id="features" className="border-y border-surface-200/80 bg-white py-16">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="mx-auto max-w-2xl text-center">
-              <h2 className="text-3xl font-bold sm:text-4xl">{t.features.title}</h2>
+            <Reveal className="max-w-2xl">
+              <p className="eyebrow">{t.nav.features}</p>
+              <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{t.features.title}</h2>
               <p className="mt-3 text-surface-800/60">{t.features.subtitle}</p>
-            </div>
+              <div className="mt-6 h-0.5 w-40 bg-gradient-to-r from-black via-brand-500 to-transparent" />
+            </Reveal>
             <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {t.features.items.map((feature, index) => {
                 const Icon = featureIcons[index] || Sparkles;
                 return (
+                  <Reveal key={feature.title} delay={(index % 3) * 90}>
                   <article
-                    key={feature.title}
-                    className="group rounded-2xl border border-surface-200 bg-surface-50/50 p-6 transition hover:-translate-y-1 hover:border-brand-200 hover:bg-white hover:shadow-lg hover:shadow-brand-500/5"
+                    className="h-full group rounded-2xl border border-surface-200 border-t-2 border-t-brand-500/70 bg-[#fafbff] p-6 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-brand-500/10"
                   >
-                    <div className="brand-icon-box mb-4 h-11 w-11">
-                      <Icon size={20} />
+                    <div className="mb-4 flex items-center gap-3 text-brand-500">
+                      <Icon size={22} />
+                      <span className="kpi-number text-sm font-bold">{String(index + 1).padStart(2, '0')}</span>
                     </div>
                     <h3 className="text-lg font-semibold">{feature.title}</h3>
                     <p className="mt-2 text-sm leading-relaxed text-surface-800/65">{feature.description}</p>
                   </article>
+                  </Reveal>
                 );
               })}
             </div>
           </div>
         </section>
 
-        <section id="workflow" className="py-20">
+        <section id="workflow" className="py-16">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="mx-auto max-w-2xl text-center">
-              <h2 className="text-3xl font-bold sm:text-4xl">{t.workflow.title}</h2>
+            <Reveal className="max-w-2xl">
+              <p className="eyebrow">{t.nav.workflow}</p>
+              <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{t.workflow.title}</h2>
               <p className="mt-3 text-surface-800/60">{t.workflow.subtitle}</p>
-            </div>
+              <div className="mt-6 h-0.5 w-40 bg-gradient-to-r from-black via-brand-500 to-transparent" />
+            </Reveal>
             <div className="mt-12 grid gap-6 md:grid-cols-3">
               {t.workflow.steps.map((step, index) => (
-                <div key={step.title} className="relative card p-6">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-gradient-h text-sm font-bold text-white">
-                    {index + 1}
+                <Reveal key={step.title} delay={index * 120} className="h-full">
+                <div className="relative h-full rounded-2xl border border-surface-200 border-t-2 border-t-brand-500/70 bg-white p-6 shadow-sm">
+                  <span className="kpi-number text-5xl font-bold leading-none">
+                    {String(index + 1).padStart(2, '0')}
                   </span>
                   <h3 className="mt-4 text-lg font-semibold">{step.title}</h3>
                   <p className="mt-2 text-sm text-surface-800/65">{step.description}</p>
                 </div>
+                </Reveal>
               ))}
             </div>
           </div>
         </section>
 
-        <section id="roles" className="border-y border-surface-200/80 bg-white py-20">
+        <section id="roles" className="border-y border-surface-200/80 bg-white py-16">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="mx-auto max-w-2xl text-center">
-              <h2 className="text-3xl font-bold sm:text-4xl">{t.roles.title}</h2>
+            <Reveal className="max-w-2xl">
+              <p className="eyebrow">{t.nav.roles}</p>
+              <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{t.roles.title}</h2>
               <p className="mt-3 text-surface-800/60">{t.roles.subtitle}</p>
-            </div>
+              <div className="mt-6 h-0.5 w-40 bg-gradient-to-r from-black via-brand-500 to-transparent" />
+            </Reveal>
             <div className="mt-12 grid gap-6 md:grid-cols-2">
               {[
                 { key: 'owner' as const, icon: Shield, accent: 'from-brand-900 to-brand-500' },
-                { key: 'employee' as const, icon: Users, accent: 'from-slate-800 to-brand-400' },
-              ].map(({ key, icon: Icon, accent }) => (
-                <div key={key} className="card overflow-hidden">
+                { key: 'employee' as const, icon: Users, accent: 'from-brand-800 to-brand-400' },
+              ].map(({ key, icon: Icon, accent }, i) => (
+                <Reveal key={key} delay={i * 120} className="h-full">
+                <div className="card h-full overflow-hidden">
                   <div className={`bg-gradient-to-r ${accent} px-6 py-5 text-white`}>
                     <Icon size={24} className="mb-2 opacity-90" />
                     <h3 className="text-xl font-semibold">{t.roles[key].title}</h3>
@@ -245,17 +307,20 @@ export default function LandingPage({ onLogin, onRegister }: Props) {
                     ))}
                   </ul>
                 </div>
+                </Reveal>
               ))}
             </div>
           </div>
         </section>
 
-        <section id="faq" className="py-20">
+        <section id="faq" className="py-16">
           <div className="mx-auto max-w-3xl px-4 sm:px-6">
-            <div className="text-center">
-              <h2 className="text-3xl font-bold sm:text-4xl">{t.faq.title}</h2>
+            <Reveal className="max-w-2xl">
+              <p className="eyebrow">{t.nav.faq}</p>
+              <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{t.faq.title}</h2>
               <p className="mt-3 text-surface-800/60">{t.faq.subtitle}</p>
-            </div>
+              <div className="mt-6 h-0.5 w-40 bg-gradient-to-r from-black via-brand-500 to-transparent" />
+            </Reveal>
             <div className="mt-10 space-y-3">
               {t.faq.items.map((item, index) => {
                 const isOpen = openFaq === index;
@@ -324,8 +389,8 @@ export default function LandingPage({ onLogin, onRegister }: Props) {
           </div>
         </section>
 
-        <section className="py-20">
-          <div className="mx-auto max-w-4xl px-4 sm:px-6">
+        <section className="py-16">
+          <Reveal className="mx-auto max-w-4xl px-4 sm:px-6">
             <div className="overflow-hidden rounded-3xl bg-brand-gradient-h px-8 py-12 text-center text-white shadow-2xl shadow-brand-500/25 sm:px-12">
               <Globe size={32} className="mx-auto mb-4 opacity-80" />
               <h2 className="text-3xl font-bold sm:text-4xl">{t.cta.title}</h2>
@@ -339,16 +404,85 @@ export default function LandingPage({ onLogin, onRegister }: Props) {
                 <ArrowRight size={18} />
               </button>
             </div>
-          </div>
+          </Reveal>
         </section>
       </main>
 
-      <footer className="border-t border-surface-200 bg-white py-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6">
-          <BrandLogo className="h-8" showTagline />
-          <p className="text-xs text-surface-800/45">
-            © {new Date().getFullYear()} {t.footer.rights}
-          </p>
+      <footer className="border-t border-surface-200 bg-white">
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+          <div>
+            <BrandLogo className="h-10" />
+            <p className="mt-4 max-w-xs text-sm leading-relaxed text-surface-800/60">
+              {locale === 'tr'
+                ? 'Küçük işletmeler ve saha ekipleri için müşteri takip, satış hunisi ve gelir analizi — tek panelde.'
+                : 'Customer tracking, sales funnel and revenue analytics for small businesses and field teams — in one panel.'}
+            </p>
+            <a
+              href="https://behtechlabs.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-5 inline-flex items-center gap-2 rounded-full border border-surface-200 px-4 py-2 text-sm font-semibold text-brand-500 transition hover:border-brand-500/40 hover:bg-brand-50"
+            >
+              <Globe size={15} />
+              behtechlabs.com
+              <ArrowRight size={14} />
+            </a>
+          </div>
+
+          <div>
+            <p className="eyebrow">{locale === 'tr' ? 'Ürün' : 'Product'}</p>
+            <ul className="mt-4 space-y-2.5 text-sm text-surface-800/70">
+              {([
+                ['features', t.nav.features],
+                ['workflow', t.nav.workflow],
+                ['roles', t.nav.roles],
+                ['faq', t.nav.faq],
+              ] as const).map(([id, label]) => (
+                <li key={id}>
+                  <button type="button" onClick={() => scrollTo(id)} className="link-underline hover:text-brand-500">
+                    {label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <p className="eyebrow">{locale === 'tr' ? 'Hesap' : 'Account'}</p>
+            <ul className="mt-4 space-y-2.5 text-sm text-surface-800/70">
+              <li>
+                <button type="button" onClick={onLogin} className="link-underline hover:text-brand-500">
+                  {t.nav.login}
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={onRegister} className="link-underline hover:text-brand-500">
+                  {t.nav.register}
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <p className="eyebrow">BehTech</p>
+            <ul className="mt-4 space-y-2.5 text-sm text-surface-800/70">
+              <li>
+                <a href="https://behtechlabs.com" target="_blank" rel="noopener noreferrer" className="link-underline hover:text-brand-500">
+                  {locale === 'tr' ? 'Web sitemiz' : 'Our website'}
+                </a>
+              </li>
+              <li className="text-surface-800/50">{t.footer.tagline}</li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="border-t border-surface-100">
+          <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-5 text-xs text-surface-800/45 sm:flex-row sm:px-6">
+            <p>© {new Date().getFullYear()} {t.footer.rights}</p>
+            <a href="https://behtechlabs.com" target="_blank" rel="noopener noreferrer" className="hover:text-brand-500">
+              behtechlabs.com
+            </a>
+          </div>
         </div>
       </footer>
     </div>

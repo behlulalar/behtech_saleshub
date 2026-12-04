@@ -9,7 +9,6 @@ import {
   ChevronUp,
   ClipboardList,
   Edit2,
-  LayoutDashboard,
   LucideIcon,
   MessageSquareWarning,
   Plus,
@@ -55,7 +54,7 @@ export default function Dashboard({
   onEditLead,
   onAddTask,
 }: Props) {
-  const { app } = useLocale();
+  const { app, locale } = useLocale();
   const d = app.dashboard;
   const c = app.common;
 
@@ -125,31 +124,18 @@ export default function Dashboard({
   return (
     <div className="min-w-0 space-y-6 max-lg:space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="brand-icon-box h-9 w-9 shrink-0 lg:h-10 lg:w-10">
-            <LayoutDashboard size={18} />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-sm font-bold text-surface-900 lg:text-lg">{d.title}</h2>
-            <p className="text-xs text-surface-800/50 lg:text-sm">{d.subtitle}</p>
-          </div>
-        </div>
+        <p className="eyebrow">{new Date().toLocaleDateString(locale === 'tr' ? 'tr-TR' : 'en-US', { day: 'numeric', month: 'long', weekday: 'long' })}</p>
         <button onClick={() => onAddTask('gorusme', today)} className="btn-primary w-full justify-center sm:w-auto">
           <Plus size={16} />
           {c.addTask}
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-5 lg:gap-3">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-5 lg:gap-6">
         {summaryCards.map((card) => (
-          <div key={card.label} className="card flex items-center gap-2.5 p-3 lg:gap-3 lg:p-4">
-            <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg lg:h-10 lg:w-10 ${card.color}`}>
-              <card.icon size={18} />
-            </div>
-            <div>
-              <p className="text-[11px] text-surface-800/50 lg:text-xs">{card.label}</p>
-              <p className="text-lg font-bold text-surface-900 lg:text-2xl">{card.value}</p>
-            </div>
+          <div key={card.label} className="border-t-2 border-brand-500/70 pt-3">
+            <p className="text-[11px] text-surface-800/60 lg:text-xs">{card.label}</p>
+            <p className="kpi-number mt-1 text-2xl font-bold leading-none lg:text-4xl">{card.value}</p>
           </div>
         ))}
       </div>
@@ -187,7 +173,7 @@ export default function Dashboard({
       <div className="card p-4">
         <div className="mb-3 flex items-center gap-2">
           <TrendingUp size={16} className="text-brand-500" />
-          <h3 className="text-sm font-semibold text-surface-900">{d.dailySummaryTitle}</h3>
+          <h3 className="eyebrow">{d.dailySummaryTitle}</h3>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <SummaryStat label={d.dailyNewLeads} value={safeData.gunluk_ozet!.yeni_kayit} />
@@ -369,7 +355,7 @@ function TaskList({
     <div className="card overflow-hidden">
       <div className="flex items-center gap-2 border-b border-surface-200 px-3 py-2.5 lg:px-4 lg:py-3">
         <Icon size={16} className="text-brand-500" />
-        <h3 className="text-xs font-semibold text-surface-900 lg:text-sm">{title}</h3>
+        <h3 className="eyebrow">{title}</h3>
         <span className="rounded-full bg-surface-100 px-2 py-0.5 text-xs text-surface-800/60">
           {items.length}
         </span>
@@ -545,7 +531,7 @@ function LeadList({
     <div className="card overflow-hidden">
       <div className="flex items-center gap-2 border-b border-surface-200 px-3 py-2.5 lg:px-4 lg:py-3">
         <Icon size={16} className="text-brand-500" />
-        <h3 className="text-xs font-semibold text-surface-900 lg:text-sm">{title}</h3>
+        <h3 className="eyebrow">{title}</h3>
         <span className="ml-auto rounded-full bg-surface-100 px-2 py-0.5 text-xs text-surface-800/60">
           {items.length}
         </span>
@@ -585,9 +571,9 @@ function LeadList({
 
 function SummaryStat({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="rounded-lg bg-surface-50 px-3 py-2">
+    <div className="border-t border-surface-200 px-1 py-2">
       <p className="text-[11px] text-surface-800/50">{label}</p>
-      <p className="text-base font-semibold text-surface-900 lg:text-lg">{value}</p>
+      <p className="kpi-number text-lg font-bold leading-tight lg:text-2xl">{value}</p>
     </div>
   );
 }
@@ -623,7 +609,7 @@ function AutomationList({
           aria-expanded={open}
         >
           <Bell size={16} className="shrink-0 text-brand-500" />
-          <h3 className="min-w-0 flex-1 text-xs font-semibold text-surface-900 lg:text-sm">{title}</h3>
+          <h3 className="eyebrow min-w-0 flex-1">{title}</h3>
           <span className="rounded-full bg-white px-2 py-0.5 text-xs font-medium tabular-nums text-surface-800/60">
             {items.length}
           </span>

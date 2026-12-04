@@ -1,6 +1,5 @@
 import { Filter } from 'lucide-react';
 import type { FunnelStage } from '../types';
-import { FUNNEL_STAGE_COLORS } from '../types';
 import { useLocale } from '../i18n/locale';
 
 interface Props {
@@ -29,12 +28,15 @@ export default function SalesFunnel({ stages, conversionRate }: Props) {
       <div className="space-y-1 px-4 py-6">
         {stages.map((stage, index) => {
           const width = Math.max((stage.count / maxCount) * 100, stage.count > 0 ? 28 : 18);
-          const barColor = FUNNEL_STAGE_COLORS[stage.key] || 'bg-brand-500';
+          const shade = 1 - index / Math.max(stages.length, 1) * 0.55;
 
           return (
             <div key={stage.key}>
               <div className="mx-auto transition-all" style={{ width: `${width}%` }}>
-                <div className={`rounded-lg px-4 py-3 text-white shadow-sm ${barColor}`}>
+                <div
+                  className="rounded-lg px-4 py-3 text-white"
+                  style={{ backgroundImage: `linear-gradient(90deg, #000000 0%, rgb(52 50 199 / ${shade.toFixed(2)}) 100%)`, backgroundColor: '#3432c7' }}
+                >
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-xs font-medium uppercase tracking-wide text-white/80">

@@ -32,6 +32,8 @@ import {
 } from './utils/reportPeriod';
 import PageTransition, { transitionVariant } from './components/PageTransition';
 import LocaleToggle from './components/LocaleToggle';
+import ThemeToggle from './components/ThemeToggle';
+import { useTheme } from './theme';
 import Sidebar from './components/Sidebar';
 import StatsCards from './components/StatsCards';
 import SeoHead from './components/SeoHead';
@@ -102,6 +104,7 @@ function AppInner() {
   const verifyToken = path === '/verify-email' ? urlToken : null;
   const resetToken = path === '/reset-password' ? urlToken : null;
   const [authenticated, setAuthenticated] = useState(isAuthenticated());
+  const { theme, setTheme } = useTheme(authenticated);
   const [authRestoring, setAuthRestoring] = useState(() => !isAuthenticated());
   const [username, setUsername] = useState(getUsername() || '');
   const [userEmail, setUserEmail] = useState('');
@@ -919,8 +922,8 @@ function AppInner() {
         onManageAccount={() => setShowAccountSettings(true)}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden max-lg:overflow-x-hidden">
-        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-surface-200 bg-white px-3 py-2.5 sm:px-5 sm:py-3 max-lg:min-w-0">
+      <div className="app-stage flex min-w-0 flex-1 flex-col overflow-hidden max-lg:overflow-x-hidden">
+        <header className="app-topbar flex shrink-0 items-center justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-3 max-lg:min-w-0">
           <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
@@ -931,13 +934,14 @@ function AppInner() {
               <Menu size={20} />
             </button>
             <div className="min-w-0">
-              <h1 className="truncate text-sm font-bold text-surface-900 lg:text-lg">{activeLabel}</h1>
+              <h1 className="truncate text-base font-bold tracking-tight text-surface-900 lg:text-2xl">{activeLabel}</h1>
               <p className="truncate text-[11px] text-surface-800/50 lg:text-xs lg:line-clamp-1">
                 {activeDescription}
               </p>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+            <ThemeToggle theme={theme} onChange={setTheme} />
             <LocaleToggle />
             <button
               type="button"
@@ -1077,6 +1081,7 @@ function AppInner() {
                 oncelikFilter={oncelikFilter}
                 sehirFilter={sehirFilter}
                 cities={stats?.cities ?? []}
+                statusCounts={stats?.by_status}
                 page={leadsPage}
                 totalPages={leadsTotalPages}
                 total={leadsTotal}

@@ -44,13 +44,13 @@ function SummaryCard({
   color: string;
 }) {
   return (
-    <div className="card flex min-w-0 flex-1 basis-[calc(50%-0.375rem)] items-start gap-3 p-4 max-lg:min-w-0 lg:min-w-[150px]">
+    <div className="card flex min-w-0 flex-1 basis-[calc(50%-0.375rem)] items-start gap-3 !border-t-2 !border-t-brand-500/70 p-4 max-lg:min-w-0 lg:min-w-[150px]">
       <div className={`rounded-lg bg-surface-50 p-2 ${color}`}>
         <Icon size={18} />
       </div>
       <div className="min-w-0">
         <p className="text-xs text-surface-800/50">{label}</p>
-        <p className="text-sm font-bold text-surface-900 lg:text-lg">{value}</p>
+        <p className="kpi-number truncate text-xl font-bold leading-tight lg:text-3xl">{value}</p>
         {sub ? <p className="mt-0.5 text-[11px] text-surface-800/45">{sub}</p> : null}
       </div>
     </div>

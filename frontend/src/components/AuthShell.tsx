@@ -43,14 +43,14 @@ export default function AuthShell({
       </div>
 
       <div className="relative flex min-h-screen flex-col lg:flex-row">
-        <aside className="relative hidden w-full flex-col justify-between overflow-hidden border-r border-white/60 bg-white/70 p-10 backdrop-blur-lg lg:flex lg:w-[42%] xl:w-[44%]">
-          <div className="absolute inset-0 bg-gradient-to-br from-brand-500/5 via-transparent to-indigo-500/10" />
+        <aside className="relative hidden w-full flex-col justify-between overflow-hidden bg-brand-gradient p-10 text-white lg:flex lg:w-[42%] xl:w-[44%]">
+          <div className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-brand-300/30 blur-3xl" />
           <div className="relative">
             {onBack ? (
               <button
                 type="button"
                 onClick={onBack}
-                className="mb-8 inline-flex items-center gap-2 text-sm text-surface-800/55 transition hover:text-brand-500"
+                className="mb-8 flex w-fit items-center gap-2 text-sm text-white/70 transition hover:text-white"
               >
                 <ArrowLeft size={16} />
                 {backLabel}
@@ -59,15 +59,17 @@ export default function AuthShell({
               <button
                 type="button"
                 onClick={onHome}
-                className="mb-8 inline-flex items-center gap-2 text-sm text-surface-800/55 transition hover:text-brand-500"
+                className="mb-8 flex w-fit items-center gap-2 text-sm text-white/70 transition hover:text-white"
               >
                 <ArrowLeft size={16} />
                 {backLabel}
               </button>
             ) : null}
-            <BrandLogo className="h-10" showTagline />
-            <h1 className="mt-8 max-w-md text-3xl font-bold leading-tight text-surface-900">{sidebarTitle}</h1>
-            <p className="mt-4 max-w-md text-sm leading-relaxed text-surface-800/60">{sidebarSubtitle}</p>
+            <div className="block w-fit rounded-2xl bg-white px-4 py-2.5">
+              <BrandLogo className="h-11" />
+            </div>
+            <h1 className="mt-10 max-w-md text-3xl font-bold leading-tight tracking-tight text-white">{sidebarTitle}</h1>
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-white/75">{sidebarSubtitle}</p>
           </div>
 
           <ul className="relative mt-10 space-y-4 motion-stagger">
@@ -76,26 +78,27 @@ export default function AuthShell({
               return (
                 <li
                   key={item.title}
-                  className="flex gap-4 rounded-2xl border border-surface-200/80 bg-white/80 p-4 shadow-sm"
+                  className="flex gap-4 rounded-2xl border border-white/15 bg-white/10 p-4"
                 >
-                  <div className="brand-icon-box h-10 w-10 shrink-0">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-brand-500">
                     <Icon size={18} />
                   </div>
                   <div>
-                    <p className="text-sm font-semibold text-surface-900">{item.title}</p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-surface-800/55">{item.description}</p>
+                    <p className="text-sm font-semibold text-white">{item.title}</p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-white/70">{item.description}</p>
                   </div>
                 </li>
               );
             })}
           </ul>
 
-          <p className="relative mt-8 text-xs text-surface-800/45">{sidebarFooter}</p>
+          <p className="relative mt-8 text-xs text-white/60">{sidebarFooter}</p>
         </aside>
 
         <main className="relative flex flex-1 items-center justify-center px-4 py-10 sm:px-6 lg:px-10">
           <div className="w-full max-w-lg">
-            <div className="mb-6 flex items-center justify-between lg:hidden">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-4 lg:hidden">
+              <BrandLogo className="order-first h-9 basis-full" />
               {onBack ? (
                 <button
                   type="button"
@@ -119,7 +122,6 @@ export default function AuthShell({
               )}
               <div className="flex items-center gap-3">
                 <LocaleToggle />
-                <BrandLogo className="h-8" />
               </div>
             </div>
 

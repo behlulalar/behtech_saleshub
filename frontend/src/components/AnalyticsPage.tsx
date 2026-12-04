@@ -1,28 +1,10 @@
 import { useEffect, useState } from 'react';
-import {
-  CalendarDays,
-  Clock,
-  Filter,
-  Layers,
-  MapPin,
-  MessageCircle,
-  Percent,
-} from 'lucide-react';
+import { Percent } from 'lucide-react';
 import { api } from '../api';
 import SalesFunnel from './SalesFunnel';
 import type { AnalyticsData, AnalyticsView, DailyContactAnalytics } from '../types';
 import { FUNNEL_STAGE_COLORS } from '../types';
 import { useLocale } from '../i18n/locale';
-
-const viewIcons: Record<AnalyticsView, typeof Filter> = {
-  'satis-hunisi': Filter,
-  'analiz-donusum': Percent,
-  'analiz-sehir': MapPin,
-  'analiz-kategori': Layers,
-  'analiz-saat': Clock,
-  'analiz-gun': CalendarDays,
-  'analiz-gunluk-iletisim': MessageCircle,
-};
 
 interface Props {
   view: AnalyticsView;
@@ -74,8 +56,6 @@ function EmptyState({ text }: { text: string }) {
 export default function AnalyticsPage({ view, data, loading }: Props) {
   const { app } = useLocale();
   const a = app.analyticsPage;
-  const meta = app.views.analytics[view];
-  const Icon = viewIcons[view];
 
   const [contactDate, setContactDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [dailyContact, setDailyContact] = useState<DailyContactAnalytics | null>(null);
@@ -114,15 +94,7 @@ export default function AnalyticsPage({ view, data, loading }: Props) {
     return (
       <div className="mx-auto min-w-0 max-w-4xl space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="brand-icon-box h-9 w-9 lg:h-10 lg:w-10">
-              <Icon size={18} />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-surface-900 lg:text-lg">{meta.title}</h2>
-              <p className="text-xs text-surface-800/50 lg:text-sm">{meta.description}</p>
-            </div>
-          </div>
+          <div />
           <div>
             <label className="label-field">{a.pickDate}</label>
             <input
@@ -186,16 +158,6 @@ export default function AnalyticsPage({ view, data, loading }: Props) {
 
   return (
     <div className="mx-auto min-w-0 max-w-4xl space-y-6">
-      <div className="flex items-center gap-3">
-        <div className="brand-icon-box h-9 w-9 lg:h-10 lg:w-10">
-          <Icon size={18} />
-        </div>
-        <div>
-          <h2 className="text-sm font-bold text-surface-900 lg:text-lg">{meta.title}</h2>
-          <p className="text-xs text-surface-800/50 lg:text-sm">{meta.description}</p>
-        </div>
-      </div>
-
       {view === 'satis-hunisi' && (
         data.satis_hunisi.every((stage) => stage.count === 0) ? (
           <EmptyState text={a.noFunnelData} />
