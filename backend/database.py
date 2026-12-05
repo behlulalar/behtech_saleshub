@@ -109,6 +109,8 @@ class CategoryModel(Base):
     label = Column(String(255), nullable=False)
     icon = Column(String(50), default="building-2")
     created_at = Column(DateTime, default=datetime.utcnow)
+    # Beklemede: bu kategoride YENİ temas ve keşif durur (ulaşılmış lead'lerin takibi sürer)
+    paused = Column(Boolean, nullable=False, default=False, server_default="false")
 
 
 class TagModel(Base):

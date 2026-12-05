@@ -93,12 +93,15 @@ export interface Category {
   icon: string;
   lead_count?: number;
   created_at?: string;
+  paused?: boolean;
+  uncontacted_count?: number;
 }
 
 export interface CategoryFormData {
   label: string;
   icon: string;
   id?: string;
+  paused?: boolean;
 }
 
 export interface Tag {
@@ -1357,6 +1360,7 @@ export const EMPTY_CATEGORY: CategoryFormData = {
   label: '',
   icon: 'building-2',
   id: '',
+  paused: false,
 };
 
 export interface CustomMessageTemplate {

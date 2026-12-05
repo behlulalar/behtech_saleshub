@@ -9,6 +9,7 @@ import ResetPassword from './components/ResetPassword';
 import VerifyEmail from './components/VerifyEmail';
 import CategoryManager from './components/CategoryManager';
 import TagManager from './components/TagManager';
+import CategoryPauseBanner from './components/CategoryPauseBanner';
 import Dashboard from './components/Dashboard';
 import LeadDetail from './components/LeadDetail';
 import LeadForm from './components/LeadForm';
@@ -855,6 +856,7 @@ function AppInner() {
   const isReports = activeView === 'raporlar';
   const analyticsView = isAnalyticsView(activeView) ? activeView : null;
   const intelligenceView = isIntelligenceView(activeView) ? activeView : null;
+  const activeCategory = categories.find((category) => category.id === activeView) ?? null;
   const activeLabel = isDashboard
     ? app.views.dashboard.title
     : isRevenue
@@ -1070,6 +1072,16 @@ function AppInner() {
             </div>
           ) : (
             <div className="flex h-full min-h-0 flex-col max-lg:gap-0 max-lg:min-w-0 max-lg:overflow-hidden">
+              {activeCategory?.paused ? (
+                <CategoryPauseBanner
+                  category={activeCategory}
+                  canResume={isOwner}
+                  onResume={async () => {
+                    await api.updateCategory(activeCategory.id, { paused: false });
+                    await loadCategories();
+                  }}
+                />
+              ) : null}
               <StatsCards stats={stats} />
               <LeadTable
                 leads={leads}

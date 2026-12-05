@@ -190,6 +190,12 @@ def run_migrations(db: Session) -> None:
         LeadImportBatch.__table__.create(bind=db.bind, checkfirst=True)
         db.commit()
 
+    if "categories" in tables:
+        cat_cols = {c["name"] for c in inspector.get_columns("categories")}
+        if "paused" not in cat_cols:
+            db.execute(text("ALTER TABLE categories ADD COLUMN paused BOOLEAN NOT NULL DEFAULT FALSE"))
+            db.commit()
+
     if "lead_activities" in tables:
         act_cols = {c["name"] for c in inspector.get_columns("lead_activities")}
         for col_name, ddl in (

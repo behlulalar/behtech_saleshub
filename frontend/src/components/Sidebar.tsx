@@ -17,6 +17,7 @@ import {
   MapPin,
   MessageCircle,
   MessageSquareText,
+  PauseCircle,
   Percent,
   Settings,
   Stethoscope,
@@ -264,6 +265,7 @@ function SidebarPanel({
             icon={<CategoryIcon name={cat.icon} size={iconSize} />}
             label={cat.label}
             onClick={go(() => onSelect(cat.id))}
+            badge={cat.paused ? <PauseCircle size={13} className="shrink-0 text-amber-400" aria-hidden="true" /> : undefined}
           />
         ))
       )}
