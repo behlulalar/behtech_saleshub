@@ -158,3 +158,17 @@ def test_generic_only_name_requires_full_name_and_does_not_match_on_generic_word
     assert ok and reason == "full_name"  # tam ad geçiyor
     other = page("<html><title>Başka</title><body>Saç kesimi</body></html>", "https://a.example/")
     assert sg.page_matches_business(other, "Erkek Kuaförü", "")[0] is False
+
+
+def test_name_match_requires_every_distinctive_token():
+    # "Zzqx" sayfada yok: yalnızca "test" gibi ortak bir sözcük başka işletmeyi eşleştirmemeli
+    p = page("<html><title>Eskişehir Berber</title><body>Sakal bakımı test edildi</body></html>")
+    assert sg.page_matches_business(p, "Sakal Berber Zzqx Test", "")[0] is False
+
+
+def test_directory_page_is_not_the_businesss_own_site():
+    assert sg.site_looks_own("https://kahvedunyasi.com/", "Ana sayfa", "Kahve Dünyası") is True
+    assert sg.site_looks_own("https://www.tikla.com.tr/sektorler/kafe", "Kafeler | Tıkla", "Kahve Dünyası") is False
+    # Başlıkta ad geçmesi tek başına yetmez (ör. yemek siparişi sitesi)
+    assert sg.site_looks_own("https://www.yemeksepeti.com/restoran/x", "Kahve Dünyası", "Kahve Dünyası") is False
+    assert sg.site_looks_own("https://x.com/", "Erkek Kuaförü", "Erkek Kuaförü") is False
