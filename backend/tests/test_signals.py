@@ -127,8 +127,18 @@ def test_crm_and_places_signals_are_not_checked_against_the_page():
 
 
 def test_page_matches_business_by_phone():
-    ok, reason, _ = sg.page_matches_business(page(), "Tamamen Farklı Ad", "0532 111 22 33")
+    p = page()
+    ok, reason, quote = sg.page_matches_business(p, "Tamamen Farklı Ad", "0532 111 22 33")
     assert ok and reason == "phone"
+    # alıntı sayfadaki gerçek yazımdır, bu yüzden kod doğrulamasından geçer
+    assert quote == "532 111 22 33"  # son 10 hane, sayfadaki gerçek yazımıyla
+    assert sg.quote_supported(sg.SignalDraft(sg.WEBSITE, p.url, sg.VERIFIED, "web_page", p.url, quote), p)
+
+
+def test_phone_digits_scattered_across_text_do_not_match():
+    # 10 hane, birbirinden bağımsız sayılardan toplanıp "telefon" sayılmamalı
+    p = page("<html><body><p>Tarih 05 32 ve fiyat 11 12 233 TL</p></body></html>", "https://a.example/")
+    assert sg.page_matches_business(p, "Bambaşka", "0532 111 22 33")[0] is False
 
 
 def test_page_matches_business_by_distinctive_name_token():

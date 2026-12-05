@@ -116,9 +116,12 @@ def distinctive_tokens(business_name: str) -> list[str]:
 def page_matches_business(page: FetchedPage, business_name: str, phone: str = "") -> tuple[bool, str, str | None]:
     """Sayfa gerçekten bu işletmeye mi ait? (eşleşti, sebep, alıntı). Telefon eşleşmesi en güçlü kanıttır."""
     ten = digits(phone)[-10:]
-    page_digits = digits(page.text)
-    if len(ten) == 10 and ten in page_digits:
-        return True, "phone", f"telefon {ten[-10:]}"
+    if len(ten) == 10:
+        # Telefon sayfada biçimlendirilmiş hâliyle (boşluk/tire/parantez) aranır; alıntı sayfadaki gerçek yazımdır
+        pattern = r"[\s\-\.\(\)]*".join(ten)
+        found = re.search(pattern, page.text)
+        if found:
+            return True, "phone", " ".join(found.group(0).split())
     haystack = f"{page.title}\n{page.text}"
     tokens = distinctive_tokens(business_name)
     for token in tokens:
