@@ -719,6 +719,8 @@ function AppInner() {
     setLeadsPage(1);
     setLeads([]);
     setStats(null);
+    // Yükleme, görünümle aynı karede başlasın; yoksa bir kare "Kayıt bulunamadı" yanıp söner
+    setLoading(true);
   };
 
   const goToReports = () => {
