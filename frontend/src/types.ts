@@ -1106,6 +1106,51 @@ export interface MessageVariantStats {
   negative_reasons_all: Record<string, number>;
 }
 
+export interface NvidiaUsageTotals {
+  calls: number;
+  success: number;
+  failed: number;
+  rate_limited: number;
+  tokens: number;
+  avg_ms: number | null;
+  last_call_at: string | null;
+  last_24h: number;
+  last_minute: number;
+}
+
+export interface NvidiaUsage {
+  config: { configured: boolean; model: string; base_url: string; max_retries: number };
+  totals: NvidiaUsageTotals;
+  by_model: { model: string; calls: number; tokens: number; avg_ms: number | null }[];
+  by_purpose: { purpose: string; calls: number; tokens: number }[];
+  recent: {
+    id: number;
+    purpose: string;
+    status: string;
+    model: string | null;
+    tokens: number | null;
+    duration_ms: number | null;
+    error_code: string | null;
+    attempts: number;
+    created_at: string | null;
+  }[];
+}
+
+export interface NvidiaTestResult {
+  ok: boolean;
+  configured: boolean;
+  model_requested: string;
+  model_returned?: string | null;
+  latency_ms?: number | null;
+  tokens_total?: number | null;
+  reply?: string | null;
+  attempts?: number | null;
+  run_id?: number | null;
+  error_code?: string | null;
+  http_status?: number | null;
+  message?: string | null;
+}
+
 /** Mesaj gönderimi kaydı için ek bilgi (panelden otomatik doldurulur) */
 export interface MessageActivityMeta {
   message_variant: string;
