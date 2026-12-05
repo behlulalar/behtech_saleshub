@@ -17,6 +17,7 @@ import type { Lead, UserRole } from '../types';
 import { formatCurrency, parseOfferAmount, toInstagramUrl } from '../utils';
 import LeadCommunicationPanel from './LeadCommunicationPanel';
 import AiLeadSummary from './ai/AiLeadSummary';
+import LeadSignalsPanel from './ai/LeadSignalsPanel';
 import ActivityHistory from './ActivityHistory';
 import LeadAttachments from './LeadAttachments';
 import PriorityBadge from './PriorityBadge';
@@ -170,6 +171,8 @@ export default function LeadDetail({
               </section>
 
               <AiLeadSummary leadId={lead.id} />
+
+              {!readOnly && <LeadSignalsPanel leadId={lead.id} />}
 
               <LeadCommunicationPanel
                 leadId={lead.id}

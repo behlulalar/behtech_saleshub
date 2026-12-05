@@ -20,6 +20,7 @@ import {
   MessageSquareText,
   PauseCircle,
   Percent,
+  Radar,
   Settings,
   Stethoscope,
   Tag,
@@ -52,6 +53,7 @@ const INTELLIGENCE_ICONS: { id: IntelligenceView; icon: typeof Sparkles }[] = [
   { id: 'intel-actions', icon: Zap },
   { id: 'intel-assistant', icon: MessageSquareText },
   { id: 'intel-ai-usage', icon: Cpu },
+  { id: 'intel-agent', icon: Radar },
 ];
 
 const INTELLIGENCE_IDS = new Set(INTELLIGENCE_ICONS.map((item) => item.id));

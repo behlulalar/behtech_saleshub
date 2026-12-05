@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import AgentEnrichmentView from './ai/AgentEnrichmentView';
 import AiActionProposals from './ai/AiActionProposals';
 import AiDe4ActionsInbox from './ai/AiDe4ActionsInbox';
 import AiOpsPanel from './ai/AiOpsPanel';
@@ -68,6 +69,12 @@ export default function IntelligencePage({ view, isOwner, onEditLead }: Props) {
       return (
         <div className="min-w-0 space-y-6 max-lg:space-y-4">
           <NvidiaUsageView />
+        </div>
+      );
+    case 'intel-agent':
+      return (
+        <div className="min-w-0 space-y-6 max-lg:space-y-4">
+          <AgentEnrichmentView />
         </div>
       );
     default:
