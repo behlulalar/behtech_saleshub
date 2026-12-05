@@ -5,6 +5,7 @@ import { DURUM_STATUSES, ONCELIK_OPTIONS } from '../types';
 import { useLocale } from '../i18n/locale';
 import { LOST_REASON_COPY, OLUMSUZ_SEBEPLER, lostReasonLabel } from '../lostReasons';
 import { toInstagramUrl, toMailtoUrl, toTelUrl, toWhatsAppUrl } from '../utils';
+import LeadListSkeleton from './LeadListSkeleton';
 import PriorityBadge from './PriorityBadge';
 import StatusBadge from './StatusBadge';
 import TagBadges from './TagBadges';
@@ -551,7 +552,7 @@ export default function LeadTable({
           </div>
         ) : null}
         {loading ? (
-          <p className="px-3 py-10 text-center text-sm text-surface-800/50">{c.loading}</p>
+          <LeadListSkeleton label={c.loading} />
         ) : leads.length === 0 ? (
           <p className="px-3 py-10 text-center text-sm text-surface-800/50">{c.noRecords}</p>
         ) : (
@@ -641,7 +642,7 @@ export default function LeadTable({
         </div>
 
         {loading ? (
-          <p className="px-3 py-10 text-center text-surface-800/50">{c.loading}</p>
+          <LeadListSkeleton label={c.loading} />
         ) : leads.length === 0 ? (
           <p className="px-3 py-10 text-center text-surface-800/50">{c.noRecords}</p>
         ) : (

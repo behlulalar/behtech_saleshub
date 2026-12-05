@@ -31,6 +31,8 @@ import {
   isCurrentWeek,
   todayIso,
 } from './utils/reportPeriod';
+import PageSkeleton, { AppSplash } from './components/PageSkeleton';
+import { prefetchAppPages } from './prefetch';
 import PageTransition, { transitionVariant } from './components/PageTransition';
 import LocaleToggle from './components/LocaleToggle';
 import ThemeToggle from './components/ThemeToggle';
@@ -159,6 +161,10 @@ function AppInner() {
   const [publicTransition, setPublicTransition] = useState<'forward' | 'back'>('forward');
   const prevPublicRouteRef = useRef(publicRoute);
   const loadDataRequestRef = useRef(0);
+
+  useEffect(() => {
+    if (authenticated) prefetchAppPages();
+  }, [authenticated]);
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -713,6 +719,8 @@ function AppInner() {
     setLeadsPage(1);
     setLeads([]);
     setStats(null);
+    // Yükleme, görünümle aynı karede başlasın; yoksa bir kare "Kayıt bulunamadı" yanıp söner
+    setLoading(true);
   };
 
   const goToReports = () => {
@@ -967,6 +975,8 @@ function AppInner() {
 
         <main className="app-content min-h-0 flex-1 overflow-hidden p-3 sm:p-4 max-lg:p-2 max-lg:min-w-0 max-lg:overflow-x-hidden">
           <PageTransition transitionKey={activeView} variant="fade" className="h-full min-h-0 max-lg:overflow-hidden">
+          {/* Tembel sayfalar yalnızca içerik alanında iskelet gösterir; menü ve başlık ekranda kalır */}
+          <Suspense fallback={<PageSkeleton />}>
           {isDashboard ? (
             <div className="mobile-scroll-pane h-full lg:overflow-y-auto">
             <Dashboard
@@ -1124,6 +1134,7 @@ function AppInner() {
               />
             </div>
           )}
+          </Suspense>
           </PageTransition>
         </main>
       </div>
@@ -1202,28 +1213,33 @@ function AppInner() {
         />
       )}
 
+      {/* Tembel modallar yerel Suspense içinde: ilk açılışta tüm uygulama gizlenmesin */}
       {showLeadImport && isOwner && (
-        <LeadImportModal
-          categories={categories}
-          defaultCategoryId={isCategoryView(activeView, categories) ? activeView : categories[0]?.id || ''}
-          onClose={() => setShowLeadImport(false)}
-          onSuccess={() => {
-            loadData().catch(console.error);
-            loadDashboard().catch(console.error);
-          }}
-        />
+        <Suspense fallback={null}>
+          <LeadImportModal
+            categories={categories}
+            defaultCategoryId={isCategoryView(activeView, categories) ? activeView : categories[0]?.id || ''}
+            onClose={() => setShowLeadImport(false)}
+            onSuccess={() => {
+              loadData().catch(console.error);
+              loadDashboard().catch(console.error);
+            }}
+          />
+        </Suspense>
       )}
 
       {showLeadDiscovery && (
-        <LeadDiscoveryModal
-          requestMode={!isOwner}
-          categories={categories}
-          defaultCategoryId={isCategoryView(activeView, categories) ? activeView : categories[0]?.id || ''}
-          onClose={() => setShowLeadDiscovery(false)}
-          onSuccess={() => {
-            refreshAfterLeadChange().catch(console.error);
-          }}
-        />
+        <Suspense fallback={null}>
+          <LeadDiscoveryModal
+            requestMode={!isOwner}
+            categories={categories}
+            defaultCategoryId={isCategoryView(activeView, categories) ? activeView : categories[0]?.id || ''}
+            onClose={() => setShowLeadDiscovery(false)}
+            onSuccess={() => {
+              refreshAfterLeadChange().catch(console.error);
+            }}
+          />
+        </Suspense>
       )}
 
       {showEmployeeManager && isCompanyAccount && (
@@ -1255,13 +1271,7 @@ function AppInner() {
 
 function App() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-dvh items-center justify-center bg-surface-50 text-sm text-surface-800/50">
-          …
-        </div>
-      }
-    >
+    <Suspense fallback={<AppSplash />}>
       <AppInner />
     </Suspense>
   );

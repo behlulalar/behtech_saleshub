@@ -522,7 +522,7 @@
   }
 
   .motion-fade {
-    animation: motion-fade 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: motion-fade 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .motion-slide-forward {
@@ -705,11 +705,42 @@
   .sidebar-section-chevron.open {
     transform: rotate(180deg);
   }
+
+  /* Tembel sayfa/yükleme iskeleti ve kök yedek ekran (bkz. PageSkeleton.tsx) */
+  .skeleton-pulse {
+    animation: skeleton-pulse 1.4s ease-in-out infinite;
+  }
+
+  /* 180 ms gecikmeli belirir: hızlı yüklemelerde hiç görünmez, yanıp sönme olmaz */
+  .splash-delayed {
+    animation: splash-in 0.2s ease-out 0.18s both;
+  }
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes splash-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes motion-fade-up {
   from {
-    opacity: 0;
+    opacity: 0.35;
     transform: translateY(14px);
   }
 
@@ -721,7 +752,7 @@
 
 @keyframes motion-fade {
   from {
-    opacity: 0;
+    opacity: 0.35;
   }
 
   to {
@@ -731,7 +762,7 @@
 
 @keyframes motion-slide-forward {
   from {
-    opacity: 0;
+    opacity: 0.35;
     transform: translateX(18px);
   }
 
@@ -743,7 +774,7 @@
 
 @keyframes motion-slide-back {
   from {
-    opacity: 0;
+    opacity: 0.35;
     transform: translateX(-18px);
   }
 
@@ -765,7 +796,7 @@
 
 @keyframes motion-slide-forward-mobile {
   from {
-    opacity: 0;
+    opacity: 0.35;
     transform: translateX(6px);
   }
 
@@ -777,7 +808,7 @@
 
 @keyframes motion-slide-back-mobile {
   from {
-    opacity: 0;
+    opacity: 0.35;
     transform: translateX(-6px);
   }
 
@@ -792,7 +823,9 @@
   .motion-fade,
   .motion-slide-forward,
   .motion-slide-back,
-  .motion-stagger > * {
+  .motion-stagger > *,
+  .skeleton-pulse,
+  .splash-delayed {
     animation: none !important;
   }
 
