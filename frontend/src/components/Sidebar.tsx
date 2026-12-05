@@ -416,18 +416,17 @@ function SidebarPanel({
         ) : null}
 
         {catalogSection}
-      </nav>
 
-      {isOwner && (
-        <div className="shrink-0 border-t border-surface-200 px-3 pt-2">
+        {/* Organizasyon ve hesap ayarları ayrı bir alt bölüm değil, menünün devamı: kaydırınca en altta görünür */}
+        {isOwner && (
           <SidebarCollapsibleSection
             sectionId="organization"
             title={showCompanyFeatures ? app.sidebar.organization : app.sidebar.settings}
             defaultOpen={false}
             expandLabel={sectionLabels.expand}
             collapseLabel={sectionLabels.collapse}
+            className="pt-3"
           >
-            {/* Üstteki menüyle aynı öğe biçimi (eskiden çerçeveli düğmeydi) */}
             <NavItem
               icon={<Settings size={iconSize} />}
               label={app.sidebar.manageCategories}
@@ -446,27 +445,30 @@ function SidebarPanel({
               />
             )}
           </SidebarCollapsibleSection>
-        </div>
-      )}
+        )}
 
-      <div className={`shrink-0 border-t border-surface-200 p-3 ${isOwner ? 'border-t-0 pt-0' : ''}`}>
-        <NavItem
-          icon={<User size={iconSize} />}
-          label={app.sidebar.accountSettings}
-          onClick={go(onManageAccount)}
-        />
-        {onToggleRail ? (
+        <div className="pt-1">
+          <NavItem
+            icon={<User size={iconSize} />}
+            label={app.sidebar.accountSettings}
+            onClick={go(onManageAccount)}
+          />
+        </div>
+      </nav>
+
+      {onToggleRail ? (
+        <div className="hidden shrink-0 border-t border-surface-200 p-3 lg:block">
           <button
             type="button"
             onClick={onToggleRail}
             title={rail ? 'Menüyü genişlet' : 'Menüyü daralt'}
             aria-label={rail ? 'Menüyü genişlet' : 'Menüyü daralt'}
-            className="rail-toggle mt-1.5 hidden w-full items-center justify-center rounded-lg py-2 text-white/80 transition hover:bg-white/10 lg:flex"
+            className="rail-toggle flex w-full items-center justify-center rounded-lg py-2 text-white/80 transition hover:bg-white/10"
           >
             {rail ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
           </button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </>
   );
 }
