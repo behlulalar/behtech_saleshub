@@ -705,6 +705,37 @@
   .sidebar-section-chevron.open {
     transform: rotate(180deg);
   }
+
+  /* Tembel sayfa/yükleme iskeleti ve kök yedek ekran (bkz. PageSkeleton.tsx) */
+  .skeleton-pulse {
+    animation: skeleton-pulse 1.4s ease-in-out infinite;
+  }
+
+  /* 180 ms gecikmeli belirir: hızlı yüklemelerde hiç görünmez, yanıp sönme olmaz */
+  .splash-delayed {
+    animation: splash-in 0.2s ease-out 0.18s both;
+  }
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes splash-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes motion-fade-up {
@@ -792,7 +823,9 @@
   .motion-fade,
   .motion-slide-forward,
   .motion-slide-back,
-  .motion-stagger > * {
+  .motion-stagger > *,
+  .skeleton-pulse,
+  .splash-delayed {
     animation: none !important;
   }
 
