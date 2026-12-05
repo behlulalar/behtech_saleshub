@@ -737,6 +737,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'intel-actions': 'Aksiyonlar',
         'intel-assistant': 'Asistan',
         'intel-ai-usage': 'AI Kullanımı',
+        'intel-agent': 'Ajan',
       },
     },
     header: {
@@ -868,6 +869,10 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'intel-ai-usage': {
           title: 'Intelligence · AI Kullanımı',
           description: 'NVIDIA Nemotron bağlantısı, test ve çağrı kayıtları',
+        },
+        'intel-agent': {
+          title: 'Intelligence · Ajan',
+          description: 'Aranmamış lead\'ler için kaynaklı web sitesi, Instagram ve randevu sistemi taraması',
         },
       },
     },
@@ -1553,6 +1558,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'intel-actions': 'Actions',
         'intel-assistant': 'Assistant',
         'intel-ai-usage': 'AI Usage',
+        'intel-agent': 'Agent',
       },
     },
     header: {
@@ -1684,6 +1690,10 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'intel-ai-usage': {
           title: 'Intelligence · AI Usage',
           description: 'NVIDIA Nemotron connection, test and call history',
+        },
+        'intel-agent': {
+          title: 'Intelligence · Agent',
+          description: 'Sourced website, Instagram and booking-system scan for uncontacted leads',
         },
       },
     },
