@@ -79,7 +79,13 @@ def classify_error(exc: BaseException) -> tuple[str, int | None, str, bool]:
     if isinstance(exc, AuthenticationError):
         return "nvidia_auth_failed", 401, "NVIDIA anahtarı reddedildi (401): anahtar geçersiz veya yetkisiz", False
     if isinstance(exc, PermissionDeniedError):
-        return "nvidia_forbidden", 403, "NVIDIA erişimi reddetti (403): hesap/model izni yok", False
+        # Gerçek denemede geçersiz bir anahtara NVIDIA 401 değil 403 döndü; ikisi de olabilir
+        return (
+            "nvidia_forbidden",
+            403,
+            "NVIDIA erişimi reddetti (403): anahtar geçersiz olabilir veya hesabın bu modele izni yok",
+            False,
+        )
     if isinstance(exc, NotFoundError):
         return "nvidia_not_found", 404, "Model veya uç nokta bulunamadı (404)", False
     if isinstance(exc, (BadRequestError, UnprocessableEntityError)):
