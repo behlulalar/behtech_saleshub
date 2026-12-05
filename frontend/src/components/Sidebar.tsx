@@ -17,6 +17,7 @@ import {
   MapPin,
   MessageCircle,
   MessageSquareText,
+  PauseCircle,
   Percent,
   Settings,
   Stethoscope,
@@ -101,7 +102,7 @@ function NavItem({ active = false, icon, label, onClick, badge }: NavItemProps) 
       onClick={onClick}
       title={label}
       aria-label={label}
-      className={`nav-item relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-xs font-medium transition lg:text-sm ${
+      className={`nav-item relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-xs font-medium transition lg:text-sm ${
         active ? 'nav-active' : 'nav-inactive'
       }`}
     >
@@ -143,9 +144,9 @@ function SidebarCollapsibleSection({
         onClick={toggle}
         aria-expanded={open}
         aria-controls={panelId}
-        className="sidebar-section-head flex w-full items-center gap-1 rounded-lg px-2 py-2 text-left transition hover:bg-brand-50"
+        className="sidebar-section-head flex w-full items-center gap-1 rounded-lg px-3 py-2 text-left transition hover:bg-brand-50"
       >
-        <span className="min-w-0 flex-1 truncate px-1 text-[10px] font-semibold uppercase tracking-wider text-surface-500">
+        <span className="min-w-0 flex-1 truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-surface-500">
           {title}
         </span>
         <ChevronDown
@@ -158,7 +159,7 @@ function SidebarCollapsibleSection({
 
       <div className={`sidebar-collapse ${open ? 'open' : ''}`}>
         <div className="sidebar-collapse-inner">
-          <div id={panelId} className="sidebar-collapse-content space-y-0.5 pb-0.5">
+          <div id={panelId} className="sidebar-collapse-content space-y-1 pb-1">
             {children}
           </div>
         </div>
@@ -250,7 +251,7 @@ function SidebarPanel({
       forceOpen={isCategoryActive}
       expandLabel={sectionLabels.expand}
       collapseLabel={sectionLabels.collapse}
-      className="pt-2"
+      className="pt-3"
     >
       {categories.length === 0 ? (
         <p className="nav-label px-3 py-2 text-xs text-surface-500 lg:text-sm">
@@ -264,6 +265,7 @@ function SidebarPanel({
             icon={<CategoryIcon name={cat.icon} size={iconSize} />}
             label={cat.label}
             onClick={go(() => onSelect(cat.id))}
+            badge={cat.paused ? <PauseCircle size={13} className="shrink-0 text-amber-400" aria-hidden="true" /> : undefined}
           />
         ))
       )}
@@ -301,7 +303,7 @@ function SidebarPanel({
         ) : null}
       </div>
 
-      <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain p-2">
+      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-3">
         {isOwner && (
           <>
             <NavItem
@@ -317,7 +319,7 @@ function SidebarPanel({
               forceOpen={isIntelligenceActive}
               expandLabel={sectionLabels.expand}
               collapseLabel={sectionLabels.collapse}
-              className="pt-1"
+              className="pt-3"
             >
               {INTELLIGENCE_ICONS.map((item) => {
                 const Icon = item.icon;
@@ -378,7 +380,7 @@ function SidebarPanel({
               forceOpen={isAnalyticsActive}
               expandLabel={sectionLabels.expand}
               collapseLabel={sectionLabels.collapse}
-              className="pt-2"
+              className="pt-3"
             >
               {ANALYTICS_ICONS.map((item) => {
                 const Icon = item.icon;
@@ -414,70 +416,59 @@ function SidebarPanel({
         ) : null}
 
         {catalogSection}
-      </nav>
 
-      {isOwner && (
-        <div className="shrink-0 border-t border-surface-200 p-2">
+        {/* Organizasyon ve hesap ayarları ayrı bir alt bölüm değil, menünün devamı: kaydırınca en altta görünür */}
+        {isOwner && (
           <SidebarCollapsibleSection
             sectionId="organization"
             title={showCompanyFeatures ? app.sidebar.organization : app.sidebar.settings}
             defaultOpen={false}
             expandLabel={sectionLabels.expand}
             collapseLabel={sectionLabels.collapse}
+            className="pt-3"
           >
-            <div className="space-y-1.5">
-              <button
-                onClick={go(onManageCategories)}
-                title={app.sidebar.manageCategories}
-                className="btn-secondary w-full justify-center py-2 text-xs"
-              >
-                <Settings size={14} />
-                <span className="nav-label">{app.sidebar.manageCategories}</span>
-              </button>
-              <button
-                onClick={go(onManageTags)}
-                title={app.sidebar.manageTags}
-                className="btn-secondary w-full justify-center py-2 text-xs"
-              >
-                <Tag size={14} />
-                <span className="nav-label">{app.sidebar.manageTags}</span>
-              </button>
-              {showCompanyFeatures && (
-                <button
-                  onClick={go(onManageEmployees)}
-                  title={app.sidebar.manageEmployees}
-                  className="btn-secondary w-full justify-center py-2 text-xs"
-                >
-                  <Users size={14} />
-                  <span className="nav-label">{app.sidebar.manageEmployees}</span>
-                </button>
-              )}
-            </div>
+            <NavItem
+              icon={<Settings size={iconSize} />}
+              label={app.sidebar.manageCategories}
+              onClick={go(onManageCategories)}
+            />
+            <NavItem
+              icon={<Tag size={iconSize} />}
+              label={app.sidebar.manageTags}
+              onClick={go(onManageTags)}
+            />
+            {showCompanyFeatures && (
+              <NavItem
+                icon={<Users size={iconSize} />}
+                label={app.sidebar.manageEmployees}
+                onClick={go(onManageEmployees)}
+              />
+            )}
           </SidebarCollapsibleSection>
-        </div>
-      )}
+        )}
 
-      <div className={`shrink-0 border-t border-surface-200 p-2 ${isOwner ? 'pt-0' : ''}`}>
-        <button
-          onClick={go(onManageAccount)}
-          title={app.sidebar.accountSettings}
-          className="btn-secondary w-full justify-center py-2 text-xs"
-        >
-          <User size={14} />
-          <span className="nav-label">{app.sidebar.accountSettings}</span>
-        </button>
-        {onToggleRail ? (
+        <div className="pt-1">
+          <NavItem
+            icon={<User size={iconSize} />}
+            label={app.sidebar.accountSettings}
+            onClick={go(onManageAccount)}
+          />
+        </div>
+      </nav>
+
+      {onToggleRail ? (
+        <div className="hidden shrink-0 border-t border-surface-200 p-3 lg:block">
           <button
             type="button"
             onClick={onToggleRail}
             title={rail ? 'Menüyü genişlet' : 'Menüyü daralt'}
             aria-label={rail ? 'Menüyü genişlet' : 'Menüyü daralt'}
-            className="rail-toggle mt-1.5 hidden w-full items-center justify-center rounded-lg py-2 text-white/80 transition hover:bg-white/10 lg:flex"
+            className="rail-toggle flex w-full items-center justify-center rounded-lg py-2 text-white/80 transition hover:bg-white/10"
           >
             {rail ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
           </button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </>
   );
 }
@@ -500,7 +491,7 @@ export default function Sidebar(props: Props) {
     <>
       <aside
         className={`app-sidebar hidden h-full shrink-0 flex-col border-r border-surface-200 bg-white lg:flex ${
-          rail ? 'rail w-[88px]' : 'w-56 xl:w-60'
+          rail ? 'rail w-[88px]' : 'w-60 xl:w-64'
         }`}
       >
         <SidebarPanel {...panelProps} rail={rail} onToggleRail={toggleRail} />

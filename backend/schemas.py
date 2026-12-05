@@ -151,18 +151,22 @@ class CategoryBase(BaseModel):
 
 class CategoryCreate(CategoryBase):
     id: Optional[str] = Field(default=None, max_length=50)
+    paused: bool = False
 
 
 class CategoryUpdate(BaseModel):
     label: Optional[str] = Field(default=None, min_length=1, max_length=255)
     icon: Optional[str] = Field(default=None, max_length=50)
     id: Optional[str] = Field(default=None, max_length=50)
+    paused: Optional[bool] = None
 
 
 class CategoryResponse(CategoryBase):
     id: str
     created_at: datetime
     lead_count: int = 0
+    paused: bool = False
+    uncontacted_count: int = 0
 
     class Config:
         from_attributes = True

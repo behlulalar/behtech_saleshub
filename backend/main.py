@@ -325,12 +325,19 @@ def category_response(db: Session, user_id: int, category: CategoryModel) -> Cat
         .filter(Lead.user_id == user_id, Lead.category == category.id)
         .count()
     )
+    uncontacted_count = (
+        db.query(Lead)
+        .filter(Lead.user_id == user_id, Lead.category == category.id, Lead.durum == "Yeni")
+        .count()
+    )
     return CategoryResponse(
         id=category.id,
         label=category.label,
         icon=category.icon,
         created_at=category.created_at,
         lead_count=lead_count,
+        paused=bool(category.paused),
+        uncontacted_count=uncontacted_count,
     )
 
 
@@ -777,6 +784,13 @@ def get_message_variant_analytics(
     return message_variant_stats(db, user.id)
 
 
+@app.get("/api/analytics/uncontacted-summary")
+def get_uncontacted_summary(db: Session = Depends(get_db), user: User = Depends(require_owner)):
+    from category_pause import uncontacted_summary
+
+    return uncontacted_summary(db, user.id)
+
+
 @app.get("/api/analytics/daily-contact", response_model=DailyContactAnalyticsResponse)
 def get_daily_contact_analytics(
     date: Optional[str] = Query(default=None, description="YYYY-MM-DD"),
@@ -897,7 +911,9 @@ def create_category(
     if exists:
         raise HTTPException(status_code=400, detail="Bu kategori zaten mevcut")
 
-    category = CategoryModel(user_id=user.id, id=category_id, label=data.label, icon=data.icon)
+    category = CategoryModel(
+        user_id=user.id, id=category_id, label=data.label, icon=data.icon, paused=data.paused
+    )
     db.add(category)
     db.commit()
     db.refresh(category)
@@ -918,6 +934,7 @@ def update_category(
 
     new_label = data.label or category.label
     new_icon = data.icon or category.icon
+    new_paused = bool(category.paused) if data.paused is None else data.paused
 
     if data.id and slugify(data.id) != category_id:
         new_id = slugify(data.id)
@@ -936,12 +953,18 @@ def update_category(
         db.delete(category)
         db.flush()
         category = CategoryModel(
-            user_id=user.id, id=new_id, label=new_label, icon=new_icon, created_at=created_at
+            user_id=user.id,
+            id=new_id,
+            label=new_label,
+            icon=new_icon,
+            created_at=created_at,
+            paused=new_paused,
         )
         db.add(category)
     else:
         category.label = new_label
         category.icon = new_icon
+        category.paused = new_paused
 
     db.commit()
     db.refresh(category)
@@ -1288,14 +1311,17 @@ def request_discovered_leads_endpoint(
     category = data.category.strip()
     get_category_or_404(db, org_id, category)
 
-    result = request_discovered_leads(
-        db,
-        org_id,
-        user.id,
-        category=category,
-        places=[item.model_dump() for item in data.places],
-        city=data.city,
-    )
+    try:
+        result = request_discovered_leads(
+            db,
+            org_id,
+            user.id,
+            category=category,
+            places=[item.model_dump() for item in data.places],
+            city=data.city,
+        )
+    except DiscoveryError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     log_event(
         logger,
         "leads_discovery_requested",
@@ -1318,13 +1344,16 @@ def import_discovered_leads_endpoint(
     get_category_or_404(db, user.id, category)
 
     places = [item.model_dump() for item in data.places]
-    result = import_discovered_leads(
-        db,
-        user.id,
-        category=category,
-        places=places,
-        city=data.city,
-    )
+    try:
+        result = import_discovered_leads(
+            db,
+            user.id,
+            category=category,
+            places=places,
+            city=data.city,
+        )
+    except DiscoveryError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     log_event(
         logger,
         "leads_discovery_imported",

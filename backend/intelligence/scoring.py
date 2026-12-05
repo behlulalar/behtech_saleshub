@@ -5,6 +5,7 @@ from datetime import date
 from sqlalchemy.orm import Session
 
 from app_timezone import local_today
+from category_pause import is_uncontacted, paused_category_ids
 from config import settings
 from dashboard import INACTIVE_STATUSES, parse_date
 from database import Lead
@@ -107,9 +108,13 @@ def rank_leads_for_org(db: Session, org_id: int, *, limit: int = 10) -> list[dic
 
     lead_ids = [lead.id for lead in leads]
     activity_dates = get_last_activity_dates(db, org_id, lead_ids)
+    paused = paused_category_ids(db, org_id)
 
     scored: list[dict] = []
     for lead in leads:
+        # Beklemedeki kategoride yeni temas önerilmez; ulaşılmış lead'lerin takibi sürer
+        if lead.category in paused and is_uncontacted(lead.durum):
+            continue
         score, reasons, action = score_lead(db, org_id, lead, activity_dates=activity_dates)
         if score <= 0 or action == "none":
             continue

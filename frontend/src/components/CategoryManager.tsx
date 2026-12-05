@@ -5,6 +5,7 @@ import { useLocale } from '../i18n/locale';
 import type { Category, CategoryFormData } from '../types';
 import { EMPTY_CATEGORY } from '../types';
 import { CategoryIcon, ICON_OPTIONS } from '../icons';
+import { categoryPauseCopy } from '../categoryPause';
 
 interface Props {
   categories: Category[];
@@ -14,7 +15,8 @@ interface Props {
 }
 
 export default function CategoryManager({ categories, onSave, onDelete, onClose }: Props) {
-  const { app } = useLocale();
+  const { app, locale } = useLocale();
+  const pauseCopy = categoryPauseCopy(locale);
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
   const [editing, setEditing] = useState<Category | null>(null);
   const [form, setForm] = useState<CategoryFormData>(EMPTY_CATEGORY);
@@ -23,7 +25,7 @@ export default function CategoryManager({ categories, onSave, onDelete, onClose 
 
   useEffect(() => {
     if (editing) {
-      setForm({ label: editing.label, icon: editing.icon, id: editing.id });
+      setForm({ label: editing.label, icon: editing.icon, id: editing.id, paused: Boolean(editing.paused) });
     } else {
       setForm(EMPTY_CATEGORY);
     }
@@ -98,7 +100,14 @@ export default function CategoryManager({ categories, onSave, onDelete, onClose 
                     <div className="flex items-center gap-2">
                       <CategoryIcon name={cat.icon} size={16} />
                       <div>
-                        <p className="text-sm font-medium">{cat.label}</p>
+                        <p className="text-sm font-medium">
+                          {cat.label}
+                          {cat.paused ? (
+                            <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                              {pauseCopy.chip}
+                            </span>
+                          ) : null}
+                        </p>
                         <p className="text-xs text-surface-800/40">
                           {cat.lead_count ?? 0} kayıt
                         </p>
@@ -173,6 +182,20 @@ export default function CategoryManager({ categories, onSave, onDelete, onClose 
                 ))}
               </div>
             </div>
+
+            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-surface-200 bg-surface-50/60 p-3">
+              <input
+                type="checkbox"
+                data-testid="category-paused"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-brand-500"
+                checked={Boolean(form.paused)}
+                onChange={(e) => setForm({ ...form, paused: e.target.checked })}
+              />
+              <span>
+                <span className="block text-sm font-medium text-surface-900">{pauseCopy.toggleLabel}</span>
+                <span className="block text-xs text-surface-800/60">{pauseCopy.toggleHint}</span>
+              </span>
+            </label>
 
             <div className="flex gap-2 pt-2">
               {editing && (

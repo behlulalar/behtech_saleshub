@@ -113,6 +113,17 @@ def region_key(city: str, district: str, sector_keyword: str) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
+def _ensure_category_not_paused(db: Session, owner_id: int, category: str | None) -> None:
+    from category_pause import is_category_paused
+
+    if is_category_paused(db, owner_id, category):
+        raise DiscoveryError(
+            f"'{(category or '').strip()}' kategorisi beklemede; yeni lead keşfi ve içe aktarma durduruldu. "
+            "Kategori ekranından beklemeyi kapatabilirsiniz.",
+            status_code=409,
+        )
+
+
 def map_sector_to_category(sector_keyword: str, category: str | None = None) -> str:
     if category:
         return category.strip()
@@ -461,6 +472,9 @@ def discover_leads(
     confirm_over_quota: bool = False,
     include_pagination: bool = False,
 ) -> dict[str, Any]:
+    # Beklemedeki kategoride arama yapılmaz (anahtar/kota/koordinat işine girmeden, Google kotası harcanmaz)
+    _ensure_category_not_paused(db, user_id, map_sector_to_category(sector_keyword.strip(), category))
+
     if not settings.google_places_api_key:
         raise DiscoveryError("GOOGLE_PLACES_API_KEY yapılandırılmamış", status_code=503)
 
@@ -575,6 +589,7 @@ def request_discovered_leads(
     city: str,
 ) -> dict[str, Any]:
     """Personelin bulduğu işletmeleri sahip onayına talep olarak gönderir."""
+    _ensure_category_not_paused(db, owner_id, category)
     by_place, by_phone = existing_lead_index(db, owner_id)
     requested_place_ids = pending_request_place_ids(db, owner_id)
     created = 0
@@ -626,6 +641,7 @@ def import_discovered_leads(
     places: list[dict[str, Any]],
     city: str,
 ) -> dict[str, Any]:
+    _ensure_category_not_paused(db, user_id, category)
     by_place, by_phone = existing_lead_index(db, user_id)
     created = 0
     updated = 0
