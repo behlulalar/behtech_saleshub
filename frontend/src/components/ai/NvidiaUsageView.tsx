@@ -28,7 +28,7 @@ const COPY = {
     hints: {
       nvidia_not_configured: 'backend/.env dosyasına NVIDIA_API_KEY ekleyip backend\'i yeniden başlatın.',
       nvidia_auth_failed: 'Anahtar geçersiz veya yetkisiz. build.nvidia.com/settings/api-keys adresinden yenisini oluşturun.',
-      nvidia_forbidden: 'Hesabın bu modele erişim izni olmayabilir; build.nvidia.com\'da hesap doğrulamasını kontrol edin.',
+      nvidia_forbidden: 'Anahtar geçersiz olabilir (NVIDIA bazen 401 yerine 403 döner) ya da hesabın bu modele izni yok. build.nvidia.com/settings/api-keys adresinden anahtarı ve hesap doğrulamasını kontrol edin.',
       nvidia_rate_limited: 'İstek limiti doldu. Biraz bekleyip yeniden deneyin.',
       nvidia_timeout: 'Yanıt zaman aşımına uğradı; tekrar deneyin.',
       nvidia_connection: 'NVIDIA\'ya ulaşılamadı; internet bağlantısını kontrol edin.',
@@ -81,7 +81,7 @@ const COPY = {
     hints: {
       nvidia_not_configured: 'Add NVIDIA_API_KEY to backend/.env and restart the backend.',
       nvidia_auth_failed: 'The key is invalid or unauthorized. Create a new one at build.nvidia.com/settings/api-keys.',
-      nvidia_forbidden: 'Your account may lack access to this model; check account verification on build.nvidia.com.',
+      nvidia_forbidden: 'The key may be invalid (NVIDIA sometimes returns 403 instead of 401) or your account lacks access to this model. Check the key and account verification at build.nvidia.com/settings/api-keys.',
       nvidia_rate_limited: 'Rate limit reached. Wait a bit and try again.',
       nvidia_timeout: 'The request timed out; try again.',
       nvidia_connection: 'Could not reach NVIDIA; check your internet connection.',
