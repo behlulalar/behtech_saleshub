@@ -581,6 +581,52 @@ class AssistantMessage(Base):
     run_id = Column(Integer, ForeignKey("ai_runs.id", ondelete="SET NULL"), nullable=True)
 
 
+class LeadSignal(Base):
+    """Ajanın bulduğu, kaynağıyla kanıtlanmış tek bir bilgi (web sitesi, Instagram, randevu sistemi ...).
+
+    Kural: kaynak adresi veya CRM kaydı olmayan bilgi bu tabloya girmez. `confidence`:
+    verified (kaynakta alıntı kodla doğrulandı) | inferred (kanıttan türetildi) | not_found (arandı, bulunamadı).
+    """
+
+    __tablename__ = "lead_signals"
+    __table_args__ = (Index("ix_lead_signals_org_lead", "user_id", "lead_id"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    lead_id = Column(Integer, ForeignKey("leads.id", ondelete="CASCADE"), nullable=False, index=True)
+    signal_type = Column(String(40), nullable=False, index=True)
+    value = Column(Text, nullable=False, default="")
+    confidence = Column(String(20), nullable=False, default="inferred")
+    source_kind = Column(String(20), nullable=False, default="web_page")  # crm | places | web_page | search_result
+    source_url = Column(Text, nullable=True)
+    quote = Column(Text, nullable=True)
+    ai_run_id = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    superseded_at = Column(DateTime, nullable=True)
+
+
+class LeadEnrichment(Base):
+    """Bir lead için zenginleştirme işinin durumu (tekrarlı çalıştırma ve ilerleme göstergesi)."""
+
+    __tablename__ = "lead_enrichments"
+    __table_args__ = (UniqueConstraint("user_id", "lead_id", name="uq_lead_enrichment"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    lead_id = Column(Integer, ForeignKey("leads.id", ondelete="CASCADE"), nullable=False, index=True)
+    status = Column(String(20), nullable=False, default="pending", index=True)  # pending|running|done|failed
+    batch_id = Column(String(40), nullable=True, index=True)
+    attempts = Column(Integer, nullable=False, default=0)
+    searches_used = Column(Integer, nullable=False, default=0)
+    pages_fetched = Column(Integer, nullable=False, default=0)
+    signals_found = Column(Integer, nullable=False, default=0)
+    last_error = Column(String(80), nullable=True)
+    started_at = Column(DateTime, nullable=True)
+    finished_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
 def init_db():
     Base.metadata.create_all(bind=engine)
     from migrate_auth import run_migrations, seed_admin_user
