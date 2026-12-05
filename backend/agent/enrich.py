@@ -199,6 +199,8 @@ def enrich_lead(
                     continue
                 pages += 1
                 ok, reason, match_quote = sg.page_matches_business(page, name, phone)
+                if ok and not website_verified and reason != "phone" and not sg.site_looks_own(page.url, page.title, name):
+                    ok = False  # işletme adı geçiyor ama kendi sitesi değil (dizin/rehber)
                 if not ok:
                     last_error = "page_mismatch"
                     break  # başka bir işletmenin sayfası: hiçbir sinyal alınmaz

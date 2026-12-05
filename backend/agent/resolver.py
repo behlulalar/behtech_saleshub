@@ -23,7 +23,8 @@ NOT_OWN_SITE_DOMAINS = (
     "pinterest.com", "google.com", "goo.gl", "maps.app.goo.gl", "tripadvisor", "yelp.", "foursquare.com",
     "sahibinden.com", "sikayetvar.com", "wikipedia.org", "booksy.com", "fresha.com", "treatwell",
     "yandex.", "bing.com", "zeemaps", "yellowpages", "yaparak", "bizimmahalle", "nerdeyenir", "firmarehberi",
-    "haritalar", "mapquest", "restaurantguru", "tripadvisor",
+    "haritalar", "mapquest", "restaurantguru", "tripadvisor", "tikla.com.tr", "yemeksepeti", "getir.com", "trendyol", "hepsiburada", "n11.com", "ciceksepeti", "migros", "sahibinden", "foursquare", "rehber", "katalog", "dizin",
+    "armut.com", "bionluk", "cylex", "hotfrog", "kadikoy.bel", "sehirrehberi",
 )
 
 SYSTEM_PROMPT = (
@@ -59,7 +60,7 @@ def hit_mentions_business(hit: SearchHit, business_name: str) -> bool:
     tokens = distinctive_tokens(business_name)
     blob = fold(f"{hit.title} {hit.url} {hit.content}")
     if tokens:
-        return any(t in blob for t in tokens)
+        return all(t in blob for t in tokens)
     return fold(business_name) in blob
 
 

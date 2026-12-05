@@ -124,15 +124,26 @@ def page_matches_business(page: FetchedPage, business_name: str, phone: str = ""
             return True, "phone", " ".join(found.group(0).split())
     haystack = f"{page.title}\n{page.text}"
     tokens = distinctive_tokens(business_name)
-    for token in tokens:
-        if token in fold(haystack):
-            return True, "name", snippet(haystack, token)
+    folded = fold(haystack)
+    # Ayırt edici sözcüklerin HEPSİ geçmeli: tek bir ortak sözcük (ör. "test") başka işletmeyi eşleştirmesin
+    if tokens and all(t in folded for t in tokens):
+        return True, "name", snippet(haystack, tokens[0])
     if not tokens:
         # Ayırt edici sözcük yok (ör. "Erkek Kuaförü"): tam ad geçiyorsa kabul et
         quote = snippet(haystack, business_name)
         if quote:
             return True, "full_name", quote
     return False, "no_match", None
+
+
+def site_looks_own(page_url: str, title: str, business_name: str) -> bool:
+    """Sayfa işletmenin KENDİ sitesi mi? Alan adı ayırt edici sözcük içermeli
+    (dizin/pazar yeri sayfaları işletme adını anar ama işletmenin sitesi değildir)."""
+    tokens = distinctive_tokens(business_name)
+    if not tokens:
+        return False
+    host = re.sub(r"[^a-z0-9]", "", fold(urlparse(page_url).netloc))
+    return any(t in host for t in tokens)
 
 
 def instagram_handle(url: str) -> str | None:
