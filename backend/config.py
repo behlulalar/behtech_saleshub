@@ -128,6 +128,15 @@ class Settings(BaseSettings):
     nvidia_timeout_sec: float = 60.0
     nvidia_max_retries: int = 2
 
+    # Tavily web araması (lead zenginleştirme ajanı) ve sayfa getirme sınırları
+    tavily_api_key: str = ""
+    tavily_base_url: str = "https://api.tavily.com"
+    tavily_timeout_sec: float = 30.0
+    enrichment_max_pages_per_lead: int = 2
+    enrichment_fetch_timeout_sec: float = 12.0
+    enrichment_fetch_max_bytes: int = 1_500_000
+    enrichment_user_agent: str = "BehTechSalesHubBot/1.0 (+https://saleshub.behtechlabs.com)"
+
     model_config = SettingsConfigDict(env_file=".env")
 
     @property
