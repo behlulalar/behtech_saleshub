@@ -736,6 +736,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'intel-diagnoses': 'Teşhisler',
         'intel-actions': 'Aksiyonlar',
         'intel-assistant': 'Asistan',
+        'intel-ai-usage': 'AI Kullanımı',
       },
     },
     header: {
@@ -863,6 +864,10 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'intel-assistant': {
           title: 'Intelligence · Asistan',
           description: 'CRM odaklı satış asistanı sohbet alanı',
+        },
+        'intel-ai-usage': {
+          title: 'Intelligence · AI Kullanımı',
+          description: 'NVIDIA Nemotron bağlantısı, test ve çağrı kayıtları',
         },
       },
     },
@@ -1547,6 +1552,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'intel-diagnoses': 'Diagnoses',
         'intel-actions': 'Actions',
         'intel-assistant': 'Assistant',
+        'intel-ai-usage': 'AI Usage',
       },
     },
     header: {
@@ -1674,6 +1680,10 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'intel-assistant': {
           title: 'Intelligence · Assistant',
           description: 'CRM-focused sales assistant chat workspace',
+        },
+        'intel-ai-usage': {
+          title: 'Intelligence · AI Usage',
+          description: 'NVIDIA Nemotron connection, test and call history',
         },
       },
     },
