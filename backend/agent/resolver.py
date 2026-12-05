@@ -14,7 +14,7 @@ from typing import Any, Callable
 from urllib.parse import urlparse
 
 from agent.nvidia_client import NvidiaCallError, NvidiaNotConfiguredError, chat
-from agent.signals import distinctive_tokens, fold, instagram_handle
+from agent.signals import distinctive_tokens, fold, has_token, instagram_handle
 from agent.tavily_client import SearchHit
 
 # Kendi sitesi sayılmayacak platformlar/dizinler (web sitesi adayı olamaz)
@@ -60,7 +60,7 @@ def hit_mentions_business(hit: SearchHit, business_name: str) -> bool:
     tokens = distinctive_tokens(business_name)
     blob = fold(f"{hit.title} {hit.url} {hit.content}")
     # Ayırt edici sözcük yoksa (ör. "Eskişehir Berber") sonuç bu işletmeye atfedilmez
-    return bool(tokens) and all(t in blob for t in tokens)
+    return bool(tokens) and all(has_token(blob, t) for t in tokens)
 
 
 def _heuristic(business_name: str, hits: list[SearchHit]) -> Choice:

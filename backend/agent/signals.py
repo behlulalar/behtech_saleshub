@@ -113,6 +113,13 @@ def distinctive_tokens(business_name: str) -> list[str]:
     return [t for t in tokens if t not in {fold(w) for w in _GENERIC_NAME_WORDS}]
 
 
+def has_token(folded_text: str, token: str) -> bool:
+    """Ad parçası metinde geçiyor mu? Kısa parçalar (<4) kelime başında olmalı ("sy", "system" içinde sayılmaz)."""
+    if len(token) >= 4:
+        return token in folded_text
+    return re.search(r"(?<![a-z0-9])" + re.escape(token) + r"(?![a-z0-9])", folded_text) is not None
+
+
 def page_matches_business(page: FetchedPage, business_name: str, phone: str = "") -> tuple[bool, str, str | None]:
     """Sayfa gerçekten bu işletmeye mi ait? (eşleşti, sebep, alıntı). Telefon eşleşmesi en güçlü kanıttır."""
     ten = digits(phone)[-10:]
@@ -126,7 +133,7 @@ def page_matches_business(page: FetchedPage, business_name: str, phone: str = ""
     tokens = distinctive_tokens(business_name)
     folded = fold(haystack)
     # Ayırt edici sözcüklerin HEPSİ geçmeli: tek bir ortak sözcük (ör. "test") başka işletmeyi eşleştirmesin
-    if tokens and all(t in folded for t in tokens):
+    if tokens and all(has_token(folded, t) for t in tokens):
         return True, "name", snippet(haystack, tokens[0])
     if not tokens:
         # Ayırt edici sözcük yok (ör. "Erkek Kuaförü"): tam ad geçiyorsa kabul et
