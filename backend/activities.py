@@ -4,6 +4,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from database import Lead, LeadActivity
+from lost_reasons import olumsuz_sebep_label
 
 ACTIVITY_TYPES: dict[str, str] = {
     "mesaj_gonderildi": "Mesaj gönderildi",
@@ -29,6 +30,9 @@ def log_activity(
     title: str,
     description: str = "",
     activity_date: Optional[datetime] = None,
+    message_variant: Optional[str] = None,
+    message_body: Optional[str] = None,
+    channel: Optional[str] = None,
 ) -> LeadActivity:
     activity = LeadActivity(
         user_id=user_id,
@@ -37,6 +41,9 @@ def log_activity(
         title=title,
         description=description,
         activity_date=activity_date or datetime.utcnow(),
+        message_variant=message_variant,
+        message_body=message_body,
+        channel=channel,
     )
     db.add(activity)
     return activity
@@ -229,11 +236,15 @@ def activities_for_lead_update(old: Lead, data: dict) -> list[dict]:
         )
 
     if old.durum != data.get("durum"):
+        sebep = data.get("olumsuz_sebep") or ""
+        sebep_suffix = (
+            f" (sebep: {olumsuz_sebep_label(sebep)})" if data.get("durum") == "Olumsuz" and sebep else ""
+        )
         items.append(
             {
                 "activity_type": "durum_degisti",
                 "title": "Durum değişti",
-                "description": f"{old.durum} → {data.get('durum')}",
+                "description": f"{old.durum} → {data.get('durum')}{sebep_suffix}",
             }
         )
 

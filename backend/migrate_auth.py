@@ -190,8 +190,23 @@ def run_migrations(db: Session) -> None:
         LeadImportBatch.__table__.create(bind=db.bind, checkfirst=True)
         db.commit()
 
+    if "lead_activities" in tables:
+        act_cols = {c["name"] for c in inspector.get_columns("lead_activities")}
+        for col_name, ddl in (
+            ("message_variant", "VARCHAR(120)"),
+            ("message_body", "TEXT"),
+            ("channel", "VARCHAR(30)"),
+        ):
+            if col_name not in act_cols:
+                db.execute(text(f"ALTER TABLE lead_activities ADD COLUMN {col_name} {ddl}"))
+                db.commit()
+
     if "leads" in tables:
         cols = {c["name"] for c in inspector.get_columns("leads")}
+        if "olumsuz_sebep" not in cols:
+            db.execute(text("ALTER TABLE leads ADD COLUMN olumsuz_sebep VARCHAR(100) DEFAULT ''"))
+            db.commit()
+            cols = {c["name"] for c in inspector.get_columns("leads")}
         if "import_batch_id" not in cols:
             db.execute(
                 text(

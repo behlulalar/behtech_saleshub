@@ -82,7 +82,7 @@ export interface LeadRequest {
 
 export type LeadRequestFormData = Omit<
   LeadFormData,
-  'satis_tutari' | 'satis_tarihi'
+  'satis_tutari' | 'satis_tarihi' | 'olumsuz_sebep'
 > & {
   category: string;
 };
@@ -167,6 +167,7 @@ export interface Lead {
   satis_tutari: number;
   satis_tarihi: string;
   notlar: string;
+  olumsuz_sebep: string;
   tags?: Tag[];
   created_at: string;
   updated_at: string;
@@ -256,6 +257,7 @@ export interface LeadDiscoveryImportResult {
 export interface LeadBulkUpdateData {
   oncelik?: string;
   durum?: string;
+  olumsuz_sebep?: string;
   add_tag_ids?: string[];
   remove_tag_ids?: string[];
 }
@@ -1077,6 +1079,33 @@ export interface Activity {
   description: string;
   activity_date: string;
   created_at: string;
+  message_variant?: string | null;
+  message_body?: string | null;
+  channel?: string | null;
+}
+
+export interface MessageVariantStat {
+  variant: string;
+  leads: number;
+  progressed: number;
+  progressed_rate: number;
+  customers: number;
+  no_reply: number;
+  negative: number;
+  negative_reasons: Record<string, number>;
+  channels: Record<string, number>;
+}
+
+export interface MessageVariantStats {
+  variants: MessageVariantStat[];
+  negative_reasons_all: Record<string, number>;
+}
+
+/** Mesaj gönderimi kaydı için ek bilgi (panelden otomatik doldurulur) */
+export interface MessageActivityMeta {
+  message_variant: string;
+  message_body: string;
+  channel: string;
 }
 
 export interface LeadAttachment {
@@ -1279,6 +1308,7 @@ export const EMPTY_LEAD: LeadFormData = {
   satis_tutari: 0,
   satis_tarihi: '',
   notlar: '',
+  olumsuz_sebep: '',
   tag_ids: [],
 };
 

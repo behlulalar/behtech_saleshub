@@ -303,6 +303,19 @@ export default function ActivityHistory({ leadId, readOnly = false }: Props) {
                       {activity.description && (
                         <p className="mt-1 text-sm text-surface-800/70">{activity.description}</p>
                       )}
+                      {activity.message_variant && (
+                        <details className="mt-1.5 text-sm" data-testid="activity-message">
+                          <summary className="cursor-pointer select-none text-xs font-medium text-brand-700">
+                            Sürüm: {activity.message_variant}
+                            {activity.channel ? ` · ${activity.channel}` : ''}
+                          </summary>
+                          {activity.message_body && (
+                            <p className="mt-1 whitespace-pre-wrap rounded-lg bg-surface-50 p-2 text-surface-800/75">
+                              {activity.message_body}
+                            </p>
+                          )}
+                        </details>
+                      )}
                     </>
                   )}
                 </div>

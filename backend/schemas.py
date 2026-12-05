@@ -216,6 +216,7 @@ class LeadBase(BaseModel):
     satis_tutari: float = 0
     satis_tarihi: str = ""
     notlar: str = ""
+    olumsuz_sebep: str = ""
 
 
 class LeadCreate(LeadBase):
@@ -231,6 +232,7 @@ class LeadBulkUpdate(BaseModel):
     lead_ids: list[int] = Field(..., min_length=1, max_length=500)
     oncelik: Optional[str] = None
     durum: Optional[str] = None
+    olumsuz_sebep: Optional[str] = None
     add_tag_ids: list[str] = Field(default_factory=list)
     remove_tag_ids: list[str] = Field(default_factory=list)
 
@@ -526,6 +528,10 @@ class ActivityCreate(BaseModel):
     title: Optional[str] = Field(default=None, max_length=255)
     description: str = ""
     activity_date: Optional[datetime] = None
+    # Yalnızca mesaj aktiviteleri için (hangi şablon, hangi metin, hangi kanal)
+    message_variant: Optional[str] = Field(default=None, max_length=120)
+    message_body: Optional[str] = Field(default=None, max_length=4000)
+    channel: Optional[str] = Field(default=None, max_length=30)
 
 
 class ActivityUpdate(BaseModel):
@@ -542,6 +548,9 @@ class ActivityResponse(BaseModel):
     description: str
     activity_date: datetime
     created_at: datetime
+    message_variant: Optional[str] = None
+    message_body: Optional[str] = None
+    channel: Optional[str] = None
 
     class Config:
         from_attributes = True

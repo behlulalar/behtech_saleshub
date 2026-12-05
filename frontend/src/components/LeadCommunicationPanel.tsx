@@ -190,7 +190,28 @@ export default function LeadCommunicationPanel({
   const customMessage = fillMessageTemplate(customDraft, templateVars);
   const waCustom = customMessage && phone ? toWhatsAppUrl(phone, customMessage) : null;
 
-  const handleCopy = async (id: string, text: string) => {
+  const customVariant =
+    activeTemplateId !== null
+      ? savedTemplates.find((t) => t.id === activeTemplateId)?.name || 'Özel taslak'
+      : 'Özel taslak';
+
+  /** Gönderilen mesajın sürümünü/metnini kaydeder (aynı mesaj 30 dk içinde bir kez sayılır). */
+  const logMessage = async (variant: string, body: string, channel: 'whatsapp' | 'kopya') => {
+    try {
+      await api.createActivity(
+        leadId,
+        { activity_type: 'mesaj_gonderildi', description: `Kanal: ${channel}`, activity_date: '' },
+        { message_variant: variant, message_body: body, channel },
+      );
+      flashNotice('Mesaj kaydı eklendi');
+    } catch {
+      /* kayıt başarısız olsa da kullanıcı akışı bozulmasın */
+    }
+  };
+
+  const handleCopy = async (id: string, text: string, variant: string) => {
+    // Kayıt, pano iznine bağlı olmasın (pano reddedilse de hangi mesajın kullanıldığı kaydedilir)
+    void logMessage(variant, text, 'kopya');
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(id);
@@ -202,6 +223,11 @@ export default function LeadCommunicationPanel({
 
   const openExternal = (url: string) => {
     window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const openWhatsAppWithLog = (url: string, variant: string, body: string) => {
+    openExternal(url);
+    void logMessage(variant, body, 'whatsapp');
   };
 
   const actions = [
@@ -385,7 +411,7 @@ export default function LeadCommunicationPanel({
               <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
                 <button
                   type="button"
-                  onClick={() => handleCopy('custom', customMessage)}
+                  onClick={() => handleCopy('custom', customMessage, customVariant)}
                   className="btn-secondary min-h-[40px] flex-1 justify-center gap-2 px-3 py-2 text-sm sm:min-h-0 sm:flex-none"
                 >
                   {copiedId === 'custom' ? <Check size={16} /> : <Copy size={16} />}
@@ -394,7 +420,7 @@ export default function LeadCommunicationPanel({
                 {waCustom ? (
                   <button
                     type="button"
-                    onClick={() => openExternal(waCustom)}
+                    onClick={() => openWhatsAppWithLog(waCustom, customVariant, customMessage)}
                     className="btn-secondary min-h-[40px] flex-1 justify-center gap-2 px-3 py-2 text-sm sm:min-h-0 sm:flex-none"
                   >
                     <ExternalLink size={16} />
@@ -434,11 +460,12 @@ export default function LeadCommunicationPanel({
               copyId: string,
               text: string,
               waUrl: string | null,
+              variant: string,
             ) => (
               <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:justify-end">
                 <button
                   type="button"
-                  onClick={() => handleCopy(copyId, text)}
+                  onClick={() => handleCopy(copyId, text, variant)}
                   className="btn-secondary min-h-[40px] flex-1 justify-center gap-2 px-3 py-2 text-sm sm:min-h-0 sm:flex-none sm:px-3 sm:py-2"
                 >
                   {copiedId === copyId ? <Check size={16} /> : <Copy size={16} />}
@@ -447,7 +474,7 @@ export default function LeadCommunicationPanel({
                 {waUrl ? (
                   <button
                     type="button"
-                    onClick={() => openExternal(waUrl)}
+                    onClick={() => openWhatsAppWithLog(waUrl, variant, text)}
                     className="btn-secondary min-h-[40px] flex-1 justify-center gap-2 px-3 py-2 text-sm sm:min-h-0 sm:flex-none sm:px-3 sm:py-2"
                     title={c.openWhatsApp}
                   >
@@ -480,7 +507,7 @@ export default function LeadCommunicationPanel({
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-surface-800/45">
                         {app.ai.templateDraftLabel}
                       </p>
-                      {renderBubbleActions(defaultCopyId, defaultMessage, waDefault)}
+                      {renderBubbleActions(defaultCopyId, defaultMessage, waDefault, template.label)}
                     </div>
                     <p className="whitespace-pre-wrap text-sm leading-relaxed text-surface-800/80">
                       {defaultMessage}
@@ -493,7 +520,7 @@ export default function LeadCommunicationPanel({
                         <p className="text-[11px] font-semibold uppercase tracking-wide text-brand-700">
                           {app.ai.aiDraftLabel}
                         </p>
-                        {renderBubbleActions(aiCopyId, aiMessage, waAi)}
+                        {renderBubbleActions(aiCopyId, aiMessage, waAi, `AI · ${template.label}`)}
                       </div>
                       <p className="whitespace-pre-wrap text-sm leading-relaxed text-surface-900/85">
                         {aiMessage}

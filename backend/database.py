@@ -195,6 +195,8 @@ class Lead(Base):
     satis_tutari = Column(Numeric(12, 2), default=0)
     satis_tarihi = Column(String(20), default="")
     notlar = Column(Text, default="")
+    # Durum "Olumsuz" iken neden olumsuz olduğu (sabit anahtar, bkz. VALID_OLUMSUZ_SEBEPLER)
+    olumsuz_sebep = Column(String(100), default="")
 
     intelligence_score = Column(Integer, nullable=True)
     intelligence_updated_at = Column(DateTime, nullable=True)
@@ -246,6 +248,10 @@ class LeadActivity(Base):
     description = Column(Text, default="")
     activity_date = Column(DateTime, default=datetime.utcnow)
     created_at = Column(DateTime, default=datetime.utcnow)
+    # Mesaj analizi için: hangi şablon/sürüm, gönderilen metin ve kanal (yalnızca mesaj aktivitelerinde dolu)
+    message_variant = Column(String(120), nullable=True)
+    message_body = Column(Text, nullable=True)
+    channel = Column(String(30), nullable=True)
 
 
 class LeadAttachment(Base):
