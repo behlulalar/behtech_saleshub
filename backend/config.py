@@ -31,6 +31,8 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     app_url: str = "http://localhost:5173"
+    # E-posta logosu (herkese açık tam URL). Boşsa {APP_URL}/behtech-logo-wide.png kullanılır.
+    email_logo_url: str = ""
 
     smtp_host: str = ""
     smtp_port: int = 587

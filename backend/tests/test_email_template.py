@@ -1,0 +1,95 @@
+"""Marka e-posta şablonu (saf mantık, SMTP/DB gerekmez)."""
+
+from email_template import (
+    BRAND_500,
+    looks_like_digest,
+    render_action_email,
+    render_digest_html,
+    render_plain_email,
+)
+
+DIGEST = """BehTech Sales Hub — Gün sonu özeti (05.12.2026)
+Gönderim saati (Türkiye): 05.12.2026 18:00
+
+Yeni kayıt: 0
+Yeni müşteri: 0
+Dönüşüm oranı: %12
+
+Bugünkü aktivite:
+  • İletişime geçilen müşteri: 3
+  • Demo gönderilen: 1
+Toplam (şu an bu durumda):
+  • İletişime Geçildi: 8 · Demo Gönderildi: 1 · Teklif Verildi: 0 · Olumsuz: 105
+
+Alınan ödemeler (kayıt gününe göre):
+  Bugün: 0 ₺ · 0 ödeme
+  Bu ay: 1.750 ₺
+
+Cevap bekleyen müşteri: 1
+
+— AI kısa özet —
+Bugün <script>alert(1)</script> sakin geçti.
+
+Gönderim: 05.12.2026 18:00 (İstanbul)
+Panel: https://saleshub.behtechlabs.com"""
+
+
+def test_digest_is_detected():
+    assert looks_like_digest(DIGEST)
+    assert not looks_like_digest("Merhaba\n\nBu bir deneme.")
+
+
+def test_digest_uses_brand_colors_logo_and_no_old_green():
+    out = render_digest_html("konu", DIGEST)
+    assert BRAND_500 in out
+    assert "behtech-logo-wide.png" in out
+    assert "#0f766e" not in out  # eski yeşil başlık
+    assert "Gün sonu özeti" in out
+    assert "05.12.2026" in out
+
+
+def test_digest_renders_structure():
+    out = render_digest_html("konu", DIGEST)
+    assert "Paneli aç" in out and "https://saleshub.behtechlabs.com" in out
+    assert "%12" in out  # KPI kutusu
+    assert "Bugünkü aktivite" in out
+    assert "Olumsuz" in out and "105" in out  # durum çipleri
+    assert "AI kısa özet" in out
+    # Gönderim/Panel satırları gövdeye düz metin olarak sızmamalı
+    assert "Panel: https" not in out
+
+
+def test_heading_without_blank_line_starts_new_section():
+    out = render_digest_html("konu", DIGEST)
+    # "Toplam (şu an bu durumda):" önceki bölümün maddesi değil, kendi başlığı olmalı
+    assert "•</span>&nbsp; Toplam" not in out
+    assert ">Toplam (şu an bu durumda)</div>" in out
+
+
+def test_digest_escapes_html_in_content():
+    out = render_digest_html("konu", DIGEST)
+    assert "<script>alert(1)</script>" not in out
+    assert "&lt;script&gt;" in out
+
+
+def test_generic_text_falls_back_and_url_becomes_button():
+    out = render_plain_email("Merhaba", "Selam,\n\nhttps://example.com/x\n\nGörüşürüz")
+    assert "Bağlantıyı aç" in out
+    assert "https://example.com/x" in out
+
+
+def test_action_email_has_button_fallback_link_and_notes():
+    out = render_action_email(
+        subject="BehTech Sales Hub - E-posta Doğrulama",
+        kicker="Hesap doğrulama",
+        greeting="Merhaba ali,",
+        paragraphs=["Etkinleştirmek için tıklayın."],
+        cta_label="E-postamı doğrula",
+        cta_url="https://saleshub.behtechlabs.com/verify-email?token=a&b=1",
+        footnotes=["48 saat geçerlidir."],
+    )
+    assert "E-postamı doğrula" in out
+    assert "token=a&amp;b=1" in out  # URL kaçışlanmış
+    assert "Buton çalışmazsa" in out
+    assert "48 saat geçerlidir." in out
+    assert "E-posta Doğrulama" in out
