@@ -32,6 +32,7 @@ import {
   todayIso,
 } from './utils/reportPeriod';
 import PageSkeleton, { AppSplash } from './components/PageSkeleton';
+import { prefetchAppPages } from './prefetch';
 import PageTransition, { transitionVariant } from './components/PageTransition';
 import LocaleToggle from './components/LocaleToggle';
 import ThemeToggle from './components/ThemeToggle';
@@ -160,6 +161,10 @@ function AppInner() {
   const [publicTransition, setPublicTransition] = useState<'forward' | 'back'>('forward');
   const prevPublicRouteRef = useRef(publicRoute);
   const loadDataRequestRef = useRef(0);
+
+  useEffect(() => {
+    if (authenticated) prefetchAppPages();
+  }, [authenticated]);
 
   useEffect(() => {
     setMobileNavOpen(false);
