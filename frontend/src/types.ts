@@ -1138,6 +1138,81 @@ export interface NvidiaUsage {
   }[];
 }
 
+export type SignalConfidence = 'verified' | 'inferred' | 'not_found';
+
+export interface LeadSignalItem {
+  id: number;
+  type: string;
+  value: string;
+  confidence: SignalConfidence;
+  source_kind: string;
+  source_url: string | null;
+  quote: string | null;
+  created_at: string | null;
+}
+
+export interface LeadSignalsResponse {
+  lead_id: number;
+  status: string | null;
+  enriched_at: string | null;
+  last_error: string | null;
+  signals: LeadSignalItem[];
+}
+
+export interface EnrichBatchStatus {
+  batch_id: string;
+  total: number;
+  pending: number;
+  running: number;
+  done: number;
+  failed: number;
+  active: boolean;
+  started_at: string | null;
+  finished_at: string | null;
+  searches_used: number;
+  pages_fetched: number;
+}
+
+export interface EnrichStatus {
+  tavily_configured: boolean;
+  batch: EnrichBatchStatus | null;
+  failures: { lead_id: number; name: string; error: string | null }[];
+  totals: { leads_done: number; searches_used: number };
+}
+
+export interface EnrichBestSignal {
+  value: string;
+  confidence: SignalConfidence;
+  source_url: string | null;
+}
+
+export interface EnrichResultItem {
+  lead_id: number;
+  name: string;
+  city: string;
+  category: string;
+  finished_at: string | null;
+  last_error: string | null;
+  website: EnrichBestSignal | null;
+  instagram: EnrichBestSignal | null;
+  booking: EnrichBestSignal | null;
+  whatsapp: EnrichBestSignal | null;
+  signals_found: number;
+}
+
+export interface EnrichRunRequest {
+  category?: string;
+  limit?: number;
+  lead_ids?: number[];
+  include_done?: boolean;
+}
+
+export interface EnrichRunResponse {
+  queued: number;
+  batch_id: string | null;
+  message: string;
+}
+
 export interface NvidiaTestResult {
   ok: boolean;
   configured: boolean;
