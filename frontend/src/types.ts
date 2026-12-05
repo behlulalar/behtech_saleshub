@@ -1030,7 +1030,8 @@ export type AnalyticsView =
   | 'analiz-kategori'
   | 'analiz-saat'
   | 'analiz-gun'
-  | 'analiz-gunluk-iletisim';
+  | 'analiz-gunluk-iletisim'
+  | 'analiz-mesaj-surumleri';
 
 export const ANALYTICS_VIEWS: AnalyticsView[] = [
   'satis-hunisi',
@@ -1040,6 +1041,7 @@ export const ANALYTICS_VIEWS: AnalyticsView[] = [
   'analiz-saat',
   'analiz-gun',
   'analiz-gunluk-iletisim',
+  'analiz-mesaj-surumleri',
 ];
 
 export type IntelligenceView =

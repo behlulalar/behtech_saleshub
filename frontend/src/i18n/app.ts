@@ -729,6 +729,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'analiz-saat': 'Saat Analizi',
         'analiz-gun': 'Gün Analizi',
         'analiz-gunluk-iletisim': 'Günlük İletişim',
+        'analiz-mesaj-surumleri': 'Mesaj Sürümleri',
       },
       intelligenceItems: {
         'intel-overview': 'Özet',
@@ -840,6 +841,10 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'analiz-gunluk-iletisim': {
           title: 'Günlük İletişim Analizi',
           description: 'Seçilen günde kategori bazında iletişime geçilen kişi sayısı',
+        },
+        'analiz-mesaj-surumleri': {
+          title: 'Mesaj Sürümleri',
+          description: 'Hangi mesaj sürümü ne kadar ilerleme getirdi ve olumsuz sebepleri',
         },
       },
       intelligence: {
@@ -1535,6 +1540,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'analiz-saat': 'Hour Analysis',
         'analiz-gun': 'Day Analysis',
         'analiz-gunluk-iletisim': 'Daily Contact',
+        'analiz-mesaj-surumleri': 'Message Variants',
       },
       intelligenceItems: {
         'intel-overview': 'Overview',
@@ -1646,6 +1652,10 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'analiz-gunluk-iletisim': {
           title: 'Daily Contact Analysis',
           description: 'Contacts by category for the selected day',
+        },
+        'analiz-mesaj-surumleri': {
+          title: 'Message Variants',
+          description: 'How far each message variant got leads, and why leads said no',
         },
       },
       intelligence: {

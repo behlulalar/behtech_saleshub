@@ -11,6 +11,7 @@ import {
   Compass,
   FileBarChart,
   Filter,
+  FlaskConical,
   LayoutDashboard,
   Layers,
   MapPin,
@@ -38,6 +39,7 @@ const ANALYTICS_ICONS: { id: AnalyticsView; icon: typeof Filter }[] = [
   { id: 'analiz-saat', icon: Clock },
   { id: 'analiz-gun', icon: CalendarDays },
   { id: 'analiz-gunluk-iletisim', icon: MessageCircle },
+  { id: 'analiz-mesaj-surumleri', icon: FlaskConical },
 ];
 
 const ANALYTICS_IDS = new Set(ANALYTICS_ICONS.map((item) => item.id));
