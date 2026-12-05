@@ -121,6 +121,13 @@ class Settings(BaseSettings):
     assistant_memory_max_chars: int = 14000
     assistant_memory_socket_timeout_sec: float = 0.5
 
+    # NVIDIA hosted NIM (OpenAI uyumlu) — araştırma ajanı / Nemotron çağrıları (backend/agent)
+    nvidia_api_key: str = ""
+    nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
+    nvidia_model: str = "nvidia/nemotron-3-ultra-550b-a55b"
+    nvidia_timeout_sec: float = 60.0
+    nvidia_max_retries: int = 2
+
     model_config = SettingsConfigDict(env_file=".env")
 
     @property
