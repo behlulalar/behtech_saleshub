@@ -186,3 +186,9 @@ def test_phone_conflict_flags_pages_with_other_mobile_numbers_only():
     assert sg.phone_conflict(p, "0534 568 38 28") is False
     assert sg.phone_conflict(page("<html><body>telefon yok</body></html>"), "0555 083 22 26") is False
     assert sg.phone_conflict(p, "") is False
+
+
+def test_short_tokens_match_whole_words_only():
+    assert sg.has_token("saloon n&n eskisehir easy system", "sy") is False
+    assert sg.has_token("saloon sy eskisehir", "sy") is True
+    assert sg.has_token("sultanberber", "sultan") is True
