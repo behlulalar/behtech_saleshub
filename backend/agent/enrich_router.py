@@ -1,0 +1,189 @@
+"""Lead zenginleştirme uç noktaları (yalnızca şirket sahibi): başlatma, durum, sonuçlar, lead sinyalleri."""
+
+from __future__ import annotations
+
+import logging
+import threading
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from agent import enrich as en
+from agent import tavily_client as tv
+from database import Lead, LeadEnrichment, LeadSignal, SessionLocal, User, get_db
+from roles import require_owner
+
+logger = logging.getLogger("behtech.agent")
+router = APIRouter()
+
+_CONFIDENCE_ORDER = {"verified": 0, "inferred": 1, "not_found": 2}
+
+
+class EnrichRunRequest(BaseModel):
+    category: str | None = Field(default=None, max_length=50)
+    limit: int = Field(default=20, ge=1, le=200)
+    lead_ids: list[int] | None = Field(default=None, max_length=200)
+    include_done: bool = False
+
+
+def _iso(value) -> str | None:
+    return value.replace(tzinfo=None).isoformat(timespec="seconds") + "Z" if value else None
+
+
+def _signal_dict(row: LeadSignal) -> dict:
+    return {
+        "id": row.id,
+        "type": row.signal_type,
+        "value": row.value,
+        "confidence": row.confidence,
+        "source_kind": row.source_kind,
+        "source_url": row.source_url,
+        "quote": row.quote,
+        "created_at": _iso(row.created_at),
+    }
+
+
+def _worker(org_id: int, requested_by: int, batch_id: str) -> None:
+    """Arka plan iş parçacığı: kendi veritabanı oturumuyla toplu işi çalıştırır."""
+    db = SessionLocal()
+    try:
+        result = en.run_batch(db, org_id=org_id, requested_by=requested_by, batch_id=batch_id)
+        logger.info("enrichment batch finished batch=%s result=%s", batch_id, result)
+    except Exception:  # noqa: BLE001
+        logger.exception("enrichment batch crashed batch=%s", batch_id)
+    finally:
+        db.close()
+
+
+@router.post("/enrich/run")
+def post_enrich_run(data: EnrichRunRequest, db: Session = Depends(get_db), user: User = Depends(require_owner)):
+    if not tv.is_configured():
+        raise HTTPException(status_code=503, detail="TAVILY_API_KEY tanımlı değil")
+    if en.batch_in_progress(db, user.id):
+        raise HTTPException(status_code=409, detail="Devam eden bir zenginleştirme işi var; bitmesini bekleyin")
+
+    leads = en.select_leads(
+        db, user.id, category=data.category, limit=data.limit, lead_ids=data.lead_ids, include_done=data.include_done
+    )
+    if not leads:
+        return {"queued": 0, "batch_id": None, "message": "Zenginleştirilecek uygun lead yok (aranmamış, beklemede olmayan, daha önce tamamlanmamış)"}
+
+    batch_id = en.queue_batch(db, user.id, leads)
+    threading.Thread(target=_worker, args=(user.id, user.id, batch_id), daemon=True, name=f"enrich-{batch_id}").start()
+    return {"queued": len(leads), "batch_id": batch_id, "message": f"{len(leads)} lead sıraya alındı"}
+
+
+@router.get("/enrich/status")
+def get_enrich_status(db: Session = Depends(get_db), user: User = Depends(require_owner)):
+    en.expire_stale(db, user.id)
+    latest = (
+        db.query(LeadEnrichment.batch_id, func.max(LeadEnrichment.updated_at))
+        .filter(LeadEnrichment.user_id == user.id, LeadEnrichment.batch_id.isnot(None))
+        .group_by(LeadEnrichment.batch_id)
+        .order_by(func.max(LeadEnrichment.updated_at).desc())
+        .first()
+    )
+    batch = None
+    failures: list[dict] = []
+    if latest:
+        batch_id = latest[0]
+        rows = db.query(LeadEnrichment).filter(LeadEnrichment.user_id == user.id, LeadEnrichment.batch_id == batch_id).all()
+        counts = {"pending": 0, "running": 0, "done": 0, "failed": 0}
+        for r in rows:
+            counts[r.status] = counts.get(r.status, 0) + 1
+        starts = [r.started_at for r in rows if r.started_at]
+        ends = [r.finished_at for r in rows if r.finished_at]
+        batch = {
+            "batch_id": batch_id,
+            "total": len(rows),
+            **counts,
+            "active": counts["pending"] + counts["running"] > 0,
+            "started_at": _iso(min(starts)) if starts else None,
+            "finished_at": _iso(max(ends)) if ends and counts["pending"] + counts["running"] == 0 else None,
+            "searches_used": sum(r.searches_used or 0 for r in rows),
+            "pages_fetched": sum(r.pages_fetched or 0 for r in rows),
+        }
+        failed = [r for r in rows if r.status == "failed"][:10]
+        names = {l.id: l.isletme_adi for l in db.query(Lead).filter(Lead.id.in_([r.lead_id for r in failed])).all()} if failed else {}
+        failures = [{"lead_id": r.lead_id, "name": names.get(r.lead_id, ""), "error": r.last_error} for r in failed]
+
+    totals = (
+        db.query(func.count(LeadEnrichment.id), func.coalesce(func.sum(LeadEnrichment.searches_used), 0))
+        .filter(LeadEnrichment.user_id == user.id, LeadEnrichment.status == "done")
+        .one()
+    )
+    return {
+        "tavily_configured": tv.is_configured(),
+        "batch": batch,
+        "failures": failures,
+        "totals": {"leads_done": int(totals[0] or 0), "searches_used": int(totals[1] or 0)},
+    }
+
+
+@router.get("/enrich/results")
+def get_enrich_results(limit: int = 100, db: Session = Depends(get_db), user: User = Depends(require_owner)):
+    """Tamamlanan lead'ler ve özet sinyalleri (web sitesi, Instagram, randevu sistemi) — her biri güven etiketiyle."""
+    limit = max(1, min(limit, 300))
+    rows = (
+        db.query(LeadEnrichment, Lead)
+        .join(Lead, Lead.id == LeadEnrichment.lead_id)
+        .filter(LeadEnrichment.user_id == user.id, LeadEnrichment.status == "done")
+        .order_by(LeadEnrichment.finished_at.desc())
+        .limit(limit)
+        .all()
+    )
+    lead_ids = [lead.id for _, lead in rows]
+    signals: dict[int, list[LeadSignal]] = {}
+    if lead_ids:
+        for s in db.query(LeadSignal).filter(LeadSignal.lead_id.in_(lead_ids), LeadSignal.superseded_at.is_(None)).all():
+            signals.setdefault(s.lead_id, []).append(s)
+
+    def best(lead_id: int, kind: str) -> dict | None:
+        found = sorted(
+            (s for s in signals.get(lead_id, []) if s.signal_type == kind),
+            key=lambda s: _CONFIDENCE_ORDER.get(s.confidence, 9),
+        )
+        return {"value": found[0].value, "confidence": found[0].confidence, "source_url": found[0].source_url} if found else None
+
+    items = []
+    for enr, lead in rows:
+        booking = best(lead.id, "booking_system") or best(lead.id, "booking_link") or best(lead.id, "booking_method")
+        items.append(
+            {
+                "lead_id": lead.id,
+                "name": lead.isletme_adi,
+                "city": lead.sehir,
+                "category": lead.category,
+                "finished_at": _iso(enr.finished_at),
+                "last_error": enr.last_error,
+                "website": best(lead.id, "website"),
+                "instagram": best(lead.id, "instagram"),
+                "booking": booking,
+                "whatsapp": best(lead.id, "whatsapp"),
+                "signals_found": enr.signals_found,
+            }
+        )
+    return {"items": items}
+
+
+@router.get("/leads/{lead_id}/signals")
+def get_lead_signals(lead_id: int, db: Session = Depends(get_db), user: User = Depends(require_owner)):
+    lead = db.query(Lead).filter(Lead.id == lead_id, Lead.user_id == user.id).first()
+    if not lead:
+        raise HTTPException(status_code=404, detail="Kayıt bulunamadı")
+    rows = (
+        db.query(LeadSignal)
+        .filter(LeadSignal.user_id == user.id, LeadSignal.lead_id == lead_id, LeadSignal.superseded_at.is_(None))
+        .all()
+    )
+    rows.sort(key=lambda s: (_CONFIDENCE_ORDER.get(s.confidence, 9), s.signal_type))
+    enr = db.query(LeadEnrichment).filter(LeadEnrichment.user_id == user.id, LeadEnrichment.lead_id == lead_id).first()
+    return {
+        "lead_id": lead_id,
+        "status": enr.status if enr else None,
+        "enriched_at": _iso(enr.finished_at) if enr else None,
+        "last_error": enr.last_error if enr else None,
+        "signals": [_signal_dict(r) for r in rows],
+    }
