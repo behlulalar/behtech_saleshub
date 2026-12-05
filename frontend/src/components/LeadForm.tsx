@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import type { Lead, LeadFormData, Tag as TagType } from '../types';
 import { EMPTY_LEAD, ILETISIM_KANALLARI, TAG_COLOR_CLASSES } from '../types';
+import { LOST_REASON_COPY, OLUMSUZ_SEBEPLER } from '../lostReasons';
 import ActivityHistory from './ActivityHistory';
 import PrioritySelect from './PrioritySelect';
 import StatusSelect from './StatusSelect';
@@ -197,9 +198,27 @@ export default function LeadForm({ lead, tags, onSave, onClose }: Props) {
                         : prev.durum === 'Demo Gönderildi'
                           ? ''
                           : prev.demo_tarihi,
+                      olumsuz_sebep: newDurum === 'Olumsuz' ? prev.olumsuz_sebep : '',
                     }));
                   }}
                 />
+                {form.durum === 'Olumsuz' && (
+                  <div className="mt-3" data-testid="olumsuz-sebep">
+                    <label className="label-field mb-1 block">{LOST_REASON_COPY.tr.label}</label>
+                    <select
+                      className="input-field"
+                      value={form.olumsuz_sebep}
+                      onChange={(e) => update('olumsuz_sebep', e.target.value)}
+                    >
+                      <option value="">{LOST_REASON_COPY.tr.none}</option>
+                      {OLUMSUZ_SEBEPLER.map((r) => (
+                        <option key={r.key} value={r.key}>
+                          {r.tr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </Field>
             </div>
 

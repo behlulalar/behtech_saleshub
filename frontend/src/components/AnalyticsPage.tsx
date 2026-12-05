@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Percent } from 'lucide-react';
 import { api } from '../api';
+import MessageVariantsView from './MessageVariantsView';
 import SalesFunnel from './SalesFunnel';
 import type { AnalyticsData, AnalyticsView, DailyContactAnalytics } from '../types';
 import { FUNNEL_STAGE_COLORS } from '../types';
@@ -141,6 +142,10 @@ export default function AnalyticsPage({ view, data, loading }: Props) {
         ) : null}
       </div>
     );
+  }
+
+  if (view === 'analiz-mesaj-surumleri') {
+    return <MessageVariantsView />;
   }
 
   if (loading || !data) {

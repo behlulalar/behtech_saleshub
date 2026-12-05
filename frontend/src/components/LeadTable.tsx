@@ -3,6 +3,7 @@ import { useEffect, useState, type MouseEvent } from 'react';
 import type { Lead, LeadBulkUpdateData, Tag } from '../types';
 import { DURUM_STATUSES, ONCELIK_OPTIONS } from '../types';
 import { useLocale } from '../i18n/locale';
+import { LOST_REASON_COPY, OLUMSUZ_SEBEPLER, lostReasonLabel } from '../lostReasons';
 import { toInstagramUrl, toMailtoUrl, toTelUrl, toWhatsAppUrl } from '../utils';
 import PriorityBadge from './PriorityBadge';
 import StatusBadge from './StatusBadge';
@@ -123,10 +124,11 @@ function BulkActionBar({
   onApply: (changes: LeadBulkUpdateData) => Promise<void>;
   onClear: () => void;
 }) {
-  const { app } = useLocale();
+  const { app, locale } = useLocale();
   const c = app.common;
   const [oncelik, setOncelik] = useState('');
   const [durum, setDurum] = useState('');
+  const [sebep, setSebep] = useState('');
   const [addTag, setAddTag] = useState('');
   const [removeTag, setRemoveTag] = useState('');
   const [applying, setApplying] = useState(false);
@@ -137,6 +139,7 @@ function BulkActionBar({
     const changes: LeadBulkUpdateData = {};
     if (oncelik) changes.oncelik = oncelik;
     if (durum) changes.durum = durum;
+    if (durum === 'Olumsuz' && sebep) changes.olumsuz_sebep = sebep;
     if (addTag) changes.add_tag_ids = [addTag];
     if (removeTag) changes.remove_tag_ids = [removeTag];
     setApplying(true);
@@ -145,6 +148,7 @@ function BulkActionBar({
       await onApply(changes);
       setOncelik('');
       setDurum('');
+      setSebep('');
       setAddTag('');
       setRemoveTag('');
     } catch (err) {
@@ -175,6 +179,20 @@ function BulkActionBar({
               <option key={status.value} value={status.value}>{app.statuses[status.value] ?? status.label}</option>
             ))}
           </select>
+          {durum === 'Olumsuz' ? (
+            <select
+              className={select}
+              value={sebep}
+              disabled={applying}
+              onChange={(e) => setSebep(e.target.value)}
+              data-testid="bulk-olumsuz-sebep"
+            >
+              <option value="">{LOST_REASON_COPY[locale === 'en' ? 'en' : 'tr'].none}</option>
+              {OLUMSUZ_SEBEPLER.map((r) => (
+                <option key={r.key} value={r.key}>{lostReasonLabel(r.key, locale)}</option>
+              ))}
+            </select>
+          ) : null}
           <select className={select} value={addTag} disabled={applying} onChange={(e) => setAddTag(e.target.value)}>
             <option value="">{c.bulkAddTag}</option>
             {tags.map((tag) => (

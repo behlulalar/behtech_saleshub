@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 import logging
 import time
 from typing import Optional
@@ -36,6 +36,7 @@ from logging_config import log_event, setup_logging
 from app_timezone import local_today
 from email_service import generate_reset_token, hash_token, send_password_reset_email, send_verification_email
 from lead_automation import apply_lead_automation
+from lost_reasons import normalize_olumsuz_sebep, olumsuz_sebep_label
 from lead_import import (
     build_import_template_xlsx,
     delete_import_batch,
@@ -376,6 +377,7 @@ def lead_response(db: Session, user_id: int, lead: Lead, viewer: User | None = N
         satis_tutari=0 if hide_sensitive else float(lead.satis_tutari or 0),
         satis_tarihi="" if hide_sensitive else _lead_str(lead.satis_tarihi),
         notlar=_lead_str(lead.notlar),
+        olumsuz_sebep=_lead_str(lead.olumsuz_sebep),
         tags=tags,
         created_at=lead.created_at,
         updated_at=lead.updated_at,
@@ -764,6 +766,15 @@ def get_funnel(db: Session = Depends(get_db), user: User = Depends(require_owner
 @app.get("/api/analytics", response_model=AnalyticsResponse)
 def get_analytics(db: Session = Depends(get_db), user: User = Depends(require_owner)):
     return build_analytics(db, user.id)
+
+
+@app.get("/api/analytics/message-variants")
+def get_message_variant_analytics(
+    db: Session = Depends(get_db), user: User = Depends(require_owner)
+):
+    from message_analytics import message_variant_stats
+
+    return message_variant_stats(db, user.id)
 
 
 @app.get("/api/analytics/daily-contact", response_model=DailyContactAnalyticsResponse)
@@ -1420,6 +1431,9 @@ def update_lead(
 
     old_durum = lead.durum
     update_data = apply_lead_automation(data.model_dump(exclude={"tag_ids"}), lead)
+    update_data["olumsuz_sebep"] = normalize_olumsuz_sebep(
+        update_data.get("durum"), update_data.get("olumsuz_sebep")
+    )
     sync_gorusme_activity_on_update(db, lead, update_data, user.id, lead_id)
     sync_mesaj_activity_on_update(db, lead, update_data, lead_id)
     record_activities(db, user.id, lead_id, activities_for_lead_update(lead, update_data))
@@ -1457,7 +1471,13 @@ def bulk_update_leads(
         validate_tag_ids(db, user.id, add_tag_ids + remove_tag_ids)
     except ValueError:
         raise HTTPException(status_code=400, detail="Geçersiz etiket seçimi")
-    if data.oncelik is None and data.durum is None and not add_tag_ids and not remove_tag_ids:
+    if (
+        data.oncelik is None
+        and data.durum is None
+        and data.olumsuz_sebep is None
+        and not add_tag_ids
+        and not remove_tag_ids
+    ):
         raise HTTPException(status_code=400, detail="Güncellenecek alan seçilmedi")
 
     lead_ids = list(dict.fromkeys(data.lead_ids))
@@ -1473,6 +1493,8 @@ def bulk_update_leads(
             old_durum = lead.durum
             new_durum = apply_lead_automation({"durum": data.durum}, lead)["durum"]
             if new_durum != old_durum:
+                bulk_sebep = normalize_olumsuz_sebep(new_durum, data.olumsuz_sebep)
+                sebep_suffix = f" (sebep: {olumsuz_sebep_label(bulk_sebep)})" if bulk_sebep else ""
                 record_activities(
                     db,
                     user.id,
@@ -1480,11 +1502,18 @@ def bulk_update_leads(
                     [{
                         "activity_type": "durum_degisti",
                         "title": "Durum değişti",
-                        "description": f"{old_durum} → {new_durum}",
+                        "description": f"{old_durum} → {new_durum}{sebep_suffix}",
                     }],
                 )
                 lead.durum = new_durum
                 emit_stage_change_if_needed(db, user.id, lead.id, old_durum, new_durum)
+
+        # Sebep: durum "Olumsuz" olan kayıtlara uygulanır (durum aynı kalsa bile eski kayıtları etiketlemek için)
+        if data.olumsuz_sebep is not None or data.durum is not None:
+            lead.olumsuz_sebep = normalize_olumsuz_sebep(
+                lead.durum,
+                data.olumsuz_sebep if data.olumsuz_sebep is not None else lead.olumsuz_sebep,
+            )
 
         if add_tag_ids or remove_tag_ids:
             current = get_lead_tag_ids(db, user.id, lead.id)
@@ -1592,6 +1621,25 @@ def create_activity(
         raise HTTPException(status_code=400, detail="Geçersiz aktivite türü")
 
     title = data.title or ACTIVITY_TYPES[data.activity_type]
+    message_body = (data.message_body or "").strip() or None
+
+    # Aynı mesaj kısa sürede (ör. önce Kopyala sonra WhatsApp) iki kez kaydedilmesin
+    if data.activity_type == "mesaj_gonderildi" and message_body:
+        recent = (
+            db.query(LeadActivity)
+            .filter(
+                LeadActivity.user_id == user.id,
+                LeadActivity.lead_id == lead_id,
+                LeadActivity.activity_type == "mesaj_gonderildi",
+                LeadActivity.message_body == message_body,
+                LeadActivity.created_at >= datetime.utcnow() - timedelta(minutes=30),
+            )
+            .order_by(LeadActivity.id.desc())
+            .first()
+        )
+        if recent:
+            return recent
+
     activity = log_activity(
         db,
         user_id=user.id,
@@ -1600,6 +1648,9 @@ def create_activity(
         title=title,
         description=data.description,
         activity_date=data.activity_date,
+        message_variant=(data.message_variant or "").strip() or None,
+        message_body=message_body,
+        channel=(data.channel or "").strip() or None,
     )
     if data.activity_type == "teklif_verildi":
         emit_business_event(
