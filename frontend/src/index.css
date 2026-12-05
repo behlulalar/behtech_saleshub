@@ -522,7 +522,7 @@
   }
 
   .motion-fade {
-    animation: motion-fade 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: motion-fade 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .motion-slide-forward {
@@ -740,7 +740,7 @@
 
 @keyframes motion-fade-up {
   from {
-    opacity: 0;
+    opacity: 0.35;
     transform: translateY(14px);
   }
 
@@ -752,7 +752,7 @@
 
 @keyframes motion-fade {
   from {
-    opacity: 0;
+    opacity: 0.35;
   }
 
   to {
@@ -762,7 +762,7 @@
 
 @keyframes motion-slide-forward {
   from {
-    opacity: 0;
+    opacity: 0.35;
     transform: translateX(18px);
   }
 
@@ -774,7 +774,7 @@
 
 @keyframes motion-slide-back {
   from {
-    opacity: 0;
+    opacity: 0.35;
     transform: translateX(-18px);
   }
 
@@ -796,7 +796,7 @@
 
 @keyframes motion-slide-forward-mobile {
   from {
-    opacity: 0;
+    opacity: 0.35;
     transform: translateX(6px);
   }
 
@@ -808,7 +808,7 @@
 
 @keyframes motion-slide-back-mobile {
   from {
-    opacity: 0;
+    opacity: 0.35;
     transform: translateX(-6px);
   }
 
