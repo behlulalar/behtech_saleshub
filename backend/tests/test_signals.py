@@ -172,3 +172,17 @@ def test_directory_page_is_not_the_businesss_own_site():
     # Başlıkta ad geçmesi tek başına yetmez (ör. yemek siparişi sitesi)
     assert sg.site_looks_own("https://www.yemeksepeti.com/restoran/x", "Kahve Dünyası", "Kahve Dünyası") is False
     assert sg.site_looks_own("https://x.com/", "Erkek Kuaförü", "Erkek Kuaförü") is False
+
+
+def test_short_name_token_must_match_so_similar_names_do_not_collide():
+    # "Saloon Sy" ile "Saloon Hy" farklı işletmeler
+    assert sg.site_looks_own("https://www.saloonhy.com/", "Saloon HY", "Saloon Sy") is False
+    assert sg.site_looks_own("https://www.saloonhy.com/", "Saloon HY", "Saloon Hy") is True
+
+
+def test_phone_conflict_flags_pages_with_other_mobile_numbers_only():
+    p = page("<html><body>Bize ulaşın: 0534 568 38 28 veya 0507 116 74 75</body></html>")
+    assert sg.phone_conflict(p, "0555 083 22 26") is True
+    assert sg.phone_conflict(p, "0534 568 38 28") is False
+    assert sg.phone_conflict(page("<html><body>telefon yok</body></html>"), "0555 083 22 26") is False
+    assert sg.phone_conflict(p, "") is False
