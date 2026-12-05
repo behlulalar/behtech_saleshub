@@ -156,6 +156,17 @@
     color: rgb(255 255 255 / 0.9);
   }
 
+  /* Hover: açık lavanta zemin (brand-50) beyaz yazıyla kayboluyordu; yan menüde yarı saydam beyaz kullan */
+  .app-sidebar .nav-inactive:hover,
+  .app-sidebar .nav-inactive:focus-visible {
+    background-color: rgb(255 255 255 / 0.14);
+    color: #ffffff;
+  }
+
+  .app-sidebar .nav-inactive:hover svg {
+    color: #ffffff;
+  }
+
   .app-sidebar .nav-active {
     background-image: none;
     background-color: #ffffff;
