@@ -109,7 +109,7 @@ def snippet(text: str, needle: str, width: int = 90) -> str | None:
 
 
 def distinctive_tokens(business_name: str) -> list[str]:
-    tokens = [t for t in re.split(r"[^a-z0-9]+", fold(business_name)) if len(t) >= 3]
+    tokens = [t for t in re.split(r"[^a-z0-9]+", fold(business_name)) if len(t) >= 2]
     return [t for t in tokens if t not in {fold(w) for w in _GENERIC_NAME_WORDS}]
 
 
@@ -143,7 +143,19 @@ def site_looks_own(page_url: str, title: str, business_name: str) -> bool:
     if not tokens:
         return False
     host = re.sub(r"[^a-z0-9]", "", fold(urlparse(page_url).netloc))
-    return any(t in host for t in tokens)
+    return all(t in host for t in tokens)
+
+
+_PHONE_ON_PAGE = re.compile(r"(?<!\d)(?:\+?90|0)?[\s\-\.\(]*5\d{2}[\s\-\.\)]*\d{3}[\s\-\.]*\d{2}[\s\-\.]*\d{2}(?!\d)")
+
+
+def phone_conflict(page: FetchedPage, phone: str) -> bool:
+    """Lead'in telefonu biliniyor, sayfada başka cep telefonları var ama bizimki yok: başka işletme olabilir."""
+    ten = digits(phone)[-10:]
+    if len(ten) != 10:
+        return False
+    found = {digits(m.group(0))[-10:] for m in _PHONE_ON_PAGE.finditer(page.text)}
+    return bool(found) and ten not in found
 
 
 def instagram_handle(url: str) -> str | None:
