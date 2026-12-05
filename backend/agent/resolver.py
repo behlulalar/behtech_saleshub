@@ -59,9 +59,8 @@ def is_own_site_candidate(url: str) -> bool:
 def hit_mentions_business(hit: SearchHit, business_name: str) -> bool:
     tokens = distinctive_tokens(business_name)
     blob = fold(f"{hit.title} {hit.url} {hit.content}")
-    if tokens:
-        return all(t in blob for t in tokens)
-    return fold(business_name) in blob
+    # Ayırt edici sözcük yoksa (ör. "Eskişehir Berber") sonuç bu işletmeye atfedilmez
+    return bool(tokens) and all(t in blob for t in tokens)
 
 
 def _heuristic(business_name: str, hits: list[SearchHit]) -> Choice:
