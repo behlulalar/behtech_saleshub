@@ -9,6 +9,7 @@ import {
   ClipboardList,
   Clock,
   Compass,
+  Cpu,
   FileBarChart,
   Filter,
   FlaskConical,
@@ -50,6 +51,7 @@ const INTELLIGENCE_ICONS: { id: IntelligenceView; icon: typeof Sparkles }[] = [
   { id: 'intel-diagnoses', icon: Stethoscope },
   { id: 'intel-actions', icon: Zap },
   { id: 'intel-assistant', icon: MessageSquareText },
+  { id: 'intel-ai-usage', icon: Cpu },
 ];
 
 const INTELLIGENCE_IDS = new Set(INTELLIGENCE_ICONS.map((item) => item.id));
