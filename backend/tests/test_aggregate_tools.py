@@ -81,6 +81,7 @@ def test_paused_categories_are_reported_and_included(db):
     out = agg.count_leads(db, 1, category="güzellik")
     assert out["total"] == 5 and out["paused_categories_in_this_count"] == ["Güzellik"]
     assert "paused_categories_in_this_count" not in agg.count_leads(db, 1, category="berber")  # ilgisizse not yok
+    assert "paused_categories_in_this_count" not in agg.count_leads(db, 1, city="Eskişehir")  # genel sayımda not yok
 
 
 def test_invalid_group_by_is_rejected(db):

@@ -107,7 +107,8 @@ def test_status_name_given_as_category_is_counted_as_status(db):
 def test_revenue_for_one_business_by_typed_name(db):
     out = agg.sales_summary(db, 1, business_name="roof tatto gallery")
     assert out["total_revenue"] == 12000 and out["scope"] == "tek işletme: Roof Tattoo Sakarya"
-    assert out["all_time_revenue_in_crm"] == 37500  # genel toplam ayrı alanda, karışmaz
+    assert "all_time_revenue_in_crm" not in out  # genel toplam tek işletme cevabına karışmaz
+    assert agg.sales_summary(db, 1)["all_time_revenue_in_crm"] == 37500
 
 
 def test_revenue_unknown_business_is_not_the_grand_total(db):

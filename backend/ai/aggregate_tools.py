@@ -167,7 +167,8 @@ def count_leads(
         "groups_truncated": truncated,
         "note": "Toplam tüm eşleşen lead'lerin gerçek sayısıdır (örnek liste değil).",
     }
-    paused_in_result = sorted({l["category"] for l in leads if l["category"] in paused})
+    # Not yalnızca kategoriye göre sayımda: genel sayımlarda model bunu ilgisiz cevaplara ekliyordu
+    paused_in_result = sorted({l["category"] for l in leads if l["category"] in paused}) if category else []
     if paused_in_result:
         out["paused_categories_in_this_count"] = paused_in_result
     if notes:
@@ -277,14 +278,13 @@ def sales_summary(
     if year is not None:
         period = f"{int(year)}-{int(month):02d}" if month is not None else str(int(year))
     scope = f"tek işletme: {matched_name or (chosen[0].lead.isletme_adi if chosen else lead_id)}" if lead_id is not None else "seçilen filtre / tüm işletmeler"
-    return {
+    out = {
         "scope": scope,
         "period": period,
         "total_revenue": total,
         "payment_count": len(chosen),
         "customer_count": len(customers),
         "average_payment": round(total / len(chosen), 2) if chosen else 0.0,
-        "all_time_revenue_in_crm": all_time_total,
         "top_customers": [
             {"business_name": name, "revenue": round(v, 2)}
             for name, v in sorted(customers.items(), key=lambda kv: kv[1], reverse=True)[:top]
@@ -293,6 +293,9 @@ def sales_summary(
         "groups": groups,
         "note": "Gelir, kaydedilen tahsilatlardan (Gelir İstatistikleri ile aynı kaynak) hesaplanır; tahmin değildir.",
     }
+    if lead_id is None:  # tek işletmede genel toplam verilmez: model onu işletmenin geliri sanıp karıştırıyordu
+        out["all_time_revenue_in_crm"] = all_time_total
+    return out
 
 
 ACTIVITY_LABELS = {
