@@ -14,17 +14,58 @@ from dataclasses import dataclass
 from config import settings
 
 # --- Marka paleti (frontend/src/index.css ile aynı) ---
-BRAND_50 = "#eeeeff"
-BRAND_100 = "#d8d8f5"
-BRAND_200 = "#b1b1eb"
+BRAND_50 = "#eff4ff"
+BRAND_100 = "#dee9fc"
+BRAND_200 = "#bfd2f7"
 BRAND_500 = "#3432c7"
 BRAND_700 = "#222089"
 BRAND_800 = "#14135c"
-INK = "#0a0a24"  # surface-900
-INK_SOFT = "#12123a"  # surface-800
-MUTED = "#6b6b96"  # surface-500
-SURFACE = "#f8f8fe"  # surface-50
-PAGE_BG = "#eeeeff"
+INK = "#111827"  # surface-900
+INK_SOFT = "#1f2937"  # surface-800
+MUTED = "#6b7280"  # surface-500
+SURFACE = "#f9fafb"  # surface-50
+PAGE_BG = "#f1f4fb"
+
+# Koyu tema (Apple Mail, iOS/Android istemcileri, Outlook.com): açıkça tanımlı, yüksek kontrastlı renkler.
+# Gmail uygulaması kendi renk çevirisini yapar; orada da kontrast için kenarlık ve koyu/açık metin çiftleri kullanılır.
+DARK_PAGE = "#0b0d12"
+DARK_CARD = "#151821"
+DARK_PANEL = "#1d2130"
+DARK_LINE = "#2f3547"
+DARK_INK = "#f3f4f6"
+DARK_INK_SOFT = "#d1d5db"
+DARK_MUTED = "#9ca3af"
+DARK_ACCENT = "#8caaec"
+DARK_CHIP = "#232b4a"
+DARK_CHIP_TEXT = "#c7d6ff"
+
+_DARK_CSS = f"""
+  :root {{ color-scheme: light dark; supported-color-schemes: light dark; }}
+  @media (prefers-color-scheme: dark) {{
+    .bg-page {{ background:{DARK_PAGE} !important; }}
+    .card {{ background:{DARK_CARD} !important; border-color:{DARK_LINE} !important; }}
+    .panel {{ background:{DARK_PANEL} !important; border-color:{DARK_LINE} !important; }}
+    .callout {{ background:{DARK_PANEL} !important; border-left-color:{DARK_ACCENT} !important; }}
+    .footer {{ background:#11131a !important; border-color:{DARK_LINE} !important; }}
+    .ink {{ color:{DARK_INK} !important; }}
+    .ink-soft {{ color:{DARK_INK_SOFT} !important; }}
+    .muted {{ color:{DARK_MUTED} !important; }}
+    .accent {{ color:{DARK_ACCENT} !important; }}
+    .rule td, .rule {{ border-color:{DARK_LINE} !important; }}
+    .chip {{ background:{DARK_CHIP} !important; color:{DARK_CHIP_TEXT} !important; }}
+    .chip b {{ color:#ffffff !important; }}
+    .logo-pill {{ background:#ffffff !important; }}
+    a.link {{ color:{DARK_ACCENT} !important; }}
+  }}
+  [data-ogsb] .bg-page {{ background:{DARK_PAGE} !important; }}
+  [data-ogsb] .card {{ background:{DARK_CARD} !important; }}
+  [data-ogsb] .panel, [data-ogsb] .callout {{ background:{DARK_PANEL} !important; }}
+  [data-ogsb] .footer {{ background:#11131a !important; }}
+  [data-ogsc] .ink {{ color:{DARK_INK} !important; }}
+  [data-ogsc] .ink-soft {{ color:{DARK_INK_SOFT} !important; }}
+  [data-ogsc] .muted {{ color:{DARK_MUTED} !important; }}
+  [data-ogsc] .accent {{ color:{DARK_ACCENT} !important; }}
+"""
 
 FONT = "'Sora','Segoe UI',Helvetica,Arial,sans-serif"
 
@@ -85,16 +126,17 @@ def brand_shell(
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <meta name="supported-color-schemes" content="light">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
   <title>{_e(title)}</title>
+  <style>{_DARK_CSS}</style>
 </head>
-<body style="margin:0;padding:0;background:{PAGE_BG};font-family:{FONT};color:{INK};">
+<body class="bg-page" style="margin:0;padding:0;background:{PAGE_BG};font-family:{FONT};color:{INK};">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">{_e(preheader or title)}</div>
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:{PAGE_BG};padding:28px 12px;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" class="bg-page" style="background:{PAGE_BG};padding:28px 12px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid {BRAND_100};border-radius:16px;overflow:hidden;">
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" class="card" style="width:100%;max-width:600px;background:#ffffff;border:1px solid {BRAND_100};border-radius:16px;overflow:hidden;">
           <tr>
             <td style="height:4px;line-height:4px;font-size:0;background-color:{BRAND_500};background-image:linear-gradient(90deg,{INK},{BRAND_500});">&nbsp;</td>
           </tr>
@@ -102,22 +144,22 @@ def brand_shell(
             <td style="padding:22px 28px 18px;">
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                 <tr>
-                  <td align="left"><img src="{_e(logo_url())}" alt="BehTech" width="150" style="display:block;border:0;outline:none;height:auto;max-width:150px;font-family:{FONT};font-size:18px;font-weight:700;color:{BRAND_700};"></td>
-                  <td align="right" style="font-family:{FONT};font-size:12px;color:{MUTED};">{_e(kicker)}</td>
+                  <td align="left"><table role="presentation" cellspacing="0" cellpadding="0"><tr><td class="logo-pill" style="background:#ffffff;border-radius:10px;padding:6px 10px;"><img src="{_e(logo_url())}" alt="BehTech" width="140" style="display:block;border:0;outline:none;height:auto;max-width:140px;font-family:{FONT};font-size:18px;font-weight:700;color:{BRAND_700};"></td></tr></table></td>
+                  <td align="right" class="muted" style="font-family:{FONT};font-size:12px;color:{MUTED};">{_e(kicker)}</td>
                 </tr>
               </table>
             </td>
           </tr>{hero}
           <tr>
-            <td style="padding:26px 28px;font-family:{FONT};font-size:15px;line-height:1.6;color:{INK_SOFT};">
+            <td class="ink-soft" style="padding:26px 28px;font-family:{FONT};font-size:15px;line-height:1.6;color:{INK_SOFT};">
               {content_html}
               {cta_html}
             </td>
           </tr>
           <tr>
-            <td style="padding:18px 28px;background:{SURFACE};border-top:1px solid {BRAND_50};font-family:{FONT};font-size:12px;line-height:1.5;color:{MUTED};">
-              <div style="font-weight:700;color:{INK_SOFT};">BehTech · Beyond The Code</div>
-              <div>Bu mesaj <a href="{_e(settings.app_url)}" style="color:{BRAND_500};text-decoration:none;">{_e(settings.app_url)}</a> üzerinden otomatik gönderilmiştir.</div>{note}
+            <td class="footer muted" style="padding:18px 28px;background:{SURFACE};border-top:1px solid {BRAND_100};font-family:{FONT};font-size:12px;line-height:1.5;color:{MUTED};">
+              <div class="ink-soft" style="font-weight:700;color:{INK_SOFT};">BehTech · Beyond The Code</div>
+              <div>Bu mesaj <a class="link" href="{_e(settings.app_url)}" style="color:{BRAND_500};text-decoration:none;">{_e(settings.app_url)}</a> üzerinden otomatik gönderilmiştir.</div>{note}
             </td>
           </tr>
         </table>
@@ -136,9 +178,9 @@ def _tiles(pairs: list[tuple[str, str]]) -> str:
     for label, value in pairs[:3]:
         cells.append(
             f'<td width="33%" valign="top" style="padding:4px;">'
-            f'<div style="background:{SURFACE};border:1px solid {BRAND_50};border-radius:12px;padding:14px 8px;text-align:center;">'
-            f'<div style="font-family:{FONT};font-size:26px;line-height:1.1;font-weight:700;color:{BRAND_500};">{_e(value)}</div>'
-            f'<div style="font-family:{FONT};font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:{MUTED};margin-top:4px;">{_e(label)}</div>'
+            f'<div class="panel" style="background:{SURFACE};border:1px solid {BRAND_100};border-radius:12px;padding:14px 8px;text-align:center;">'
+            f'<div class="accent" style="font-family:{FONT};font-size:26px;line-height:1.1;font-weight:700;color:{BRAND_500};">{_e(value)}</div>'
+            f'<div class="muted" style="font-family:{FONT};font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:{MUTED};margin-top:4px;">{_e(label)}</div>'
             "</div></td>"
         )
     return (
@@ -149,21 +191,21 @@ def _tiles(pairs: list[tuple[str, str]]) -> str:
 
 def _callout(label: str, value: str) -> str:
     return (
-        f'<div style="background:{BRAND_50};border-left:4px solid {BRAND_500};border-radius:8px;padding:12px 14px;margin:0 0 22px;">'
-        f'<span style="color:{INK_SOFT};">{_e(label)}:</span> '
-        f'<b style="color:{BRAND_500};font-size:18px;">{_e(value)}</b></div>'
+        f'<div class="callout" style="background:{BRAND_50};border-left:4px solid {BRAND_500};border-radius:8px;padding:12px 14px;margin:0 0 22px;">'
+        f'<span class="ink-soft" style="color:{INK_SOFT};">{_e(label)}:</span> '
+        f'<b class="accent" style="color:{BRAND_500};font-size:18px;">{_e(value)}</b></div>'
     )
 
 
 def _note(text: str, label: str = "") -> str:
     head = (
-        f'<div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:{BRAND_500};margin-bottom:6px;">{_e(label)}</div>'
+        f'<div class="accent" style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:{BRAND_500};margin-bottom:6px;">{_e(label)}</div>'
         if label
         else ""
     )
     body = "<br>".join(_e(line) for line in text.split("\n"))
     return (
-        f'<div style="background:{SURFACE};border:1px solid {BRAND_50};border-radius:12px;padding:14px 16px;margin:0 0 22px;'
+        f'<div class="panel ink-soft" style="background:{SURFACE};border:1px solid {BRAND_100};border-radius:12px;padding:14px 16px;margin:0 0 22px;'
         f'font-size:14px;color:{INK_SOFT};">{head}{body}</div>'
     )
 
@@ -174,8 +216,8 @@ def _chips(line: str) -> str | None:
     if len(parts) < 2 or not all(pairs):
         return None
     chips = "".join(
-        f'<span style="display:inline-block;margin:0 6px 6px 0;padding:6px 11px;border-radius:999px;background:{BRAND_50};'
-        f'color:{BRAND_700};font-size:13px;font-weight:600;">{_e(m["k"])} <b style="color:{BRAND_500};">{_e(m["v"])}</b></span>'
+        f'<span class="chip" style="display:inline-block;margin:0 6px 6px 0;padding:6px 11px;border-radius:999px;background:{BRAND_100};'
+        f'color:{BRAND_800};font-size:13px;font-weight:600;">{_e(m["k"])} <b style="color:{BRAND_500};">{_e(m["v"])}</b></span>'
         for m in pairs
         if m
     )
@@ -197,27 +239,27 @@ def _section(heading: str, items: list[str]) -> str:
         # İki sütunlu satır yalnızca kısa değerler (sayı/tutar) için; metinli değerler madde olarak gösterilir
         if m and len(m["v"]) <= 18 and "—" not in m["v"]:
             rows.append(
-                f'<tr><td style="padding:7px 0;border-bottom:1px solid {BRAND_50};font-size:14px;color:{INK_SOFT};">{_e(m["k"])}</td>'
-                f'<td align="right" style="padding:7px 0;border-bottom:1px solid {BRAND_50};font-size:14px;font-weight:700;color:{INK};">{_e(m["v"])}</td></tr>'
+                f'<tr class="rule"><td class="ink-soft" style="padding:7px 0;border-bottom:1px solid {BRAND_100};font-size:14px;color:{INK_SOFT};">{_e(m["k"])}</td>'
+                f'<td align="right" class="ink" style="padding:7px 0;border-bottom:1px solid {BRAND_100};font-size:14px;font-weight:700;color:{INK};">{_e(m["v"])}</td></tr>'
             )
         elif was_bullet or len(line) <= 80:
             text = (
-                f'<b style="color:{INK};">{_e(m["k"])}:</b> {_e(m["v"])}' if m else _e(line)
+                f'<b class="ink" style="color:{INK};">{_e(m["k"])}:</b> {_e(m["v"])}' if m else _e(line)
             )
             rows.append(
-                f'<tr><td colspan="2" style="padding:6px 0;border-bottom:1px solid {BRAND_50};font-size:14px;color:{INK_SOFT};">'
-                f'<span style="color:{BRAND_500};font-weight:700;">•</span>&nbsp; {text}</td></tr>'
+                f'<tr class="rule"><td colspan="2" class="ink-soft" style="padding:6px 0;border-bottom:1px solid {BRAND_100};font-size:14px;color:{INK_SOFT};">'
+                f'<span class="accent" style="color:{BRAND_500};font-weight:700;">•</span>&nbsp; {text}</td></tr>'
             )
         else:
             rows.append(
-                f'<tr><td colspan="2" style="padding:6px 0;font-size:14px;color:{INK_SOFT};">{_e(line)}</td></tr>'
+                f'<tr><td colspan="2" class="ink-soft" style="padding:6px 0;font-size:14px;color:{INK_SOFT};">{_e(line)}</td></tr>'
             )
     if not rows:
         return ""
     return (
         '<div style="margin:0 0 22px;">'
-        f'<div style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:{BRAND_500};'
-        f'padding-bottom:8px;margin-bottom:4px;border-bottom:2px solid {BRAND_100};">{_e(heading)}</div>'
+        f'<div class="accent rule" style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:{BRAND_500};'
+        f'padding-bottom:8px;margin-bottom:4px;border-bottom:2px solid {BRAND_200};">{_e(heading)}</div>'
         f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">{"".join(rows)}</table></div>'
     )
 
@@ -361,18 +403,18 @@ def render_action_email(
     cta_url: str,
     footnotes: list[str] | None = None,
 ) -> str:
-    body = [f'<p style="margin:0 0 16px;font-size:16px;font-weight:700;color:{INK};">{_e(greeting)}</p>']
+    body = [f'<p class="ink" style="margin:0 0 16px;font-size:16px;font-weight:700;color:{INK};">{_e(greeting)}</p>']
     body += [f'<p style="margin:0 0 16px;">{_e(p)}</p>' for p in paragraphs]
     body.append(_button(Cta(cta_label, cta_url)))
     body.append(
-        f'<p style="margin:18px 0 0;font-size:12px;color:{MUTED};word-break:break-all;">'
+        f'<p class="muted" style="margin:18px 0 0;font-size:12px;color:{MUTED};word-break:break-all;">'
         f"Buton çalışmazsa bu adresi tarayıcınıza yapıştırın:<br>"
-        f'<a href="{_e(cta_url)}" style="color:{BRAND_500};">{_e(cta_url)}</a></p>'
+        f'<a class="link" href="{_e(cta_url)}" style="color:{BRAND_500};">{_e(cta_url)}</a></p>'
     )
     if footnotes:
         notes = "".join(f"<div>{_e(n)}</div>" for n in footnotes)
         body.append(
-            f'<div style="margin-top:18px;padding-top:14px;border-top:1px solid {BRAND_50};font-size:13px;color:{MUTED};">{notes}</div>'
+            f'<div class="muted rule" style="margin-top:18px;padding-top:14px;border-top:1px solid {BRAND_100};font-size:13px;color:{MUTED};">{notes}</div>'
         )
     return brand_shell(
         title=subject,
