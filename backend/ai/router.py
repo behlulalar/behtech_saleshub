@@ -50,7 +50,9 @@ from ai.deps import (
     require_ai_enabled,
     require_chat_enabled,
 )
-from database import User, get_db
+from ai import llm_config
+from database import AppSetting, User, get_db
+from pydantic import BaseModel, Field
 from roles import get_org_id, require_owner
 from ai.llm_client import AiNotConfiguredError, DiagnosisOpenAiRequiredError
 from ai.actions.propose_service import (
@@ -104,6 +106,39 @@ from schemas import (
 )
 
 router = APIRouter()
+
+
+class ProviderChoice(BaseModel):
+    provider: str = Field(pattern="^(openai|azure|nvidia)$")
+
+
+def _providers_payload() -> dict:
+    try:
+        active = llm_config.active_provider()
+    except RuntimeError:
+        active = None
+    return {"active": active, "providers": llm_config.available_providers()}
+
+
+@router.get("/providers")
+def get_ai_providers(_user: User = Depends(require_owner)):
+    """Asistanın kullanabileceği yapay zekâ sağlayıcıları ve şu an aktif olan."""
+    return _providers_payload()
+
+
+@router.put("/provider")
+def set_ai_provider(body: ProviderChoice, db: Session = Depends(get_db), _user: User = Depends(require_owner)):
+    """Asistanın kullanacağı sağlayıcıyı seçer (yalnızca anahtarı tanımlı olanlar seçilebilir)."""
+    if not llm_config.provider_configured(body.provider):
+        raise HTTPException(status_code=400, detail="Bu sağlayıcı için anahtar tanımlı değil")
+    row = db.query(AppSetting).filter(AppSetting.key == llm_config._SETTING_KEY).first()
+    if row:
+        row.value = body.provider
+    else:
+        db.add(AppSetting(key=llm_config._SETTING_KEY, value=body.provider))
+    db.commit()
+    llm_config.reset_provider_cache()
+    return _providers_payload()
 
 
 @router.get("/status", response_model=AiStatusResponse)
