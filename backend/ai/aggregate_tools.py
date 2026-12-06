@@ -117,6 +117,15 @@ def count_leads(
         if not leads:
             hints[label] = values[:40]
 
+    notes: list[str] = []
+    # "Müşteri kategorisi" gibi: kategori olmayan ama bir DURUM adı olan değer durum filtresi olarak uygulanır
+    if category and str(category).strip() and not status:
+        cat_values = sorted({l["category"] for l in leads if l["category"]} | {l["category_id"] for l in leads})
+        status_values = sorted({l["status"] for l in leads if l["status"]})
+        if not _exact_or_loose(cat_values, category) and _exact_or_loose(status_values, category):
+            notes.append(f"'{category}' bir kategori değil, durum olarak sayıldı.")
+            status, category = category, None
+
     apply_text("city", city, "şehir")
     apply_text("category", category, "kategori")
     apply_text("status", status, "durum")
@@ -156,9 +165,13 @@ def count_leads(
         "group_by": group_by,
         "groups": groups,
         "groups_truncated": truncated,
-        "paused_categories_included_in_counts": paused,
         "note": "Toplam tüm eşleşen lead'lerin gerçek sayısıdır (örnek liste değil).",
     }
+    paused_in_result = sorted({l["category"] for l in leads if l["category"] in paused})
+    if paused_in_result:
+        out["paused_categories_in_this_count"] = paused_in_result
+    if notes:
+        out["interpretation"] = notes
     if hints:
         out["no_match_hint"] = {
             "message": "Bir filtre hiç kayıtla eşleşmedi; geçerli değerlerden birini deneyin.",
@@ -176,10 +189,34 @@ def sales_summary(
     category: str | None = None,
     city: str | None = None,
     lead_id: int | None = None,
+    business_name: str | None = None,
     group_by: str = "none",
     top: int = 10,
 ) -> dict:
     """Tahsil edilen gelir (Gelir İstatistikleri sayfasıyla aynı ödeme kayıtları)."""
+    matched_name = None
+    if business_name and str(business_name).strip() and lead_id is None:
+        from ai.lead_match import match_leads_by_name
+
+        hits = match_leads_by_name(db, org_id, str(business_name))
+        if not hits:
+            return {
+                "business_name_query": business_name,
+                "no_match": True,
+                "total_revenue": None,
+                "note": "Bu adla eşleşen işletme yok; toplam geliri bu işletmenin geliri gibi SUNMA.",
+            }
+        if len(hits) > 1:
+            paid: dict[int, float] = defaultdict(float)
+            for e in list_payment_events(db, org_id):
+                paid[e.lead.id] += e.amount
+            return {
+                "business_name_query": business_name,
+                "ambiguous": True,
+                "candidates": [{"business_name": h.isletme_adi, "city": h.sehir or "", "revenue": round(paid.get(h.id, 0.0), 2)} for h in hits],
+                "note": "Birden fazla işletme eşleşti; hangisi olduğunu sor.",
+            }
+        lead_id, matched_name = hits[0].id, hits[0].isletme_adi
     group_by = (group_by or "none").strip().lower()
     if group_by not in REVENUE_GROUPS:
         raise CrmToolError("invalid_group_by")
@@ -239,7 +276,9 @@ def sales_summary(
     period = "tüm zamanlar"
     if year is not None:
         period = f"{int(year)}-{int(month):02d}" if month is not None else str(int(year))
+    scope = f"tek işletme: {matched_name or (chosen[0].lead.isletme_adi if chosen else lead_id)}" if lead_id is not None else "seçilen filtre / tüm işletmeler"
     return {
+        "scope": scope,
         "period": period,
         "total_revenue": total,
         "payment_count": len(chosen),
@@ -253,4 +292,60 @@ def sales_summary(
         "group_by": group_by,
         "groups": groups,
         "note": "Gelir, kaydedilen tahsilatlardan (Gelir İstatistikleri ile aynı kaynak) hesaplanır; tahmin değildir.",
+    }
+
+
+ACTIVITY_LABELS = {
+    "demo_gonderildi": "Demo gönderildi",
+    "mesaj_gonderildi": "Mesaj gönderildi",
+    "teklif_verildi": "Teklif verildi",
+    "takip_yapildi": "Takip yapıldı",
+    "gorusme_planlandi": "Görüşme planlandı",
+    "gorusme_yapildi": "Görüşme yapıldı",
+    "satis_kaydedildi": "Satış kaydedildi",
+    "durum_degisti": "Durum değişti",
+    "kayit_olusturuldu": "Kayıt oluşturuldu",
+    "diger": "Diğer",
+}
+
+
+def count_activities(
+    db: Session,
+    org_id: int,
+    *,
+    activity_type: str | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    group_by: str = "type",
+) -> dict:
+    """Aktivite sayıları (demo, mesaj, teklif, takip, görüşme, satış) tarih aralığında. Tarihler YYYY-MM-DD, iki uç dahil."""
+    from datetime import datetime, timedelta
+
+    from database import LeadActivity
+
+    start, end = _parse_day(date_from), _parse_day(date_to)
+    q = db.query(LeadActivity.activity_type, LeadActivity.activity_date).filter(LeadActivity.user_id == org_id)
+    if start:
+        q = q.filter(LeadActivity.activity_date >= datetime.combine(start, datetime.min.time()))
+    if end:
+        q = q.filter(LeadActivity.activity_date < datetime.combine(end + timedelta(days=1), datetime.min.time()))
+    rows = q.all()
+    wanted: set[str] | None = None
+    if activity_type and str(activity_type).strip():
+        needle = fold(str(activity_type))
+        wanted = {k for k, label in ACTIVITY_LABELS.items() if needle in fold(label) or needle in k or fold(label).split()[0] in needle}
+        if not wanted:
+            raise CrmToolError("unknown_activity_type")
+    counter: Counter[str] = Counter()
+    for kind, when in rows:
+        if wanted is not None and kind not in wanted:
+            continue
+        key = ACTIVITY_LABELS.get(kind, kind) if group_by != "month" else (when.strftime("%Y-%m") if when else "(tarihsiz)")
+        counter[key] += 1
+    return {
+        "period": f"{start.isoformat() if start else 'başlangıç'} – {end.isoformat() if end else 'bugün'}",
+        "activity_filter": sorted(ACTIVITY_LABELS[k] for k in wanted) if wanted else "tümü",
+        "total": sum(counter.values()),
+        "groups": [{"value": k, "count": c} for k, c in counter.most_common()],
+        "note": "Aktivite kayıtlarından sayılır (lead durumundan değil).",
     }

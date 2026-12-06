@@ -79,7 +79,8 @@ def test_no_match_returns_valid_values_hint_and_zero(db):
 
 def test_paused_categories_are_reported_and_included(db):
     out = agg.count_leads(db, 1, category="güzellik")
-    assert out["total"] == 5 and out["paused_categories_included_in_counts"] == ["Güzellik"]
+    assert out["total"] == 5 and out["paused_categories_in_this_count"] == ["Güzellik"]
+    assert "paused_categories_in_this_count" not in agg.count_leads(db, 1, category="berber")  # ilgisizse not yok
 
 
 def test_invalid_group_by_is_rejected(db):
