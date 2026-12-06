@@ -188,8 +188,9 @@ def chat(
             response = sdk.chat.completions.create(
                 model=requested_model,
                 messages=messages,
-                max_tokens=max_tokens + REASONING_HEADROOM_TOKENS,
+                max_tokens=max_tokens + (REASONING_HEADROOM_TOKENS if settings.nvidia_enable_thinking else 0),
                 temperature=temperature,
+                extra_body=None if settings.nvidia_enable_thinking else {"chat_template_kwargs": {"enable_thinking": False}},
             )
         except Exception as exc:  # noqa: BLE001 — sınıflandırıp kaydediyoruz
             code, status, message, retryable = classify_error(exc)

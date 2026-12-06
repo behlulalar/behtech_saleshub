@@ -131,6 +131,8 @@ class Settings(BaseSettings):
     nvidia_model: str = "nvidia/nemotron-3-ultra-550b-a55b"
     nvidia_timeout_sec: float = 60.0
     nvidia_max_retries: int = 2
+    # Nemotron'un cevaptan önce "düşünmesi". Kapalıyken (false) cevaplar çok daha hızlı ve az jetonlu olur.
+    nvidia_enable_thinking: bool = True
 
     # Tavily web araması (lead zenginleştirme ajanı) ve sayfa getirme sınırları
     tavily_api_key: str = ""
