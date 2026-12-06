@@ -162,7 +162,7 @@ def build_expectations(db: Session, org_id: int, today: date) -> dict[str, Expec
             Expectation(numbers_all=[paid[alaz.id]], tools_any=["sales_summary"])
             if alaz and paid.get(alaz.id)
             else Expectation(
-                patterns_any=[r"odeme[a-z ]*(yok|alinmamis|kaydedilmemis|bulunmuyor|kaydi yok)", r"(kazanc|gelir|tahsilat)[a-z ]*(yok|bulunmuyor)",
+                patterns_any=[r"odeme[a-z ]*(yok|alinmamis|kaydedilmemis|bulunmuyor|kaydi yok)", r"(kazanc|gelir|tahsilat)[a-z ()]*(yok|bulunmuyor)",
                               r"(?<![\d.,])0(?![\d.,])", r"kazanmadik", r"kazanilmamis"],
                 tools_any=["sales_summary"], note="Alaz Spor Kulübü: tahsilat yok (teklif ödeme değildir)",
             )
