@@ -15,6 +15,9 @@ from config import settings
 from database import AppSetting, Base
 
 
+_REAL_STORED_PROVIDER = llm_config._stored_provider
+
+
 @pytest.fixture(autouse=True)
 def clean(monkeypatch):
     for name, value in {
@@ -44,20 +47,68 @@ def test_nvidia_only_is_configured_and_used(monkeypatch):
     assert llm_config.provider_and_model() == ("nvidia", settings.nvidia_model)
 
 
-def test_priority_is_stored_choice_then_env_then_first_configured(monkeypatch):
+def test_priority_is_stored_choice_then_env_then_nvidia(monkeypatch):
     monkeypatch.setattr(settings, "nvidia_api_key", "k")
     monkeypatch.setattr(settings, "openai_api_key", "o")
-    assert llm_config.active_provider() == "openai"  # ortam değişkeni (AI_PROVIDER=openai)
+    assert llm_config.active_provider() == "openai"  # ortam değişkeni bilerek AI_PROVIDER=openai yazılmış
     monkeypatch.setattr(llm_config, "_stored_provider", lambda: "nvidia")
     assert llm_config.active_provider() == "nvidia"  # sahibin seçimi öncelikli
-    monkeypatch.setattr(settings, "nvidia_api_key", "")
-    assert llm_config.active_provider() == "openai"  # seçilen sağlayıcının anahtarı yoksa yedeğe düşer
+    monkeypatch.setattr(settings, "ai_provider", "")
+    monkeypatch.setattr(llm_config, "_stored_provider", lambda: None)
+    assert llm_config.active_provider() == "nvidia"  # açık seçim yoksa NVIDIA
+
+
+def test_default_provider_is_nvidia_not_openai():
+    from config import Settings
+
+    assert Settings.model_fields["ai_provider"].default == "nvidia"
+
+
+def test_openai_is_never_picked_as_a_silent_fallback(monkeypatch):
+    monkeypatch.setattr(settings, "openai_api_key", "o")
+    monkeypatch.setattr(settings, "azure_openai_endpoint", "https://x.openai.azure.com")
+    monkeypatch.setattr(settings, "azure_openai_api_key", "a")
+    monkeypatch.setattr(settings, "azure_openai_deployment_chat", "dep1")
+    monkeypatch.setattr(settings, "ai_provider", "nvidia")
+    monkeypatch.setattr(llm_config, "_stored_provider", lambda: "nvidia")
+    # NVIDIA seçili ama anahtarı yok: OpenAI/Azure'a sessizce geçmek yerine çalışmaz.
+    with pytest.raises(RuntimeError):
+        llm_config.active_provider("assistant")
+    with pytest.raises(RuntimeError):
+        llm_config.active_provider("background")
+
+
+def test_stored_choice_survives_a_db_error(monkeypatch):
+    import database
+
+    state = {"down": False}
+
+    class FlakySession:
+        def __init__(self):
+            if state["down"]:
+                raise RuntimeError("db down")
+
+        def query(self, *_a):
+            row = SimpleNamespace(value="nvidia")
+            return SimpleNamespace(filter=lambda *_a: SimpleNamespace(first=lambda: row))
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(database, "SessionLocal", FlakySession)
+    llm_config.reset_provider_cache()
+    assert _REAL_STORED_PROVIDER() == "nvidia"
+    state["down"] = True
+    llm_config._cache["at"] = 0.0  # önbellek süresi doldu
+    assert _REAL_STORED_PROVIDER() == "nvidia"  # veritabanı hatasında son seçim korunur
+    llm_config.reset_provider_cache()
 
 
 def test_azure_keeps_its_old_model_name_and_label(monkeypatch):
     monkeypatch.setattr(settings, "azure_openai_endpoint", "https://x.openai.azure.com")
     monkeypatch.setattr(settings, "azure_openai_api_key", "a")
     monkeypatch.setattr(settings, "azure_openai_deployment_chat", "dep1")
+    monkeypatch.setattr(settings, "ai_provider", "azure")  # Azure da yalnızca açıkça seçilince
     assert llm_config.provider_and_model() == ("azure_openai", "dep1")
 
 
@@ -121,9 +172,11 @@ def test_openai_only_serves_the_assistant_while_background_uses_nvidia(monkeypat
     assert llm_config.provider_and_model("background")[0] == "nvidia"
 
 
-def test_background_falls_back_when_nvidia_is_missing(monkeypatch):
+def test_background_never_falls_back_to_openai(monkeypatch):
     monkeypatch.setattr(settings, "openai_api_key", "o")
-    assert llm_config.active_provider("background") == "openai"  # özellikler kırılmasın
+    monkeypatch.setattr(llm_config, "_stored_provider", lambda: "openai")
+    with pytest.raises(RuntimeError):  # sabah e-postası vb. NVIDIA yoksa çalışmaz, OpenAI'a geçmez
+        llm_config.active_provider("background")
 
 
 def test_assistant_only_switch_off_restores_old_behaviour(monkeypatch):
