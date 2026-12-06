@@ -1,4 +1,77 @@
+import time
+
 from config import settings
+
+PROVIDERS = ("openai", "azure", "nvidia")
+PROVIDER_LABELS = {"openai": "OpenAI", "azure": "Azure OpenAI", "nvidia": "NVIDIA Nemotron"}
+_SETTING_KEY = "ai_chat_provider"
+_CACHE_TTL_SEC = 5.0
+_cache: dict[str, object] = {"value": None, "at": 0.0}
+
+
+def uses_nvidia() -> bool:
+    return bool(settings.nvidia_api_key.strip())
+
+
+def provider_configured(name: str) -> bool:
+    if name == "openai":
+        return uses_openai_api()
+    if name == "azure":
+        return uses_azure_openai()
+    if name == "nvidia":
+        return uses_nvidia()
+    return False
+
+
+def _stored_provider() -> str | None:
+    """Sahibin seçtiği sağlayıcı (kısa süreli önbellekli; veritabanı yoksa/hata varsa None)."""
+    now = time.monotonic()
+    if now - float(_cache["at"]) < _CACHE_TTL_SEC:
+        return _cache["value"]  # type: ignore[return-value]
+    value = None
+    try:
+        from database import AppSetting, SessionLocal
+
+        db = SessionLocal()
+        try:
+            row = db.query(AppSetting).filter(AppSetting.key == _SETTING_KEY).first()
+            value = row.value if row else None
+        finally:
+            db.close()
+    except Exception:  # noqa: BLE001 — ayar okunamazsa ortam değişkenine düşülür
+        value = None
+    _cache["value"], _cache["at"] = value, now
+    return value
+
+
+def reset_provider_cache() -> None:
+    _cache["value"], _cache["at"] = None, 0.0
+
+
+def active_provider() -> str:
+    """Kullanılacak sağlayıcı: sahibin seçimi → AI_PROVIDER → yapılandırılmış ilk sağlayıcı. Yapılandırılmamış olan seçilmez."""
+    for candidate in (_stored_provider(), (settings.ai_provider or "").strip().lower()):
+        if candidate in PROVIDERS and provider_configured(candidate):
+            return candidate
+    for name in PROVIDERS:
+        if provider_configured(name):
+            return name
+    raise RuntimeError("LLM not configured")
+
+
+def provider_model_name(name: str) -> str:
+    if name == "azure":
+        return settings.azure_openai_deployment_chat.strip()
+    if name == "nvidia":
+        return settings.nvidia_model.strip()
+    return settings.openai_chat_model.strip() or "gpt-4o-mini"
+
+
+def available_providers() -> list[dict]:
+    return [
+        {"id": n, "label": PROVIDER_LABELS[n], "model": provider_model_name(n), "configured": provider_configured(n)}
+        for n in PROVIDERS
+    ]
 
 
 def uses_openai_api() -> bool:
@@ -18,20 +91,12 @@ def normalized_ai_provider() -> str:
 
 
 def ai_is_configured() -> bool:
-    if normalized_ai_provider() == "azure":
-        return uses_azure_openai() or uses_openai_api()
-    return uses_openai_api() or uses_azure_openai()
+    return any(provider_configured(n) for n in PROVIDERS)
 
 
 def provider_and_model() -> tuple[str, str]:
-    if normalized_ai_provider() == "azure" and uses_azure_openai():
-        return "azure_openai", settings.azure_openai_deployment_chat.strip()
-    if uses_openai_api():
-        model = settings.openai_chat_model.strip() or "gpt-4o-mini"
-        return "openai", model
-    if uses_azure_openai():
-        return "azure_openai", settings.azure_openai_deployment_chat.strip()
-    raise RuntimeError("LLM not configured")
+    name = active_provider()
+    return ("azure_openai" if name == "azure" else name), provider_model_name(name)
 
 
 def diagnosis_openai_available() -> bool:

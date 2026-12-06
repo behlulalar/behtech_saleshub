@@ -4,9 +4,10 @@ import httpx
 from openai import AzureOpenAI, OpenAI
 
 from ai.llm_config import (
+    active_provider,
+    ai_is_configured,
     diagnosis_provider_and_model,
     provider_and_model,
-    uses_azure_openai,
     uses_openai_api,
 )
 from config import settings
@@ -23,8 +24,8 @@ class DiagnosisOpenAiRequiredError(AiNotConfiguredError):
 def assert_llm_configured() -> None:
     if not settings.ai_enabled:
         raise AiNotConfiguredError("AI disabled")
-    if not uses_openai_api() and not uses_azure_openai():
-        raise AiNotConfiguredError("OpenAI or Azure OpenAI not configured")
+    if not ai_is_configured():
+        raise AiNotConfiguredError("No AI provider configured (OpenAI, Azure OpenAI or NVIDIA)")
 
 
 def assert_diagnosis_openai_configured() -> None:
@@ -39,23 +40,7 @@ def assert_diagnosis_openai_configured() -> None:
 def chat_completion(*, system: str, user: str) -> tuple[str, dict]:
     assert_llm_configured()
     _provider, model = provider_and_model()
-    timeout = settings.ai_llm_timeout_sec
-    http_client = httpx.Client(timeout=timeout)
-
-    if uses_openai_api():
-        client = OpenAI(
-            api_key=settings.openai_api_key,
-            timeout=timeout,
-            http_client=http_client,
-        )
-    else:
-        client = AzureOpenAI(
-            api_key=settings.azure_openai_api_key,
-            api_version="2024-08-01-preview",
-            azure_endpoint=settings.azure_openai_endpoint.rstrip("/"),
-            timeout=timeout,
-            http_client=http_client,
-        )
+    client = _openai_client()
 
     response = client.chat.completions.create(
         model=model,
@@ -79,23 +64,7 @@ def chat_completion(*, system: str, user: str) -> tuple[str, dict]:
 def chat_completion_messages(*, messages: list[dict]) -> tuple[str, dict]:
     assert_llm_configured()
     _provider, model = provider_and_model()
-    timeout = settings.ai_llm_timeout_sec
-    http_client = httpx.Client(timeout=timeout)
-
-    if uses_openai_api():
-        client = OpenAI(
-            api_key=settings.openai_api_key,
-            timeout=timeout,
-            http_client=http_client,
-        )
-    else:
-        client = AzureOpenAI(
-            api_key=settings.azure_openai_api_key,
-            api_version="2024-08-01-preview",
-            azure_endpoint=settings.azure_openai_endpoint.rstrip("/"),
-            timeout=timeout,
-            http_client=http_client,
-        )
+    client = _openai_client()
 
     response = client.chat.completions.create(
         model=model,
@@ -161,14 +130,19 @@ def chat_completion_messages_with_tools(
 
 
 def _openai_client():
+    """Seçili sağlayıcının OpenAI uyumlu istemcisi (OpenAI, Azure OpenAI veya NVIDIA/Nemotron)."""
     timeout = settings.ai_llm_timeout_sec
     http_client = httpx.Client(timeout=timeout)
-    if uses_openai_api():
+    provider = active_provider()
+    if provider == "nvidia":
         return OpenAI(
-            api_key=settings.openai_api_key,
-            timeout=timeout,
+            api_key=settings.nvidia_api_key.strip(),
+            base_url=settings.nvidia_base_url.strip(),
+            timeout=max(timeout, 60),  # Nemotron yanıtları daha uzun sürebilir
             http_client=http_client,
         )
+    if provider == "openai":
+        return OpenAI(api_key=settings.openai_api_key, timeout=timeout, http_client=http_client)
     return AzureOpenAI(
         api_key=settings.azure_openai_api_key,
         api_version="2024-08-01-preview",
@@ -204,7 +178,7 @@ def stream_chat_completion_messages(
         "temperature": 0.5,
         "stream": True,
     }
-    if uses_openai_api():
+    if active_provider() == "openai":
         create_kwargs["stream_options"] = {"include_usage": True}
     stream = client.chat.completions.create(**create_kwargs)
     for chunk in stream:
