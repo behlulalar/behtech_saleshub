@@ -102,7 +102,7 @@ def test_emails_declare_dark_mode_with_explicit_colours_and_a_readable_logo():
     assert 'content="light dark"' in html_out and "prefers-color-scheme: dark" in html_out
     assert DARK_PAGE in html_out and DARK_CARD in html_out
     # Gmail koyu modu renkleri kendi çevirir: logo beyaz zeminli (opak) görsel, başlık bandı açık panel olmalı
-    assert "behtech-logo-email.png" in html_out and "linear-gradient" not in html_out
+    assert "behtech-logo-email.png" in html_out
     assert 'class="panel"' in html_out and f"background-color:{BRAND_800}" not in html_out
     assert "[data-ogsb]" in html_out  # Outlook.com koyu mod
 
@@ -122,3 +122,17 @@ def test_accent_text_uses_the_bluer_tone_and_only_the_button_keeps_the_brand_ind
     assert ACCENT != BRAND_500 and f"color:{ACCENT}" in out
     assert f"color:{BRAND_500}" not in out  # vurgu metni artık marka indigosu değil (Gmail koyu modda mora kayıyordu)
     assert f"background:{BRAND_500}" in out  # düğme marka rengi
+
+
+def test_accent_text_and_rules_come_from_background_images_so_gmail_cannot_recolour_them():
+    from email_template import ACCENT, BRAND_200, render_plain_email
+
+    out = render_plain_email(
+        "BehTech Sales Hub - Gün sonu özeti",
+        "BehTech Sales Hub — Gün sonu özeti (06.12.2026)\n\nYeni kayıt: 3\nYeni müşteri: 1\n\nBugünkü aktivite:\n  • Demo gönderilen: 2\nToplam (şu an bu durumda):\n  • A: 9 · B: 1\n",
+    )
+    assert f"background-image:linear-gradient({ACCENT},{ACCENT})" in out and "-webkit-text-fill-color:transparent" in out
+    assert "background-clip:text" in out and f"color:{ACCENT}" in out  # color: gradyanı desteklemeyen istemciler için yedek
+    assert 'class="rule-bar"' in out and f"background-image:linear-gradient({BRAND_200},{BRAND_200})" in out
+    assert "border-bottom:2px solid" not in out  # kalın başlık çizgisi artık kenarlık değil, görselli şerit
+    assert "prefers-color-scheme: dark" in out and ".chip-v" in out  # koyu CSS gradyan görselini de geçersiz kılar
