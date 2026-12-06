@@ -226,6 +226,18 @@ def test_agent_calls_skip_reasoning_headroom_when_thinking_is_off(monkeypatch):
 
     sdk.chat.completions.create = spy
     Recorder().install(monkeypatch)
-    monkeypatch.setattr(settings, "nvidia_enable_thinking", False)
+    monkeypatch.setattr(settings, "nvidia_agent_enable_thinking", False)
+    monkeypatch.setattr(settings, "nvidia_enable_thinking", True)  # asistan ayarı ajanı etkilemez
     nc.chat(FakeDb(), org_id=1, requested_by=None, purpose="t", messages=[{"role": "user", "content": "x"}], max_tokens=200, client=sdk)
     assert seen["max_tokens"] == 200 and seen["extra_body"] == {"chat_template_kwargs": {"enable_thinking": False}}
+
+
+def test_agent_thinking_can_be_turned_back_on(monkeypatch):
+    seen = {}
+    sdk, _ = _fake_sdk(_ok_response())
+    orig = sdk.chat.completions.create
+    sdk.chat.completions.create = lambda **kw: (seen.update(kw), orig(**kw))[1]
+    Recorder().install(monkeypatch)
+    monkeypatch.setattr(settings, "nvidia_agent_enable_thinking", True)
+    nc.chat(FakeDb(), org_id=1, requested_by=None, purpose="t", messages=[{"role": "user", "content": "x"}], max_tokens=200, client=sdk)
+    assert seen["max_tokens"] == 200 + nc.REASONING_HEADROOM_TOKENS and seen["extra_body"] is None
