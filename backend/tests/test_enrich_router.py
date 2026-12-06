@@ -199,3 +199,52 @@ def test_feedback_summary_computes_precision_by_type(db):
     out = er.get_feedback_summary(db=db, user=USER)
     assert (out["correct"], out["wrong"], out["precision"]) == (2, 1, 0.667)
     assert out["by_type"]["instagram"] == {"correct": 2, "wrong": 1}
+
+
+def add_lead_full(db, name, category, city, durum="Yeni"):
+    lead = Lead(user_id=1, category=category, isletme_adi=name, sehir=city, durum=durum)
+    db.add(lead)
+    db.commit()
+    return lead
+
+
+def seed_options(db):
+    db.add_all([
+        CategoryModel(user_id=1, id="berber", label="Berberler"),
+        CategoryModel(user_id=1, id="dovme", label="Dövme"),
+        CategoryModel(user_id=1, id="guzellik", label="Güzellik", paused=True),
+    ])
+    for i in range(3):
+        add_lead_full(db, f"B{i}", "berber", "Eskişehir")
+    add_lead_full(db, "B3", "berber", "İstanbul")
+    add_lead_full(db, "D1", "dovme", "Eskişehir")
+    add_lead_full(db, "G1", "guzellik", "Eskişehir")  # beklemede: taranmaz
+    add_lead_full(db, "C1", "berber", "Eskişehir", durum="İletişime Geçildi")  # Yeni değil: taranmaz
+
+
+def test_preview_counts_filters_and_skips_paused_and_contacted(db):
+    seed_options(db)
+    out = er.get_enrich_preview(db=db, user=USER)
+    assert out["eligible"] == 5 and out["paused_skipped"] == 1
+    cats = {c["id"]: c for c in out["categories"]}
+    assert cats["berber"]["eligible"] == 4 and cats["dovme"]["eligible"] == 1 and cats["guzellik"]["paused"] is True
+    assert {c["value"]: c["count"] for c in out["cities"]} == {"Eskişehir": 4, "İstanbul": 1}
+    only = er.get_enrich_preview(category="berber", city="Eskişehir", db=db, user=USER)
+    assert only["eligible"] == 3
+    # kategori filtresi şehir listesini, şehir filtresi kategori sayılarını daraltır
+    assert {c["value"] for c in only["cities"]} == {"Eskişehir", "İstanbul"}
+    assert {c["id"]: c["eligible"] for c in only["categories"]}["berber"] == 3
+
+
+def test_run_respects_category_and_city_filters(db):
+    seed_options(db)
+    out = er.post_enrich_run(er.EnrichRunRequest(category="berber", city="Eskişehir", limit=10), db=db, user=USER)
+    assert out["queued"] == 3
+    queued = {r.lead_id for r in db.query(LeadEnrichment).all()}
+    names = {l.isletme_adi for l in db.query(Lead).filter(Lead.id.in_(queued))}
+    assert names == {"B0", "B1", "B2"}
+
+
+def test_preview_is_isolated_per_org(db):
+    seed_options(db)
+    assert er.get_enrich_preview(db=db, user=SimpleNamespace(id=2))["eligible"] == 0
