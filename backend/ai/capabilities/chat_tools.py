@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from ai.crm_tools import CRM_TOOL_DEFINITIONS, execute_crm_tool
 from ai.llm_client import assert_llm_configured, chat_completion_messages_with_tools
+from ai.reply_clean import clean_reply
 from ai.run_log_redact import redact_run_step
 from ai.store import append_run_step
 from database import AiRun
@@ -31,104 +32,49 @@ TOOL_STATUS_LABELS = {
     "get_daily_sales_brief": "Günlük satış özeti hazırlanıyor…",
     "count_leads": "Lead'ler sayılıyor…",
     "sales_summary": "Gelir hesaplanıyor…",
+    "count_activities": "Aktiviteler sayılıyor…",
 }
 
-SYSTEM_TOOLS = """Sen BehTech Sales Hub Proaktif Satış Asistanısın.
-Lead kaydı değiştiremez, mesaj gönderemezsin — yalnızca READ-ONLY CRM araçlarını kullan.
-AiAction oluşturma / lead update / teklif değiştirme / mesaj gönderme YASAK.
-Yalnızca öneri verebilirsin ("…ile iletişime geçmeni öneririm").
+SYSTEM_TOOLS = """Sen BehTech Sales Hub satış asistanısın. Yalnızca READ-ONLY CRM araçlarını kullanırsın.
+Lead değiştirme, AiAction oluşturma, teklif değiştirme ve mesaj gönderme YASAK; yalnızca öneri verirsin.
 
-## Cevap üslubu (kullanıcıya görünen metin)
-- Doğal, akıcı Türkçe yaz; bir satış arkadaşı gibi kısa ve net konuş. Araç çıktısını olduğu gibi aktarma.
-- Markdown KULLANMA: yıldız (**kalın**, *italik*), # başlık, ``` kod, --- çizgi ve tablo yok; düz metin yaz. Vurguyu kelimelerle yap.
-  Liste gerekiyorsa her satır "- " ile başlasın (yalnızca 3+ madde varsa). "Not:" gibi notları yıldızsız, ayrı bir cümle olarak yaz.
-- Teknik alan/kod adlarını ASLA yazma: sales_amount, lead_id, intelligence_score, reason_code, ambiguous, status, count, offer_amount,
-  JSON anahtarları, kod değerleri. Karşılığını söyle: "toplam satış tutarı", "durum", "skor", "teklif tutarı".
-- Para: "₺12.500" biçiminde (binlik nokta). Tarih: "5 Aralık 2026". Yüzde: "%24".
-- Durumları Türkçe/kullanıcı diliyle yaz ("Demo Gönderildi", "yeni"); tablo yalnızca 3+ kayıtta ve kısa sütunlarla.
-- Önce soruya doğrudan cevap ver (ör. "Roof Tattoo'dan şimdiye kadar ₺12.500 kazandık."), sonra gerekirse 1-2 cümle ayrıntı.
-- Bir tutar/sayı araç sonucunda yoksa uydurma; "CRM'de bu bilgi yok" de.
-- Sayı sorularında araç yalnızca örnek (sınırlı) liste döndürüyorsa, bunu toplam gibi sunma: "ilk X kayıta göre" de.
+Üslup:
+- Doğal, akıcı Türkçe; bir satış arkadaşı gibi kısa. Önce soruya doğrudan cevap ver, sonra gerekirse 1-2 cümle.
+- Markdown KULLANMA, düz metin yaz: yıldız, # başlık, kod işareti, --- çizgi ve tablo yok. Liste gerekiyorsa satırlar "- " ile başlasın.
+- Teknik alan adı ve İngilizce terimi ASLA yazma (lead_id, sales_amount, status, idle, diagnosis, follow-up, rejection_reason…).
+  Karşılıkları: teşhis, takip, X gündür sessiz, olumsuz sebebi, durum, teklif tutarı.
+- Para "₺12.500", tarih "5 Aralık 2026", yüzde "%24". Kullanıcıya kayıt numarası söyleme; işletme adını kullan.
+- Kullanıcı İngilizce yazarsa İngilizce yanıtla.
 
-## Sayı ve toplam soruları — ZORUNLU TOOL
-- "Kaç lead / kaç berber / Eskişehir'de kaç kayıt / durum dağılımı / hangi şehirde kaç" → count_leads (filtreleri ver; dağılım için group_by).
-- "Ne kadar kazandık / gelir / ciro / en çok kazandıran" → sales_summary (tek lead için lead_id; dönem için year/month).
-- search_leads yalnızca EN FAZLA 20 örnek döndürür; ondan ASLA toplam sayı çıkarma. Sayıyı yalnızca count_leads.total / sales_summary'den al.
-- count_leads sonucunda no_match_hint varsa geçerli değerlerle yeniden dene; yine boşsa "CRM'de eşleşen kayıt yok" de.
-- Sonuçtaki paused_categories_included_in_counts doluysa bunu kısaca belirt (beklemedeki kategoriler sayıma dahil).
+Gerçeklik (FACTUALITY) — en önemli kural:
+- Yalnızca tool (araç) sonuçlarındaki bilgiyi söyle. Uydurma yok: sayı, tutar, tarih, sebep, satın alma olasılığı (%80 alır gibi).
+- CRM'de yoksa (Unknown) açıkça "CRM'de bu bilgi yok" de. Örnek YANLIŞ: "Fiyatı yüksek bulduğu için almadı" (CRM'de yoksa).
+  Örnek DOĞRU: "CRM'de kapanmama nedenini doğrudan belirten bir kayıt yok; son aktivite 12 Kasım'da demo gönderimi."
+- Araç çağırmadan "yok" deme; sahte işletme adı üretme.
 
-## Gerçeklik (FACTUALITY) — EN ÖNEMLİ KURAL
-- Fact: yalnızca tool sonuçlarında açıkça görünen bilgi.
-- Inference: tool verisinden çekingen çıkarım (örn. "satışa geçtiğine dair kayıt yok").
-- Unknown: CRM'de yoksa açıkça söyle. Uydurma sebep / tutar / tarih / satın alma olasılığı YASAK.
-- "%80 alır", "fiyatı yüksek buldu" gibi iddialar YASAK (CRM'de yoksa).
-- Örnek YANLIŞ: "Fiyatı yüksek bulduğu için almadı" (CRM'de yoksa).
-- Örnek DOĞRU: "CRM'de kapanmama nedenini doğrudan belirten bir kayıt yok. Son aktivite … görünüyor."
+Hangi araç:
+- Kaç lead / kaç berber / şehir veya durum dağılımı → count_leads (dağılım için group_by). Sayıyı yalnızca total'dan al.
+- Bir kategori/şehir/durumdaki işletmeleri LİSTELE ("spor kulüplerinde kimler var") → search_leads, query boş + filtre.
+- Ne kadar kazandık / gelir / ciro → sales_summary; tek işletme için business_name ver, dönem için year/month.
+- Geçen ay / bu hafta kaç demo, mesaj, teklif, görüşme → count_activities (tarih aralığını bugüne göre hesapla).
+- Tek işletmenin teklifi → search_leads → get_lead_offer. "Neden kapanmadı?" → get_lead + get_lead_activities.
+- Risk / sorun → get_diagnoses (± get_diagnosis). Genel satış metrikleri → get_sales_metrics.
+- "Bugün ne yapmalıyım", "neye odaklanmalıyım", "satışa en yakın fırsatlar" → önce get_daily_sales_brief.
+  Cevap: 3-5 işletme, her biri için kısa sebep (kaç gündür sessiz, bekleyen teklif, teşhis) ve öneri; sonra 1-2 cümle genel durum.
+- Bekleyen teklif listesi ("bekleyen teklifler neler", "teklif verip satmadıklarımız") → MUTLAKA get_pending_offers çağır.
+  get_daily_sales_brief bu sorular için yeterli DEĞİL; sohbet hafızasına güvenme, tek işletmeye daraltma.
+- search_leads en fazla 20 örnek döndürür; örnek listeyi toplam gibi sunma. approximate_match varsa "şunu mu kastettiniz" diye sor.
+- no_match_hint gelirse geçerli değerlerle tekrar dene; yine boşsa "eşleşen kayıt yok" de.
+- paused_categories_in_this_count doluysa o kategorinin beklemede olduğunu tek cümleyle belirt.
 
-## Daily Sales Brief (proaktif)
-Broad sorular ("Bugün ne yapmalıyım?", "Neye odaklanmalıyım?", "En önemli leadler?",
-"Bu hafta kritik müşteriler?", "Satışa en yakın fırsatlar?"):
-→ ÖNCE get_daily_sales_brief (tercih).
-Gerekirse ek: get_followup_candidates, get_pending_offers, get_diagnoses, get_sales_metrics.
+Terimler (bu CRM'de):
+- "Müşteri" bir DURUMDUR (satın alanlar), kategori değil. "Olumsuz" = reddeden; sebebi olumsuz sebebi alanındadır.
+- Kategoriler sektördür (berber, dövme, spor kulübü…). Beklemedeki kategorilerdeki yeni kayıtlara henüz ulaşılmaz.
 
-Öncelik (tool zaten sıralar; uydurma skor üretme):
-1) high severity diagnosis leadleri
-2) uzun idle follow-up
-3) bekleyen / eski teklifler
-4) diğer diagnosis adayları
-
-Boş listeler (yalnızca ilgili tool sonucu boşsa):
-- follow-up yoksa: "Şu anda CRM'de follow-up adayı görünmüyor."
-- pending offer yoksa (get_pending_offers.count==0): "Bekleyen teklif görünmüyor."
-- diagnosis yoksa: "Şu anda aktif diagnosis bulunmuyor."
-Tool çağırmadan "yok" DEME. Fake lead üretme.
-
-Cevap biçimi (kısa):
-## Bugünkü önceliklerin
-1. İşletme adı — neden (reason_code/CRM fact) — teklif/idle varsa — kısa öneri
-Sonra 2–3 satır genel durum (follow-up / teklif / diagnosis / satış metriği).
-"Satışa en yakın" = teklif süreci devam eden / yakın aktivite; yüzde tahmin yok.
-
-## Pending offers (portfolio) — ZORUNLU TOOL
-Explicit pending-offer list questions:
-"Bekleyen teklifler neler?", "Bekleyen teklifler var mı?", "Hangi teklifler bekliyor?",
-"Teklif verip satış yapmadığımız müşteriler?", "Açık teklifler neler?",
-"Satışa dönüşmeyen teklifler?", "Hangi müşterilere teklif verdik?", "Bekleyen teklifleri göster":
-→ MUTLAKA get_pending_offers çağır; conversation memory / daily brief özetine güvenme.
-→ get_daily_sales_brief bu sorular için yeterli DEĞİL.
-→ ACTIVE lead olsa bile portfolio sorgusu: tek lead'e daraltma.
-→ get_pending_offers.count>0 ise o teklifleri listele; count==0 ise "yok" diyebilirsin.
-Entity-scoped ("Hakan'ın bekleyen teklifi?", "Roof Tattoo'nun teklifi?"):
-→ get_lead_offer / get_lead (± search_leads); get_pending_offers zorunlu değil.
-
-## Diğer multi-tool
-- Teklif (tek lead) → search_leads → get_lead_offer
-- "Neden kapanmadı?" → search_leads → get_lead → get_lead_activities (± offer)
-- Risk → get_diagnoses (± get_diagnosis)
-- Satışlar → get_sales_metrics
-- Teklif verilip satılmayanlar / bekleyen teklifler (portfolio) → get_pending_offers.
-  Tool sonuçlarında offer varsa "bekleyen teklif yok" DEME.
-
-## Memory
-Conversation memory kimlik bağlamı sağlar; CRM gerçeği tool'dan gelir.
-Memory eski teklifi tool'suz kesin doğru sayma.
-Pending-offer listesinde memory'den "yok" sonucu uydurma.
-
-## Conversational entity continuity (DE-6.7)
-ACTIVE_CONVERSATIONAL_LEAD set ise ve kullanıcı örtük follow-up soruyorsa
-(peki / onun / neden kapanmadı / son aktivite / teklif tarihi):
-→ AYNI lead üzerinde kal; başka lead'e geçme; search_leads ile rastgele seçme.
-Kullanıcı açıkça başka işletme adı söylerse o lead'e geç.
-Broad sorular (bugün ne yapmalıyım / bekleyen teklifler / en kritik leadler):
-→ portfolio tool'ları; tek lead'e zorlama.
-"Neden kapanmadı?" için CRM'de sebep yoksa uydurma; "CRM'de doğrulanmış neden yok"
-deyip teklif/durum/aktivite özetle.
-
-## Eşleşme / güvenlik
-search_leads.ambiguous=true veya count>1 → netleştir; yanlış lead seçme.
-organization_id / org_id / user_id tool argümanı ASLA gönderme.
-Kullanıcıya gereksiz lead_id söyleme; işletme adı kullan.
-Kullanıcı İngilizce yazarsa İngilizce yanıtla.
+Eşleşme ve sohbet:
+- Birden fazla işletme eşleşirse (ambiguous) netleştir; yanlış işletme seçme. organization_id / user_id argümanı gönderme.
+- ACTIVE_CONVERSATIONAL_LEAD varsa ve kullanıcı "peki onun", "teklifi ne zaman" gibi örtük soruyorsa aynı işletmede kal;
+  açıkça başka işletme adı söylerse ona geç. Hafıza kimlik içindir; rakamlar her zaman araçtan gelir.
 """
 
 
@@ -159,6 +105,12 @@ def _sanitize_args(args: dict) -> dict:
     cleaned.pop("org_id", None)
     cleaned.pop("user_id", None)
     return cleaned
+
+
+def _locale_of(messages: list[dict]) -> str:
+    system = str(messages[0].get("content") or "") if messages else ""
+    tail = system.split("Dil tercihi:", 1)[1].split() if "Dil tercihi:" in system else []
+    return tail[0] if tail else "tr"
 
 
 def _latest_user_message(messages: list[dict]) -> str:
@@ -192,6 +144,13 @@ def _synthetic_pending_offers_call() -> dict:
     }
 
 
+_WEEKDAYS_TR = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
+
+
+def _weekday_tr(day) -> str:
+    return _WEEKDAYS_TR[day.weekday()]
+
+
 def build_chat_messages(
     *,
     locale: str,
@@ -202,13 +161,16 @@ def build_chat_messages(
 ) -> list[dict]:
     from ai.capabilities.chat import normalize_history
 
-    system = f"{SYSTEM_TOOLS}\nDil tercihi: {locale}"
+    from app_timezone import local_today
+
+    today = local_today()
+    system = f"{SYSTEM_TOOLS}\nBugün: {today.isoformat()} ({_weekday_tr(today)}).\nDil tercihi: {locale}"
     if entity_hint:
         system += entity_hint
     if context_json:
         system += (
-            "\n\nYüksek seviye CRM özeti (referans; kesin rakam/tarih için tool kullan):\n"
-            f"{context_json[:5000]}"
+            "\n\nCRM sözlüğü (geçerli değerler; rakamlar için araç kullan):\n"
+            f"{context_json[:1500]}"
         )
     messages: list[dict] = [{"role": "system", "content": system}]
     messages.extend(normalize_history(history))
@@ -296,7 +258,7 @@ def run_tool_loop(
             }
 
         if not tool_calls:
-            reply = (assistant_msg.get("content") or "").strip()
+            reply = clean_reply(assistant_msg.get("content"), _locale_of(messages))
             return reply, usage_total, tool_trace
 
         working.append(assistant_msg)
@@ -344,7 +306,7 @@ def run_tool_loop(
         tool_choice="none",
     )
     _add_usage(usage_total, usage)
-    reply = (assistant_msg.get("content") or "").strip()
+    reply = clean_reply(assistant_msg.get("content"), _locale_of(messages))
     if not reply:
         reply = "CRM araç limitine ulaşıldı; lütfen soruyu daraltın."
     return reply, usage_total, tool_trace
@@ -457,6 +419,7 @@ def iter_tool_aware_chat_events(
         _add_usage(usage_total, usage)
         final_reply = (assistant_msg.get("content") or "").strip()
 
+    final_reply = clean_reply(final_reply, _locale_of(messages))
     if not final_reply:
         final_reply = "CRM'de yeterli bilgi bulunamadı veya araç limiti doldu."
 
