@@ -24,7 +24,7 @@ from agent.nvidia_client import chat as nvidia_chat
 from agent.web_fetch import FetchError, FetchedPage, fetch_page
 from category_pause import paused_category_ids
 from config import settings
-from database import Lead, LeadEnrichment, LeadSignal
+from database import CategoryModel, Lead, LeadEnrichment, LeadSignal
 
 logger = logging.getLogger("behtech.agent")
 
@@ -269,30 +269,92 @@ def enrich_lead(
 # --- toplu çalıştırma ---
 
 
+def eligible_query(
+    db: Session,
+    org_id: int,
+    *,
+    category: str | None = None,
+    city: str | None = None,
+    include_done: bool = False,
+):
+    """Taranabilir lead'ler: "Yeni" durumda, beklemede olmayan kategori, (isteğe bağlı) daha önce tamamlanmamış."""
+    query = db.query(Lead).filter(Lead.user_id == org_id, Lead.durum == "Yeni")
+    paused = paused_category_ids(db, org_id)
+    if paused:
+        query = query.filter(~Lead.category.in_(paused))
+    if category:
+        query = query.filter(Lead.category == category)
+    if city:
+        query = query.filter(Lead.sehir == city)
+    if not include_done:
+        done = db.query(LeadEnrichment.lead_id).filter(LeadEnrichment.user_id == org_id, LeadEnrichment.status == "done")
+        query = query.filter(~Lead.id.in_(done))
+    return query
+
+
 def select_leads(
     db: Session,
     org_id: int,
     *,
     category: str | None = None,
+    city: str | None = None,
     limit: int = 50,
     lead_ids: list[int] | None = None,
     include_done: bool = False,
 ) -> list[Lead]:
-    """Zenginleştirilecek lead'ler: aranmamış, beklemede olmayan kategori, daha önce tamamlanmamış."""
-    query = db.query(Lead).filter(Lead.user_id == org_id)
+    """Zenginleştirilecek lead'ler. Açık `lead_ids` verilirse durum/kategori şartı aranmaz (tek lead taraması)."""
     if lead_ids:
-        query = query.filter(Lead.id.in_(lead_ids))
+        query = db.query(Lead).filter(Lead.user_id == org_id, Lead.id.in_(lead_ids))
+        if not include_done:
+            done = db.query(LeadEnrichment.lead_id).filter(LeadEnrichment.user_id == org_id, LeadEnrichment.status == "done")
+            query = query.filter(~Lead.id.in_(done))
     else:
-        query = query.filter(Lead.durum == "Yeni")
-        paused = paused_category_ids(db, org_id)
-        if paused:
-            query = query.filter(~Lead.category.in_(paused))
-        if category:
-            query = query.filter(Lead.category == category)
-    if not include_done:
-        done = db.query(LeadEnrichment.lead_id).filter(LeadEnrichment.user_id == org_id, LeadEnrichment.status == "done")
-        query = query.filter(~Lead.id.in_(done))
+        query = eligible_query(db, org_id, category=category, city=city, include_done=include_done)
     return query.order_by(Lead.id.asc()).limit(max(1, min(limit, 200))).all()
+
+
+def eligibility_preview(db: Session, org_id: int, *, category: str | None = None, city: str | None = None) -> dict:
+    """Seçili filtrelerle kaç lead taranacağı + kategori/şehir seçenekleri (her biri kendi sayısıyla)."""
+    from sqlalchemy import func
+
+    total = eligible_query(db, org_id, category=category, city=city).count()
+
+    by_category = (
+        eligible_query(db, org_id, city=city)
+        .with_entities(Lead.category, func.count(Lead.id))
+        .group_by(Lead.category)
+        .all()
+    )
+    by_city = (
+        eligible_query(db, org_id, category=category)
+        .with_entities(Lead.sehir, func.count(Lead.id))
+        .group_by(Lead.sehir)
+        .order_by(func.count(Lead.id).desc())
+        .limit(60)
+        .all()
+    )
+    labels = {c.id: (c.label, bool(getattr(c, "paused", False))) for c in db.query(CategoryModel).filter(CategoryModel.user_id == org_id)}
+    paused_ids = [cid for cid, (_, is_paused) in labels.items() if is_paused]
+    paused_skipped = 0
+    if paused_ids:
+        done = db.query(LeadEnrichment.lead_id).filter(LeadEnrichment.user_id == org_id, LeadEnrichment.status == "done")
+        paused_skipped = (
+            db.query(Lead)
+            .filter(Lead.user_id == org_id, Lead.durum == "Yeni", Lead.category.in_(paused_ids), ~Lead.id.in_(done))
+            .count()
+        )
+    counts = {cid: n for cid, n in by_category}
+    categories = [
+        {"id": cid, "label": label, "paused": is_paused, "eligible": int(counts.get(cid, 0))}
+        for cid, (label, is_paused) in labels.items()
+    ]
+    categories.sort(key=lambda c: (c["paused"], -c["eligible"], c["label"]))
+    return {
+        "eligible": int(total),
+        "paused_skipped": int(paused_skipped),
+        "categories": categories,
+        "cities": [{"value": name, "count": int(n)} for name, n in by_city if (name or "").strip()],
+    }
 
 
 def expire_stale(db: Session, org_id: int) -> None:

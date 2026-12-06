@@ -173,7 +173,7 @@ export default function LeadSignalsPanel({ leadId }: { leadId: number }) {
 
       {data && data.signals.length === 0 && !error ? (
         <p className="rounded-lg border border-dashed border-surface-200 px-3 py-4 text-center text-xs text-surface-800/50">
-          Henüz taranmadı. Web sitesi, Instagram ve randevu sistemi kaynaklı olarak aranır; hiçbir mesaj gönderilmez.
+          Henüz taranmadı.
         </p>
       ) : null}
 
@@ -184,11 +184,11 @@ export default function LeadSignalsPanel({ leadId }: { leadId: number }) {
               <SignalRow key={s.id} s={s} onFeedback={() => void load()} />
             ))}
           </ul>
-          <p className="mt-2 text-[11px] text-surface-800/45">
-            Bilgiler otomatik toplanır. <b>Çıkarım</b> kaynağı doğrulanmamış demektir; <b>Tespit edilmedi</b> yokluk kanıtı
-            değildir. {data.enriched_at ? `Son tarama: ${new Date(data.enriched_at).toLocaleString('tr-TR')}.` : ''}
-            {data.last_error ? ` Not: ${data.last_error}` : ''}
-          </p>
+          {data.enriched_at ? (
+            <p className="mt-2 text-[11px] text-surface-800/45">
+              Son tarama: {new Date(data.enriched_at).toLocaleString('tr-TR')}
+            </p>
+          ) : null}
         </>
       ) : null}
     </section>

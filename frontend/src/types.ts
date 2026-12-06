@@ -1224,8 +1224,23 @@ export interface EnrichResultItem {
   signals_found: number;
 }
 
+export interface EnrichPreviewCategory {
+  id: string;
+  label: string;
+  paused: boolean;
+  eligible: number;
+}
+
+export interface EnrichPreview {
+  eligible: number;
+  paused_skipped: number;
+  categories: EnrichPreviewCategory[];
+  cities: { value: string; count: number }[];
+}
+
 export interface EnrichRunRequest {
   category?: string;
+  city?: string;
   limit?: number;
   lead_ids?: number[];
   include_done?: boolean;
