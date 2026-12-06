@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from config import settings
 from database import AiAction, SessionLocal, User
 
 _ACTIVE = ("proposed", "approved", "executing")
@@ -34,3 +35,10 @@ def de4_clear_active_actions_before_test(request):
     finally:
         db.close()
     yield
+
+
+@pytest.fixture(autouse=True)
+def legacy_openai_everywhere(monkeypatch):
+    """Eski AI testleri OpenAI'nin her özellikte açık olduğunu varsayar; yeni "yalnızca asistan" kuralı
+    tests/test_llm_providers.py içinde ayrıca doğrulanır."""
+    monkeypatch.setattr(settings, "ai_openai_assistant_only", False)

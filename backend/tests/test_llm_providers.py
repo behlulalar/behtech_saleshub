@@ -19,7 +19,7 @@ from database import AppSetting, Base
 def clean(monkeypatch):
     for name, value in {
         "openai_api_key": "", "azure_openai_endpoint": "", "azure_openai_api_key": "", "azure_openai_deployment_chat": "",
-        "nvidia_api_key": "", "ai_provider": "openai",
+        "nvidia_api_key": "", "ai_provider": "openai", "ai_openai_assistant_only": True,
     }.items():
         monkeypatch.setattr(settings, name, value)
     monkeypatch.setattr(llm_config, "_stored_provider", lambda: None)
@@ -110,3 +110,56 @@ def test_providers_payload_lists_all_three_without_secrets(monkeypatch):
     payload = ai_router.get_ai_providers(_user=None)
     assert [p["id"] for p in payload["providers"]] == ["openai", "azure", "nvidia"]
     assert "super-secret" not in str(payload)
+
+
+def test_openai_only_serves_the_assistant_while_background_uses_nvidia(monkeypatch):
+    monkeypatch.setattr(settings, "openai_api_key", "o")
+    monkeypatch.setattr(settings, "nvidia_api_key", "k")
+    monkeypatch.setattr(llm_config, "_stored_provider", lambda: "openai")
+    assert llm_config.active_provider("assistant") == "openai"
+    assert llm_config.active_provider("background") == "nvidia"
+    assert llm_config.provider_and_model("background")[0] == "nvidia"
+
+
+def test_background_falls_back_when_nvidia_is_missing(monkeypatch):
+    monkeypatch.setattr(settings, "openai_api_key", "o")
+    assert llm_config.active_provider("background") == "openai"  # özellikler kırılmasın
+
+
+def test_assistant_only_switch_off_restores_old_behaviour(monkeypatch):
+    monkeypatch.setattr(settings, "openai_api_key", "o")
+    monkeypatch.setattr(settings, "nvidia_api_key", "k")
+    monkeypatch.setattr(settings, "ai_openai_assistant_only", False)
+    monkeypatch.setattr(llm_config, "_stored_provider", lambda: "openai")
+    assert llm_config.active_provider("background") == "openai"
+    assert llm_config.diagnosis_openai_available() is True
+
+
+def test_diagnosis_openai_is_off_while_openai_is_assistant_only(monkeypatch):
+    monkeypatch.setattr(settings, "openai_api_key", "o")
+    assert llm_config.diagnosis_openai_available() is False
+
+
+def test_background_client_and_generic_calls_use_nvidia_not_openai(monkeypatch):
+    monkeypatch.setattr(settings, "openai_api_key", "o")
+    monkeypatch.setattr(settings, "nvidia_api_key", "k")
+    monkeypatch.setattr(settings, "ai_enabled", True)
+    monkeypatch.setattr(llm_config, "_stored_provider", lambda: "openai")
+    seen = {}
+
+    class FakeOpenAI:
+        def __init__(self, **kw):
+            seen.update(kw)
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+        def _create(self, **kw):
+            seen["model"] = kw["model"]
+            msg = SimpleNamespace(content="özet")
+            return SimpleNamespace(choices=[SimpleNamespace(message=msg)], usage=None)
+
+    monkeypatch.setattr(llm_client, "OpenAI", FakeOpenAI)
+    text, _ = llm_client.chat_completion(system="s", user="u")  # e-posta/lead özeti/mesaj önerisi yolu
+    assert text == "özet" and seen["base_url"] == settings.nvidia_base_url.strip() and seen["model"] == settings.nvidia_model
+    seen.clear()
+    llm_client._openai_client()  # asistan yolu: sahibin seçimi (OpenAI)
+    assert "base_url" not in seen and seen["api_key"] == "o"
