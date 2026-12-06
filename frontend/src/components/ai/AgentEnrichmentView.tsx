@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, ChevronDown, ChevronRight, Loader2, Radar } from 'lucide-react';
+import { ChevronDown, ChevronRight, Loader2, Play } from 'lucide-react';
 import { api } from '../../api';
-import type { EnrichBestSignal, EnrichResultItem, EnrichStatus, SignalFeedbackSummary } from '../../types';
+import type { EnrichBestSignal, EnrichPreview, EnrichResultItem, EnrichStatus, SignalFeedbackSummary } from '../../types';
 import LeadSignalsPanel from './LeadSignalsPanel';
 import { ConfidenceChip, isHttpUrl } from './signalUi';
 
@@ -21,11 +21,20 @@ function Cell({ s }: { s: EnrichBestSignal | null }) {
   );
 }
 
-function Tile({ label, value }: { label: string; value: string | number }) {
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-lg bg-surface-50 px-3 py-2">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-surface-800/45">{label}</p>
-      <p className="text-lg font-semibold text-surface-900">{value}</p>
+    <label className="flex min-w-0 flex-col gap-1">
+      <span className="text-[11px] font-medium uppercase tracking-wide text-surface-800/50">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="flex items-baseline gap-1.5">
+      <span className="text-base font-semibold text-surface-900">{value}</span>
+      <span className="text-xs text-surface-800/55">{label}</span>
     </div>
   );
 }
@@ -35,7 +44,10 @@ export default function AgentEnrichmentView() {
   const [results, setResults] = useState<EnrichResultItem[]>([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [category, setCategory] = useState('');
+  const [city, setCity] = useState('');
   const [limit, setLimit] = useState(25);
+  const [preview, setPreview] = useState<EnrichPreview | null>(null);
   const [starting, setStarting] = useState(false);
   const [openLead, setOpenLead] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<SignalFeedbackSummary | null>(null);
@@ -54,6 +66,15 @@ export default function AgentEnrichmentView() {
     }
   }, []);
 
+  const loadPreview = useCallback(async (cat: string, cty: string) => {
+    try {
+      const p = await api.getEnrichPreview({ category: cat || undefined, city: cty || undefined });
+      if (mounted.current) setPreview(p);
+    } catch {
+      if (mounted.current) setPreview(null);
+    }
+  }, []);
+
   useEffect(() => {
     mounted.current = true;
     void refresh();
@@ -62,6 +83,10 @@ export default function AgentEnrichmentView() {
     };
   }, [refresh]);
 
+  useEffect(() => {
+    void loadPreview(category, city);
+  }, [category, city, loadPreview]);
+
   const active = Boolean(status?.batch?.active);
   useEffect(() => {
     if (!active) return undefined;
@@ -69,11 +94,17 @@ export default function AgentEnrichmentView() {
     return () => window.clearInterval(timer);
   }, [active, refresh]);
 
+  // Bir iş bitince taranabilir sayıları yenile
+  useEffect(() => {
+    if (!active) void loadPreview(category, city);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
+
   const start = async () => {
     setStarting(true);
     setNotice('');
     try {
-      const res = await api.runEnrichment({ limit });
+      const res = await api.runEnrichment({ limit, category: category || undefined, city: city || undefined });
       setNotice(res.message);
       await refresh();
     } catch (err) {
@@ -92,91 +123,128 @@ export default function AgentEnrichmentView() {
 
   const batch = status.batch;
   const doneShare = batch && batch.total > 0 ? Math.round(((batch.done + batch.failed) / batch.total) * 100) : 0;
+  const eligible = preview?.eligible ?? 0;
+  const willScan = Math.min(limit, eligible);
+  const keyMissing = !status.tavily_configured;
 
   return (
-    <div className="mx-auto min-w-0 max-w-5xl space-y-6" data-testid="agent-enrichment">
-      <section className="card space-y-4 p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="mx-auto min-w-0 max-w-6xl space-y-5" data-testid="agent-enrichment">
+      <section className="card p-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-surface-100 px-5 py-4">
           <div className="min-w-0">
-            <h3 className="flex items-center gap-2 text-base font-semibold text-surface-900">
-              <Radar size={18} className="text-brand-500" /> Lead zenginleştirme ajanı
-            </h3>
-            <p className="mt-1 max-w-2xl text-sm text-surface-800/70">
-              Aranmamış lead'ler için web sitesi, Instagram ve randevu sistemini internetten arar. Her bulgu <b>kaynak adresi ve
-              alıntıyla</b> kaydedilir; alıntı kodla doğrulanır. <b>Hiçbir mesaj gönderilmez.</b> Beklemedeki kategoriler (örn.
-              güzellik) ve aranmış lead'ler atlanır.
-            </p>
+            <h3 className="text-base font-semibold text-surface-900">Lead zenginleştirme</h3>
+            <p className="mt-0.5 text-sm text-surface-800/60">Web sitesi, Instagram ve randevu sistemi taraması</p>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex items-center gap-4">
+            <Stat label="taranan lead" value={status.totals.leads_done} />
+            <Stat label="arama" value={status.totals.searches_used} />
+            {feedback && feedback.precision !== null && feedback.correct + feedback.wrong > 0 ? (
+              <span data-testid="agent-precision" title={`${feedback.correct} doğru, ${feedback.wrong} yanlış işaretlendi`}>
+                <Stat label="isabet" value={`%${Math.round(feedback.precision * 100)}`} />
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="grid gap-3 px-5 py-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_8rem_auto] lg:items-end">
+          <Field label="Kategori">
+            <select
+              value={category}
+              onChange={(e) => {
+                setCategory(e.target.value);
+                setCity('');
+              }}
+              disabled={active || starting}
+              className="input-field py-2 text-sm"
+              aria-label="Kategori"
+              data-testid="agent-category"
+            >
+              <option value="">Tüm kategoriler</option>
+              {(preview?.categories ?? []).map((c) => (
+                <option key={c.id} value={c.id} disabled={c.paused || c.eligible === 0}>
+                  {c.label}
+                  {c.paused ? ' (beklemede)' : ` (${c.eligible})`}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Şehir">
+            <select
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              disabled={active || starting}
+              className="input-field py-2 text-sm"
+              aria-label="Şehir"
+              data-testid="agent-city"
+            >
+              <option value="">Tüm şehirler</option>
+              {(preview?.cities ?? []).map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.value} ({c.count})
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Adet">
             <select
               value={limit}
               onChange={(e) => setLimit(Number(e.target.value))}
               disabled={active || starting}
-              className="input-field w-auto py-1.5 text-sm"
+              className="input-field py-2 text-sm"
               aria-label="Lead sayısı"
             >
               {LIMIT_OPTIONS.map((n) => (
                 <option key={n} value={n}>
-                  {n} lead
+                  {n}
                 </option>
               ))}
             </select>
-            <button
-              type="button"
-              onClick={start}
-              disabled={active || starting || !status.tavily_configured}
-              className="btn-primary gap-2 px-4 py-2 text-sm disabled:opacity-50"
-              data-testid="agent-start"
-            >
-              {active || starting ? <Loader2 size={16} className="animate-spin" /> : <Radar size={16} />}
-              {active ? 'Çalışıyor…' : starting ? 'Başlatılıyor…' : 'Zenginleştirmeyi başlat'}
-            </button>
-          </div>
+          </Field>
+          <button
+            type="button"
+            onClick={start}
+            disabled={active || starting || keyMissing || willScan === 0}
+            className="btn-primary h-[38px] justify-center gap-2 px-5 text-sm disabled:opacity-50"
+            data-testid="agent-start"
+          >
+            {active || starting ? <Loader2 size={15} className="animate-spin" /> : <Play size={14} />}
+            {active ? 'Çalışıyor' : starting ? 'Başlatılıyor' : 'Taramayı başlat'}
+          </button>
         </div>
 
-        {!status.tavily_configured ? (
-          <p className="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-            <AlertTriangle size={15} /> TAVILY_API_KEY tanımlı değil. backend/.env dosyasına ekleyip backend'i yeniden başlatın.
-          </p>
-        ) : null}
-        {notice ? <p className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-800">{notice}</p> : null}
-
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Tile label="Taranan lead" value={status.totals.leads_done} />
-          <Tile label="Web araması (kredi)" value={status.totals.searches_used} />
-          <Tile label="Aylık ücretsiz kredi" value="1.000" />
-          <Tile label="Anahtar" value={status.tavily_configured ? 'Tanımlı' : 'Yok'} />
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-surface-100 bg-surface-50/60 px-5 py-2.5 text-xs text-surface-800/65" data-testid="agent-summary">
+          <span>
+            <b className="text-surface-900">{willScan}</b> lead taranacak
+            <span className="text-surface-800/45"> · filtreye uyan {eligible}</span>
+            {preview && preview.paused_skipped > 0 ? (
+              <span className="text-surface-800/45"> · {preview.paused_skipped} lead beklemedeki kategoride, atlanır</span>
+            ) : null}
+          </span>
+          {keyMissing ? <span className="font-medium text-rose-600">Tavily anahtarı tanımlı değil</span> : null}
         </div>
-        {feedback && feedback.correct + feedback.wrong > 0 ? (
-          <p className="text-xs text-surface-800/60" data-testid="agent-precision">
-            Sizin işaretlediğiniz bulgular: <b className="text-emerald-700">{feedback.correct} doğru</b>,{' '}
-            <b className="text-red-700">{feedback.wrong} yanlış</b>
-            {feedback.precision !== null ? ` · isabet %${Math.round(feedback.precision * 100)}` : ''}. Yanlışlar silinir ve
-            ajan sonraki taramalarda bunlardan kaçınır.
-          </p>
-        ) : null}
+        {notice ? <p className="border-t border-surface-100 px-5 py-2.5 text-sm text-brand-800">{notice}</p> : null}
       </section>
 
       {batch ? (
-        <section className="card space-y-3 p-4" data-testid="agent-batch">
+        <section className="card space-y-3 p-5" data-testid="agent-batch">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-surface-900">Son iş {batch.active ? '(devam ediyor)' : ''}</h3>
+            <h3 className="text-sm font-semibold text-surface-900">{batch.active ? 'Tarama sürüyor' : 'Son tarama'}</h3>
             <span className="text-xs text-surface-800/50">
               {batch.started_at ? new Date(batch.started_at).toLocaleString('tr-TR') : ''}
             </span>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-surface-100">
+          <div className="h-1.5 overflow-hidden rounded-full bg-surface-100">
             <div className="h-full rounded-full bg-brand-500 transition-all" style={{ width: `${doneShare}%` }} />
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-            <Tile label="Toplam" value={batch.total} />
-            <Tile label="Tamamlandı" value={batch.done} />
-            <Tile label="Başarısız" value={batch.failed} />
-            <Tile label="Sırada" value={batch.pending + batch.running} />
-            <Tile label="Sayfa okundu" value={batch.pages_fetched} />
+          <div className="flex flex-wrap gap-x-6 gap-y-1">
+            <Stat label="toplam" value={batch.total} />
+            <Stat label="tamamlandı" value={batch.done} />
+            <Stat label="başarısız" value={batch.failed} />
+            <Stat label="sırada" value={batch.pending + batch.running} />
+            <Stat label="sayfa okundu" value={batch.pages_fetched} />
           </div>
           {status.failures.length > 0 ? (
-            <ul className="space-y-1 text-xs text-red-700">
+            <ul className="space-y-1 text-xs text-rose-700">
               {status.failures.map((f) => (
                 <li key={f.lead_id}>
                   <b>{f.name || `#${f.lead_id}`}</b>: {f.error ?? 'bilinmeyen hata'}
@@ -187,26 +255,23 @@ export default function AgentEnrichmentView() {
         </section>
       ) : null}
 
-      <section className="card overflow-hidden">
-        <div className="border-b border-surface-200 px-4 py-3">
+      <section className="card overflow-hidden p-0">
+        <div className="border-b border-surface-100 px-5 py-4">
           <h3 className="text-base font-semibold text-surface-900">Sonuçlar</h3>
-          <p className="text-xs text-surface-800/55">Satıra tıklayınca bulguların kaynağı ve alıntısı açılır.</p>
         </div>
         {results.length === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-surface-800/50">
-            Henüz taranmış lead yok. "Zenginleştirmeyi başlat" ile başlayın.
-          </p>
+          <p className="px-5 py-12 text-center text-sm text-surface-800/50">Henüz taranmış lead yok.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-sm" data-testid="agent-results">
               <thead className="bg-surface-50 text-[11px] uppercase tracking-wide text-surface-800/50">
                 <tr>
-                  <th className="w-8 px-3 py-2" />
-                  <th className="px-3 py-2">İşletme</th>
-                  <th className="px-3 py-2">Web sitesi</th>
-                  <th className="px-3 py-2">Instagram</th>
-                  <th className="px-3 py-2">Randevu sistemi</th>
-                  <th className="px-3 py-2">WhatsApp</th>
+                  <th className="w-8 px-3 py-2.5" />
+                  <th className="px-3 py-2.5">İşletme</th>
+                  <th className="px-3 py-2.5">Web sitesi</th>
+                  <th className="px-3 py-2.5">Instagram</th>
+                  <th className="px-3 py-2.5">Randevu sistemi</th>
+                  <th className="px-3 py-2.5">WhatsApp</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-100">
@@ -227,7 +292,7 @@ export default function AgentEnrichmentView() {
                       </tr>
                       {open ? (
                         <tr>
-                          <td colSpan={6} className="bg-surface-50/60 px-4 py-4">
+                          <td colSpan={6} className="bg-surface-50/60 px-5 py-4">
                             <LeadSignalsPanel leadId={item.lead_id} />
                           </td>
                         </tr>
