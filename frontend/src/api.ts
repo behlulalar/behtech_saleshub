@@ -1,4 +1,4 @@
-import type { EnrichPreview, AiProvidersResponse, ActionProposalItem, Activity, ActivityFormData, AiActionExecuteResponse, AiActionItem, AiActionListResponse, AiChatRequest, AiChatResponse, AiRunCreateRequest, AiRunCreateResponse, AiRunDetail, AiRunListResponse, AiStatusResponse, AssistantConversation, AssistantConversationDetailResponse, AssistantConversationListResponse, CompanyProfile, CustomMessageTemplate, AnalyticsData, Category, CategoryFormData, DashboardData, DeleteAccountData, DailyContactAnalytics, DiagnosisHistoryInterpretRequest, DiagnosisHistoryInterpretResponse, DiagnosisHistoryResponse, DiagnosisInterpretRequest, DiagnosisInterpretResponse, DiagnosisListResponse, DiagnosisSyncResponse, Employee, EmployeeFormData, FunnelData, Lead, LeadAttachment, LeadBulkUpdateData, LeadDiscoveryImportResult, LeadDiscoveryRequestResult, LeadDiscoveryResponse, LeadFormData, LeadImportBatch, LeadImportResult, LeadRequest, LeadRequestFormData, EnrichResultItem, EnrichRunRequest, EnrichRunResponse, EnrichStatus, LeadSignalsResponse,
+import type { EnrichPreview, AiProvidersResponse, ActionProposalItem, Activity, ActivityFormData, AiActionExecuteResponse, AiActionItem, AiActionListResponse, AiChatRequest, AiChatResponse, AiRunCreateRequest, AiRunCreateResponse, AiRunDetail, AiRunListResponse, AiStatusResponse, AssistantConversation, AssistantConversationDetailResponse, AssistantFeedbackResponse, AssistantConversationListResponse, CompanyProfile, CustomMessageTemplate, AnalyticsData, Category, CategoryFormData, DashboardData, DeleteAccountData, DailyContactAnalytics, DiagnosisHistoryInterpretRequest, DiagnosisHistoryInterpretResponse, DiagnosisHistoryResponse, DiagnosisInterpretRequest, DiagnosisInterpretResponse, DiagnosisListResponse, DiagnosisSyncResponse, Employee, EmployeeFormData, FunnelData, Lead, LeadAttachment, LeadBulkUpdateData, LeadDiscoveryImportResult, LeadDiscoveryRequestResult, LeadDiscoveryResponse, LeadFormData, LeadImportBatch, LeadImportResult, LeadRequest, LeadRequestFormData, EnrichResultItem, EnrichRunRequest, EnrichRunResponse, EnrichStatus, LeadSignalsResponse,
   SignalFeedbackSummary, MessageActivityMeta, MessageVariantStats, NvidiaTestResult, NvidiaUsage, PaginatedLeads, PlacesUsage, PrioritiesResponse, ReportData, ReportPeriod, RevenueData, Stats, SuggestMessageRequest, SuggestMessageResponse, SummarizeLeadRequest, SummarizeLeadResponse, Tag, TagFormData, UpdateProfileData, UserProfile } from './types';
 import { clearSessionExpired, getToken, isRememberMe, setIdleTimeoutMinutes, setRememberPreference, setToken } from './auth';
 
@@ -884,6 +884,22 @@ export const api = {
       { method: 'DELETE' },
     ),
 
+  setAssistantFeedback: (
+    conversationId: number,
+    messageId: number,
+    body: { verdict: 'correct' | 'wrong'; correction?: string },
+  ) =>
+    request<AssistantFeedbackResponse>(
+      `/ai/conversations/${encodeURIComponent(String(conversationId))}/messages/${encodeURIComponent(String(messageId))}/feedback`,
+      { method: 'PUT', body: JSON.stringify(body) },
+    ),
+
+  clearAssistantFeedback: (conversationId: number, messageId: number) =>
+    request<AssistantFeedbackResponse>(
+      `/ai/conversations/${encodeURIComponent(String(conversationId))}/messages/${encodeURIComponent(String(messageId))}/feedback`,
+      { method: 'DELETE' },
+    ),
+
   streamAiChat: async (
     body: AiChatRequest,
     onDelta: (chunk: string) => void,
@@ -924,6 +940,7 @@ export const api = {
     let run_id = 0;
     let disclaimer = '';
     let conversation_id: number | null = body.conversation_id ?? null;
+    let message_id: number | null = null;
 
     while (true) {
       const { done, value } = await reader.read();
@@ -942,6 +959,7 @@ export const api = {
             disclaimer?: string;
             detail?: string;
             conversation_id?: number;
+            message_id?: number;
             status?: string;
             tool?: string;
           };
@@ -960,6 +978,9 @@ export const api = {
             if (payload.conversation_id != null) {
               conversation_id = payload.conversation_id;
             }
+            if (payload.message_id != null) {
+              message_id = payload.message_id;
+            }
           } else if (payload.type === 'error') {
             onToolStatus?.(null);
             throw new Error(payload.detail || 'Yanıt alınamadı');
@@ -969,7 +990,7 @@ export const api = {
       }
     }
 
-    return { reply, run_id, disclaimer, conversation_id };
+    return { reply, run_id, disclaimer, conversation_id, message_id };
   },
 };
 

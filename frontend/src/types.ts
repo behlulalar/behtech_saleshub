@@ -816,6 +816,7 @@ export interface AiChatResponse {
   run_id: number;
   disclaimer: string;
   conversation_id?: number | null;
+  message_id?: number | null;
 }
 
 export interface AssistantConversation {
@@ -835,6 +836,14 @@ export interface AssistantMessage {
   content: string;
   created_at: string;
   run_id?: number | null;
+  feedback?: 'correct' | 'wrong' | null;
+  feedback_correction?: string | null;
+}
+
+export interface AssistantFeedbackResponse {
+  message_id: number;
+  feedback: 'correct' | 'wrong' | null;
+  feedback_correction: string | null;
 }
 
 export interface AssistantConversationListResponse {

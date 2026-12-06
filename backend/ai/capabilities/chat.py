@@ -4,6 +4,7 @@ import time
 
 from sqlalchemy.orm import Session
 
+from ai.assistant_feedback import examples_block
 from ai.capabilities.chat_tools import build_chat_messages, run_tool_loop
 from ai.llm_client import assert_llm_configured
 from ai.llm_config import provider_and_model
@@ -115,6 +116,7 @@ def run_sales_chat(
             resolution.entity,
             bind_for_tools=resolution.bind_for_tools,
         ),
+        feedback_examples=examples_block(db, organization_id=org_id, user_message=text),
     )
 
     provider, model = provider_and_model()

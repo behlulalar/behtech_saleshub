@@ -1,6 +1,6 @@
 /**
  * DE-6.3-B / DE-6.8 — Full-screen Sales Assistant workspace.
- * Uses the same conversation + stream APIs as AiChatWidget (no backend changes).
+ * Uses the same conversation + stream APIs as AiChatWidget; each saved answer has Doğru/Yanlış feedback.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../api';
 import ProviderPicker from './ProviderPicker';
+import AnswerFeedback, { type FeedbackState } from './AnswerFeedback';
 import { useLocale } from '../../i18n/locale';
 import type { AssistantConversation, AiStatusResponse } from '../../types';
 import {
@@ -28,7 +29,7 @@ import {
   type ConversationDateGroup,
 } from './assistantConversationUi';
 
-type ChatTurn = { role: 'user' | 'assistant'; content: string; id?: number };
+type ChatTurn = { role: 'user' | 'assistant'; content: string; id?: number; feedback?: FeedbackState };
 
 const GROUP_ORDER: ConversationDateGroup[] = ['today', 'yesterday', 'last7', 'older'];
 
@@ -187,6 +188,10 @@ export default function SalesAssistantPage() {
               id: m.id,
               role: (m.role === 'assistant' ? 'assistant' : 'user') as 'user' | 'assistant',
               content: sanitizeAssistantDisplayText(m.content),
+              feedback: {
+                feedback: m.feedback === 'correct' || m.feedback === 'wrong' ? m.feedback : null,
+                correction: m.feedback_correction ?? '',
+              },
             }))
             .filter((m) => m.content.length > 0 || m.role === 'user'),
         );
@@ -285,7 +290,7 @@ export default function SalesAssistantPage() {
       let sawDelta = false;
       let accumulated = '';
       try {
-        await api.streamAiChat(
+        const result = await api.streamAiChat(
           {
             message: text,
             conversation_id: activeId,
@@ -324,6 +329,17 @@ export default function SalesAssistantPage() {
             }
           },
         );
+        if (result.message_id != null) {
+          const savedId = result.message_id;
+          setTurns((prev) => {
+            const copy = [...prev];
+            const last = copy[copy.length - 1];
+            if (last && last.role === 'assistant' && last.content) {
+              copy[copy.length - 1] = { ...last, id: savedId, feedback: { feedback: null, correction: '' } };
+            }
+            return copy;
+          });
+        }
         if (!sawDelta && !accumulated.trim()) {
           setChatError(t.streamInterrupted);
           setTurns((prev) => {
@@ -668,6 +684,17 @@ export default function SalesAssistantPage() {
                       <AssistantMessageBody content={turn.content} />
                       {isLast && streaming ? (
                         <span className="ml-0.5 inline-block h-3.5 w-0.5 animate-pulse bg-brand-500 align-middle" />
+                      ) : null}
+                      {turn.id != null && conversationId != null && !(isLast && sending) ? (
+                        <AnswerFeedback
+                          conversationId={conversationId}
+                          messageId={turn.id}
+                          value={turn.feedback ?? { feedback: null, correction: '' }}
+                          labels={t}
+                          onChange={(next) =>
+                            setTurns((prev) => prev.map((x) => (x.id === turn.id ? { ...x, feedback: next } : x)))
+                          }
+                        />
                       ) : null}
                     </div>
                   );

@@ -531,6 +531,16 @@ export interface AppCopy {
     toolPreparing: string;
     streamInterrupted: string;
     createFailed: string;
+    feedbackCorrect: string;
+    feedbackWrong: string;
+    feedbackThanks: string;
+    feedbackWrongSaved: string;
+    feedbackPlaceholder: string;
+    feedbackSave: string;
+    feedbackCancel: string;
+    feedbackEdit: string;
+    feedbackUndo: string;
+    feedbackFailed: string;
     relativeJustNow: string;
     relativeMinutes: string;
     relativeHours: string;
@@ -1339,6 +1349,16 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       toolPreparing: 'Yanıt hazırlanıyor…',
       streamInterrupted: 'Yanıt yarım kaldı. Lütfen tekrar deneyin.',
       createFailed: 'Yeni sohbet oluşturulamadı. Lütfen tekrar deneyin.',
+      feedbackCorrect: 'Doğru',
+      feedbackWrong: 'Yanlış',
+      feedbackThanks: 'Doğru olarak işaretlendi',
+      feedbackWrongSaved: 'Yanlış olarak işaretlendi. Asistan bu düzeltmeyi benzer sorularda dikkate alacak.',
+      feedbackPlaceholder: 'Doğrusu ne olmalıydı? (ör. "Roof Tattoo\'dan ₺12.000 geldi, toplamı değil o işletmeyi sordum")',
+      feedbackSave: 'Düzeltmeyi kaydet',
+      feedbackCancel: 'Vazgeç',
+      feedbackEdit: 'Düzeltmeyi değiştir',
+      feedbackUndo: 'İşareti kaldır',
+      feedbackFailed: 'Geri bildirim kaydedilemedi. Lütfen tekrar deneyin.',
       relativeJustNow: 'Az önce',
       relativeMinutes: '{n} dk',
       relativeHours: '{n} sa',
@@ -2155,6 +2175,16 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       toolPreparing: 'Preparing a reply…',
       streamInterrupted: 'The reply was interrupted. Please try again.',
       createFailed: 'Could not create a new chat. Please try again.',
+      feedbackCorrect: 'Correct',
+      feedbackWrong: 'Wrong',
+      feedbackThanks: 'Marked as correct',
+      feedbackWrongSaved: 'Marked as wrong. The assistant will take this correction into account on similar questions.',
+      feedbackPlaceholder: 'What should the answer have been?',
+      feedbackSave: 'Save correction',
+      feedbackCancel: 'Cancel',
+      feedbackEdit: 'Edit correction',
+      feedbackUndo: 'Remove rating',
+      feedbackFailed: 'Could not save your feedback. Please try again.',
       relativeJustNow: 'Just now',
       relativeMinutes: '{n}m',
       relativeHours: '{n}h',

@@ -158,6 +158,7 @@ def build_chat_messages(
     user_message: str,
     context_json: str | None = None,
     entity_hint: str | None = None,
+    feedback_examples: str | None = None,
 ) -> list[dict]:
     from ai.capabilities.chat import normalize_history
 
@@ -172,6 +173,8 @@ def build_chat_messages(
             "\n\nCRM sözlüğü (geçerli değerler; rakamlar için araç kullan):\n"
             f"{context_json[:1500]}"
         )
+    if feedback_examples:
+        system += feedback_examples
     messages: list[dict] = [{"role": "system", "content": system}]
     messages.extend(normalize_history(history))
     messages.append({"role": "user", "content": user_message[:4000]})
