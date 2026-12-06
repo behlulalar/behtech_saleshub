@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ExternalLink, Loader2, Radar } from 'lucide-react';
+import { Check, ExternalLink, Loader2, Radar, X } from 'lucide-react';
 import { api } from '../../api';
 import type { LeadSignalItem, LeadSignalsResponse } from '../../types';
 import { ConfidenceChip, isHttpUrl, signalTypeLabel } from './signalUi';
@@ -7,7 +7,61 @@ import { ConfidenceChip, isHttpUrl, signalTypeLabel } from './signalUi';
 const POLL_MS = 3000;
 const MAX_POLLS = 60;
 
-function SignalRow({ s }: { s: LeadSignalItem }) {
+const WRONG_REASONS = ['Başka işletme', 'Başka şehir', 'Hesap/site artık yok', 'Diğer'];
+
+function FeedbackButtons({ s, onDone }: { s: LeadSignalItem; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [askReason, setAskReason] = useState(false);
+  const [err, setErr] = useState('');
+
+  const send = async (verdict: 'correct' | 'wrong', reason = '') => {
+    setBusy(true);
+    setErr('');
+    try {
+      await api.sendSignalFeedback(s.id, verdict, reason);
+      onDone();
+    } catch (e) {
+      setErr(e instanceof Error && e.message ? e.message : 'Kaydedilemedi');
+      setBusy(false);
+    }
+  };
+
+  if (s.feedback === 'correct') {
+    return <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700"><Check size={12} /> Doğru işaretlendi</span>;
+  }
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid="signal-feedback">
+      {askReason ? (
+        <>
+          <span className="text-[11px] text-surface-800/60">Neden yanlış?</span>
+          {WRONG_REASONS.map((r) => (
+            <button key={r} type="button" disabled={busy} onClick={() => void send('wrong', r)}
+              className="rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700 hover:bg-red-100 disabled:opacity-50">
+              {r}
+            </button>
+          ))}
+          <button type="button" onClick={() => setAskReason(false)} className="text-[11px] text-surface-800/50 hover:underline">Vazgeç</button>
+        </>
+      ) : (
+        <>
+          <button type="button" disabled={busy} onClick={() => void send('correct')}
+            className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+            data-testid="signal-correct">
+            <Check size={11} /> Doğru
+          </button>
+          <button type="button" disabled={busy} onClick={() => setAskReason(true)}
+            className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+            data-testid="signal-wrong">
+            <X size={11} /> Yanlış
+          </button>
+        </>
+      )}
+      {err ? <span className="text-[11px] text-red-700">{err}</span> : null}
+    </div>
+  );
+}
+
+function SignalRow({ s, onFeedback }: { s: LeadSignalItem; onFeedback: () => void }) {
   const muted = s.confidence === 'not_found';
   return (
     <li className={`rounded-lg border px-3 py-2 ${muted ? 'border-surface-100 bg-surface-50/60' : 'border-surface-200 bg-white'}`}>
@@ -41,6 +95,7 @@ function SignalRow({ s }: { s: LeadSignalItem }) {
           ) : null}
         </p>
       ) : null}
+      {!muted ? <FeedbackButtons s={s} onDone={onFeedback} /> : null}
     </li>
   );
 }
@@ -126,7 +181,7 @@ export default function LeadSignalsPanel({ leadId }: { leadId: number }) {
         <>
           <ul className="space-y-2">
             {data.signals.map((s) => (
-              <SignalRow key={s.id} s={s} />
+              <SignalRow key={s.id} s={s} onFeedback={() => void load()} />
             ))}
           </ul>
           <p className="mt-2 text-[11px] text-surface-800/45">
