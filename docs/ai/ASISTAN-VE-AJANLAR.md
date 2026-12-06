@@ -42,9 +42,9 @@ Bu sistem bir şirketin satış işini yürütüyor; hata payı en düşük sevi
 
 | İş | Sağlayıcı | Model | Neden |
 |---|---|---|---|
-| Satış Asistanı (sohbet + araç çağırma) | NVIDIA (sahip arayüzden değiştirebilir) | Nemotron 3 Ultra → **3.5 Super'e geçiş değerlendiriliyor** | Ücretsiz; doğruluk iyi |
+| Satış Asistanı (sohbet + araç çağırma) | NVIDIA (sahip arayüzden değiştirebilir) | **Nemotron 3.5 Super** (düşünme açık) | Ücretsiz; Ultra ile aynı doğruluk, yarı süre |
 | Arka plan metinleri (günlük e-posta paragrafı, lead özeti, mesaj önerisi) | NVIDIA (`AI_BACKGROUND_PROVIDER`) | `NVIDIA_MODEL` | Ücretsiz |
-| Zenginleştirme ajanı: aday seçimi | NVIDIA | `NVIDIA_MODEL` | Ücretsiz; iş küçük (numara seçimi) |
+| Zenginleştirme ajanı: aday seçimi | NVIDIA | `NVIDIA_MODEL` (düşünme kapalı) | Ücretsiz; düşünmeden daha güvenli ve 2,5 kat hızlı |
 | Teşhis yorumu (DE-3, DE-5.1) | OpenAI (doğrudan API) | gpt-4o-mini | Kritik iş; yapılandırılmış JSON çıktısı |
 | Web araması | Tavily | — | Ücretsiz plan: ayda 1.000 arama |
 
@@ -63,9 +63,10 @@ bütçesinden harcanır.
 
 | Ayar | Değer | Neden |
 |---|---|---|
-| Düşünme payı | Her NVIDIA çağrısına `+1500` jeton | Pay yokken kısa çağrılar (ajanın 200 jetonluk seçimi) hiç metin yazamadan kesiliyordu |
+| Düşünme payı | Düşünme açık her NVIDIA çağrısına `+1500` jeton | Pay yokken kısa çağrılar (ajanın 200 jetonluk seçimi) hiç metin yazamadan kesiliyordu |
 | Boş cevapta yeniden deneme | `finish_reason=length` ve metin/araç çağrısı yoksa **bir kez düşünmeden** yeniden sorulur | 3.5 Super günlük özet sorusunda 5.800+ karakter düşünüp boş dönüyordu (502) |
-| Düşünmeyi kapatma | `NVIDIA_ENABLE_THINKING=false` → istek gövdesine `chat_template_kwargs.enable_thinking=false` | Super'de cevap süresi ~3.5 sn → ~0.9 sn (kısa deneme); doğruluk etkisi ölçülüyor |
+| Asistanda düşünme | `NVIDIA_ENABLE_THINKING=true` (varsayılan) | Kapalıyken asistan araç çağırmayı atlayıp cevap uyduruyor: 2 turda 4 ve 7 yanlış (açıkken 0) |
+| Ajanda düşünme | `NVIDIA_AGENT_ENABLE_THINKING=false` (varsayılan) → `chat_template_kwargs.enable_thinking=false` | Kapalıyken 78/82 doğru, hiç yanlış işletme seçmedi; 3.9 sn → 1.5 sn |
 
 ## 3. Satış Asistanı
 
@@ -158,8 +159,9 @@ Gizli değerler (`*_API_KEY`, şifreler) bu belgeye yazılmaz.
 | `AI_LLM_TIMEOUT_SEC` | 25 | — | NVIDIA için en az 60 sn kullanılır |
 | `AI_BACKGROUND_PROVIDER` | nvidia | nvidia | Arka plan metinlerinin sağlayıcısı |
 | `OPENAI_CHAT_MODEL` | gpt-4o-mini | gpt-4o-mini | OpenAI modeli |
-| `NVIDIA_MODEL` | nvidia/nemotron-3-ultra-550b-a55b | (varsayılan) | Asistan + arka plan + ajan |
-| `NVIDIA_ENABLE_THINKING` | true | (varsayılan) | false: Nemotron düşünmeden cevaplar |
+| `NVIDIA_MODEL` | nvidia/nemotron-3.5-super-vl-120b-a12b | (varsayılan) | Asistan + arka plan + ajan |
+| `NVIDIA_ENABLE_THINKING` | true | (varsayılan) | Asistan ve arka plan metinleri; kapatma (bkz. §8) |
+| `NVIDIA_AGENT_ENABLE_THINKING` | false | (varsayılan) | Zenginleştirme ajanı ve NVIDIA test ucu |
 | `NVIDIA_TIMEOUT_SEC` / `NVIDIA_MAX_RETRIES` | 60 / 2 | — | Ajan istemcisi; 5xx/429'da üstel bekleme |
 
 ## 6. Ölçüm yöntemi
@@ -203,7 +205,9 @@ venv/bin/python -m ai.eval.run_assistant_eval \
 | 2026-12-06 (#25) | Ajan istemcisine +1500 düşünme payı | Ajanın 45 seçiminin tamamı boş dönüp yedeğe düşüyordu → model artık cevap veriyor |
 | 2026-12-06 (#25) | Günlük özette beklemedeki kategorilerden hiç ulaşılmamış kayıtlar çıkarıldı | Öneriler gerçekten çalışılan kategorilere odaklandı |
 | 2026-12-07 ([#26](https://github.com/behlulalar/behtech_saleshub/pull/26)) | Doğru/Yanlış geri bildirimi + düzeltmelerin talimata örnek olarak eklenmesi | Henüz ölçülmedi (veri birikmesi gerekiyor) |
-| 2026-12-07 (bu PR) | Boş cevapta düşünmeden yeniden deneme; `NVIDIA_ENABLE_THINKING` ayarı | Super'in günlük özet hataları (4/50) giderildi mi: ölçülüyor |
+| 2026-12-07 (#27) | Boş cevapta düşünmeden yeniden deneme | Super'in günlük özet hataları 4/50 → 0/25 |
+| 2026-12-07 (#27) | Varsayılan model Ultra → **3.5 Super** | Asistan ort. 10.6 → 6.7 sn (doğruluk aynı, hata 0); ajan 8.6 → 1.5 sn |
+| 2026-12-07 (#27) | Ajanda düşünme kapalı, asistanda açık (ayrı ayarlar) | Ajan: yanlış işletme seçimi 2/26 → 0/26 |
 
 ## 8. Model karşılaştırmaları
 
@@ -242,9 +246,34 @@ venv/bin/python -m ai.eval.run_assistant_eval \
   doğrularının bir kısmı modelden değil yedekten geliyor.
 - İki model de "Viva Stilist" için "Viva Erkek Kuaförü" hesabını seçti (doğru cevap belirsiz; aynı işletme olabilir).
 
-### Düşünme kapalı (Super)
+### Super: düşünme açık/kapalı (2026-12-07, boş cevap düzeltmesiyle)
 
-Ölçülüyor — sonuçlar bu bölüme eklenecek.
+Asistan, 25 soru:
+
+| Mod | Geçti | Kaldı | Gözden geçirilecek | Hata | Ort. süre | Jeton/soru |
+|---|---|---|---|---|---|---|
+| Düşünme açık + yeniden deneme | 17 | 0 | 8 | 0 | 6.7 sn | 8.8k |
+| Düşünme kapalı (1. tur) | 14 | 4 | 7 | 0 | 2.2 sn | 6.3k |
+| Düşünme kapalı (2. tur) | 12 | 7 | 6 | 0 | 2.8 sn | 5.8k |
+
+Düşünme kapalıyken model araca bakmadan cevap veriyor: "28 lead'iniz var" (araç çağrılmadı), kayıtlı
+Roof Tattoo için "bulamadım". **Karar: asistanda düşünme açık.**
+
+Ajan eşleştirme, 41 vaka × 2 tur:
+
+| Mod | Doğru | own | none | Ort. süre | En uzun |
+|---|---|---|---|---|---|
+| Düşünme açık | 76/82 | 52/56 | 24/26 | 3.9 sn | 10.8 sn |
+| Düşünme kapalı | 78/82 | 52/56 | **26/26** | **1.5 sn** | 2.6 sn |
+
+Düşünme kapalıyken başka işletmenin hesabını hiç seçmedi; kaçırdığı tek şey yine emin olmadığı 2 işletme.
+**Karar: ajanda düşünme kapalı.**
+
+### Sonuç
+
+- Asistan ve ajan: **Nemotron 3.5 Super** (Ultra'dan hızlı, doğruluk aynı ya da daha güvenli).
+- Ultra: gerekirse `NVIDIA_MODEL` ile geri alınabilir.
+- OpenAI: yalnızca kritik işler (teşhis yorumu) ve sahip isterse asistan.
 
 ## 9. Ajan ekibi yol haritası
 
@@ -279,7 +308,7 @@ onayıyla yapılır.
 
 ## 10. Açık işler
 
-- [ ] 3.5 Super'e geçiş kararı ve `NVIDIA_ENABLE_THINKING` kararı (ölçümler bitince)
+- [x] 3.5 Super'e geçiş ve düşünme ayarları (2026-12-07)
 - [ ] Günlük özet, bekleyen teklifi olan "Olumsuz" lead'leri öneriyor — doğru mu, gözden geçirilecek
 - [ ] `search_leads` sonuç sınırı (20) modele "toplam" gibi görünmesin
 - [ ] Geri bildirim birikince: örneklerin asistan doğruluğuna etkisini ölç
