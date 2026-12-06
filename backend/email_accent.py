@@ -159,6 +159,52 @@ def render_bar(width_px: int, height_px: int, fade_out: bool = False, vertical: 
     return _png(img)
 
 
+# Düğme: uygulamanın .btn-primary gradyanı (soldan sağa siyah → marka indigosu), beyaz yazı; iki zeminde de okunur.
+BUTTON_FROM = (0x00, 0x00, 0x00)
+BUTTON_TO = (0x34, 0x32, 0xC7)
+
+
+@lru_cache(maxsize=64)
+def render_button(label: str, size_px: int = 15, pad_x: int = 26, pad_y: int = 13, radius: int = 10) -> tuple[bytes, int, int]:
+    """Yuvarlak köşeli gradyan düğme, beyaz yazı. (png, css_genişlik, css_yükseklik)."""
+    px = size_px * SCALE
+    main = _font(str(MAIN_FONT), px)
+    fallback = _font(str(FALLBACK_FONT), px)
+    ascent, descent = main.getmetrics()
+    pieces = [(ch, main if _has_glyph(ch) else fallback) for ch in label]
+    text_w = sum(f.getlength(ch) for ch, f in pieces)
+    cap = main.getbbox("H", anchor="ls")
+    cap_h = cap[3] - cap[1]
+    w = math.ceil((text_w + 2 * pad_x * SCALE) / SCALE) * SCALE
+    h = (size_px + 2 * pad_y) * SCALE + SCALE * 3  # ~ CSS: 15px yazı + 13px üst/alt dolgu
+    fill = Image.new("RGB", (w, h))
+    fd = ImageDraw.Draw(fill)
+    for x in range(w):
+        fd.line([(x, 0), (x, h)], fill=_lerp(BUTTON_FROM, BUTTON_TO, x / max(1, w - 1)))
+    shape = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(shape).rounded_rectangle([0, 0, w - 1, h - 1], radius=radius * SCALE, fill=255)
+    out = fill.convert("RGBA")
+    out.putalpha(shape)
+    d = ImageDraw.Draw(out)
+    x = (w - text_w) / 2
+    baseline = (h + cap_h) / 2
+    for ch, f in pieces:
+        d.text((x, baseline), ch, font=f, fill=(255, 255, 255, 255), anchor="ls")
+        x += f.getlength(ch)
+    return _png(out), w // SCALE, h // SCALE
+
+
+def button_img(label: str) -> str:
+    png, w, h = render_button(label)
+    cid = _register(png)
+    alt = html.escape(label, quote=True)
+    return (
+        f'<img src="cid:{cid}" alt="{alt}" width="{w}" height="{h}" '
+        f'style="display:block;width:{w}px;height:{h}px;border:0;outline:none;border-radius:10px;'
+        f'color:#1d4ed8;font-weight:700;font-size:15px;">'
+    )
+
+
 def text_img(text: str, size_px: int, *, letter_spacing_em: float = 0.0, uppercase: bool = False,
              fallback_colour: str = "#1d4ed8", valign: str = "baseline") -> str:
     shown = text.replace("i", "İ").replace("ı", "I").upper() if uppercase else text  # Türkçe büyük harf

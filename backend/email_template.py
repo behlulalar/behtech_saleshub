@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass
 
 from config import settings
-from email_accent import bar_img, text_img, vbar_img
+from email_accent import bar_img, button_img, text_img, vbar_img
 
 # --- Marka paleti (frontend/src/index.css ile aynı) ---
 BRAND_50 = "#eff4ff"
@@ -91,11 +91,11 @@ class Cta:
 
 
 def _button(cta: Cta) -> str:
+    # Düğme de görsel: Gmail koyu modu zemin rengini lilaya çeviriyordu (arkadaki CSS zemin köşelerden de sızardı, o yüzden yok).
     return (
-        '<table role="presentation" cellspacing="0" cellpadding="0" style="margin:8px 0 4px;"><tr>'
-        f'<td style="border-radius:10px;background:{BRAND_500};">'
-        f'<a href="{_e(cta.url)}" style="display:inline-block;padding:13px 26px;font-family:{FONT};'
-        f'font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">{_e(cta.label)}</a>'
+        '<table role="presentation" cellspacing="0" cellpadding="0" style="margin:8px 0 4px;"><tr><td>'
+        f'<a href="{_e(cta.url)}" style="display:block;font-family:{FONT};color:{ACCENT};font-weight:700;text-decoration:none;">'
+        f"{button_img(cta.label)}</a>"
         "</td></tr></table>"
     )
 

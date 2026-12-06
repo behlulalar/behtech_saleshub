@@ -1,7 +1,6 @@
 """Marka e-posta şablonu (saf mantık, SMTP/DB gerekmez)."""
 
 from email_template import (
-    BRAND_500,
     looks_like_digest,
     render_action_email,
     render_digest_html,
@@ -41,7 +40,7 @@ def test_digest_is_detected():
 
 def test_digest_uses_brand_colors_logo_and_no_old_green():
     out = render_digest_html("konu", DIGEST)
-    assert BRAND_500 in out
+    assert 'alt="Paneli aç"' in out  # marka düğmesi (gradyan görsel)
     assert "behtech-logo-email.png" in out
     assert "#0f766e" not in out  # eski yeşil başlık
     assert "Gün sonu özeti" in out
@@ -121,7 +120,7 @@ def test_accent_text_uses_the_bluer_tone_and_only_the_button_keeps_the_brand_ind
     out = render_plain_email("BehTech Sales Hub - Gün sonu özeti", "BehTech Sales Hub — Gün sonu özeti (06.12.2026)\n\nYeni kayıt: 3\nYeni müşteri: 1\n\nPanel: https://x.test\n")
     assert ACCENT != BRAND_500 and f"color:{ACCENT}" in out
     assert f"color:{BRAND_500}" not in out  # vurgu metni artık marka indigosu değil (Gmail koyu modda mora kayıyordu)
-    assert f"background:{BRAND_500}" in out  # düğme marka rengi
+    assert f"background:{BRAND_500}" not in out  # düğme zemini artık görsel (CSS zemini Gmail'de lilaya dönüyordu)
 
 
 def test_accent_text_and_rules_are_inline_png_images_so_gmail_cannot_recolour_them():
@@ -202,3 +201,23 @@ def test_inline_images_are_attached_as_related_parts():
     assert payload[0].get_content_type() == "text/html"
     assert all(p.get_content_type() == "image/png" and p["Content-ID"].startswith("<acc-") for p in payload[1:])
     assert len(payload) > 1
+
+
+def test_button_is_a_gradient_image_with_white_label():
+    import io
+
+    from PIL import Image
+
+    from email_accent import BUTTON_TO, render_button
+    from email_template import render_action_email
+
+    out = render_action_email(subject="BehTech Sales Hub - Doğrulama", kicker="x", greeting="Merhaba", paragraphs=["a"],
+                              cta_label="Paneli aç", cta_url="https://x.test/y")
+    assert 'href="https://x.test/y"' in out and 'alt="Paneli aç"' in out
+    png, w, h = render_button("Paneli aç")
+    img = Image.open(io.BytesIO(png)).convert("RGBA")
+    assert img.size == (w * 3, h * 3)
+    assert img.getpixel((0, 0))[3] == 0  # yuvarlak köşe saydam
+    mid_y = img.height // 2
+    assert sum(img.getpixel((6, mid_y))[:3]) < 15 and img.getpixel((img.width - 1, mid_y))[:3] == BUTTON_TO  # siyah → indigo
+    assert any(img.getpixel((x, mid_y))[:3] == (255, 255, 255) for x in range(img.width))  # beyaz yazı
