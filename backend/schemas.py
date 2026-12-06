@@ -764,6 +764,19 @@ class AssistantMessageItem(BaseModel):
     content: str
     created_at: datetime
     run_id: Optional[int] = None
+    feedback: Optional[str] = None  # correct | wrong
+    feedback_correction: Optional[str] = None
+
+
+class AssistantFeedbackRequest(BaseModel):
+    verdict: str = Field(pattern="^(correct|wrong)$")
+    correction: str = Field(default="", max_length=1000)
+
+
+class AssistantFeedbackResponse(BaseModel):
+    message_id: int
+    feedback: Optional[str] = None
+    feedback_correction: Optional[str] = None
 
 
 class AssistantConversationItem(BaseModel):

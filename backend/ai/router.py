@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 import json
 
+from ai.assistant_feedback import clear_feedback, feedback_by_message, feedback_to_dict, set_feedback
 from ai.capabilities.chat import run_sales_chat
 from ai.capabilities.chat_stream import iter_sales_chat_events
 from ai.assistant_memory import (
@@ -51,7 +52,7 @@ from ai.deps import (
     require_chat_enabled,
 )
 from ai import llm_config
-from database import AppSetting, User, get_db
+from database import AppSetting, AssistantMessage, User, get_db
 from pydantic import BaseModel, Field
 from roles import get_org_id, require_owner
 from ai.llm_client import AiNotConfiguredError, DiagnosisOpenAiRequiredError
@@ -84,6 +85,8 @@ from schemas import (
     AssistantConversationItem,
     AssistantConversationListResponse,
     AssistantConversationUpdateRequest,
+    AssistantFeedbackRequest,
+    AssistantFeedbackResponse,
     AssistantMessageItem,
     PrioritiesRequest,
     PrioritiesResponse,
@@ -947,10 +950,65 @@ def get_assistant_conversation(
         organization_id=org_id,
         conversation_id=conv.id,
     )
+    fb = feedback_by_message(db, organization_id=org_id, message_ids=[m.id for m in messages])
     return AssistantConversationDetailResponse(
         conversation=AssistantConversationItem(**conversation_to_dict(conv)),
-        messages=[AssistantMessageItem(**message_to_dict(m)) for m in messages],
+        messages=[
+            AssistantMessageItem(**message_to_dict(m), **feedback_to_dict(fb.get(m.id))) for m in messages
+        ],
     )
+
+
+def _own_assistant_message(db: Session, user, org_id: int, conversation_id: int, message_id: int) -> AssistantMessage:
+    conv = get_conversation_for_org(db, organization_id=org_id, conversation_id=conversation_id, include_archived=False)
+    if conv is None or conv.user_id != user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sohbet bulunamadı")
+    msg = (
+        db.query(AssistantMessage)
+        .filter(
+            AssistantMessage.id == message_id,
+            AssistantMessage.conversation_id == conv.id,
+            AssistantMessage.organization_id == org_id,
+        )
+        .first()
+    )
+    if msg is None or msg.role != "assistant":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cevap bulunamadı")
+    return msg
+
+
+@router.put(
+    "/conversations/{conversation_id}/messages/{message_id}/feedback",
+    response_model=AssistantFeedbackResponse,
+)
+def put_assistant_feedback(
+    conversation_id: int,
+    message_id: int,
+    body: AssistantFeedbackRequest,
+    ctx: tuple[Session, object, int] = Depends(get_ai_context),
+):
+    """Bir asistan cevabını Doğru/Yanlış olarak işaretler; yanlışsa düzeltme metni saklanır."""
+    db, user, org_id = ctx
+    msg = _own_assistant_message(db, user, org_id, conversation_id, message_id)
+    row = set_feedback(db, organization_id=org_id, user_id=user.id, message=msg, verdict=body.verdict, correction=body.correction)
+    db.commit()
+    return AssistantFeedbackResponse(message_id=msg.id, **feedback_to_dict(row))
+
+
+@router.delete(
+    "/conversations/{conversation_id}/messages/{message_id}/feedback",
+    response_model=AssistantFeedbackResponse,
+)
+def delete_assistant_feedback(
+    conversation_id: int,
+    message_id: int,
+    ctx: tuple[Session, object, int] = Depends(get_ai_context),
+):
+    db, user, org_id = ctx
+    msg = _own_assistant_message(db, user, org_id, conversation_id, message_id)
+    clear_feedback(db, organization_id=org_id, message_id=msg.id)
+    db.commit()
+    return AssistantFeedbackResponse(message_id=msg.id)
 
 
 @router.patch("/conversations/{conversation_id}", response_model=AssistantConversationItem)

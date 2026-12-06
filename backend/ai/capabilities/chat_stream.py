@@ -8,6 +8,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from ai.assistant_feedback import examples_block
 from ai.capabilities.chat import _build_context_block
 from ai.capabilities.chat_tools import build_chat_messages, iter_tool_aware_chat_events
 from ai.conversations_store import (
@@ -78,6 +79,7 @@ def iter_sales_chat_events(
             resolution.entity,
             bind_for_tools=resolution.bind_for_tools,
         ),
+        feedback_examples=examples_block(db, organization_id=org_id, user_message=text),
     )
 
     provider, model = provider_and_model()
@@ -141,6 +143,7 @@ def iter_sales_chat_events(
         )
 
         conversation_id = conversation.id if conversation else None
+        message_id = None
         if conversation is not None:
             live = get_conversation_for_org(
                 db,
@@ -151,7 +154,7 @@ def iter_sales_chat_events(
             if live is not None:
                 if entity_ctx.get("dirty") and entity_ctx.get("entity") is not None:
                     set_conversation_active_entity(db, live, entity_ctx["entity"])
-                append_message(
+                saved = append_message(
                     db,
                     conversation=live,
                     user_id=user.id,
@@ -161,11 +164,14 @@ def iter_sales_chat_events(
                     touch_conversation=True,
                 )
                 conversation_id = live.id
+                message_id = saved.id
 
         db.commit()
         done: dict[str, Any] = {"type": "done", "run_id": run.id}
         if conversation_id is not None:
             done["conversation_id"] = conversation_id
+        if message_id is not None:
+            done["message_id"] = message_id
         yield done
     except Exception:
         duration_ms = int((time.perf_counter() - started) * 1000)
