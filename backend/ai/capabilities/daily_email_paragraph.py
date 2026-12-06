@@ -40,7 +40,7 @@ def build_daily_email_paragraph(db: Session, org_id: int, *, requested_by: int |
     )
     user = "Sayılar:\n" + "\n".join(facts) + "\n\nInsight:\n" + ("\n".join(insight_lines) or "—")
 
-    provider, model = provider_and_model()
+    provider, model = provider_and_model("background")
     run = create_run(
         db,
         org_id=org_id,

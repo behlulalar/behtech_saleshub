@@ -48,15 +48,31 @@ def reset_provider_cache() -> None:
     _cache["value"], _cache["at"] = None, 0.0
 
 
-def active_provider() -> str:
-    """Kullanılacak sağlayıcı: sahibin seçimi → AI_PROVIDER → yapılandırılmış ilk sağlayıcı. Yapılandırılmamış olan seçilmez."""
-    for candidate in (_stored_provider(), (settings.ai_provider or "").strip().lower()):
-        if candidate in PROVIDERS and provider_configured(candidate):
-            return candidate
-    for name in PROVIDERS:
+def _first_configured(order: tuple[str, ...] = PROVIDERS) -> str:
+    for name in order:
         if provider_configured(name):
             return name
     raise RuntimeError("LLM not configured")
+
+
+def active_provider(scope: str = "assistant") -> str:
+    """Kullanılacak sağlayıcı.
+
+    scope="assistant": sahibin seçimi → AI_PROVIDER → yapılandırılmış ilk sağlayıcı.
+    scope="background" (e-posta özeti, lead özeti, mesaj önerisi...): AI_OPENAI_ASSISTANT_ONLY açıkken OpenAI/Azure kullanılmaz;
+    AI_BACKGROUND_PROVIDER (varsayılan nvidia) seçilir. O da yoksa önceki davranışa düşer (özellik kırılmasın).
+    Yapılandırılmamış sağlayıcı hiçbir zaman seçilmez.
+    """
+    if scope == "background" and settings.ai_openai_assistant_only:
+        preferred = (settings.ai_background_provider or "").strip().lower()
+        if preferred in PROVIDERS and provider_configured(preferred):
+            return preferred
+        if provider_configured("nvidia"):
+            return "nvidia"
+    for candidate in (_stored_provider(), (settings.ai_provider or "").strip().lower()):
+        if candidate in PROVIDERS and provider_configured(candidate):
+            return candidate
+    return _first_configured()
 
 
 def provider_model_name(name: str) -> str:
@@ -94,14 +110,14 @@ def ai_is_configured() -> bool:
     return any(provider_configured(n) for n in PROVIDERS)
 
 
-def provider_and_model() -> tuple[str, str]:
-    name = active_provider()
+def provider_and_model(scope: str = "assistant") -> tuple[str, str]:
+    name = active_provider(scope)
     return ("azure_openai" if name == "azure" else name), provider_model_name(name)
 
 
 def diagnosis_openai_available() -> bool:
-    """DE-3 may call OpenAI only when key is present (never Azure)."""
-    return uses_openai_api()
+    """DE-3 may call OpenAI only when key is present (never Azure) and OpenAI is not restricted to the assistant."""
+    return uses_openai_api() and not settings.ai_openai_assistant_only
 
 
 def diagnosis_provider_and_model() -> tuple[str, str]:

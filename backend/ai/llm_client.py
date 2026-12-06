@@ -39,8 +39,8 @@ def assert_diagnosis_openai_configured() -> None:
 
 def chat_completion(*, system: str, user: str) -> tuple[str, dict]:
     assert_llm_configured()
-    _provider, model = provider_and_model()
-    client = _openai_client()
+    _provider, model = provider_and_model("background")
+    client = _openai_client("background")
 
     response = client.chat.completions.create(
         model=model,
@@ -63,8 +63,8 @@ def chat_completion(*, system: str, user: str) -> tuple[str, dict]:
 
 def chat_completion_messages(*, messages: list[dict]) -> tuple[str, dict]:
     assert_llm_configured()
-    _provider, model = provider_and_model()
-    client = _openai_client()
+    _provider, model = provider_and_model("background")
+    client = _openai_client("background")
 
     response = client.chat.completions.create(
         model=model,
@@ -129,11 +129,11 @@ def chat_completion_messages_with_tools(
     return assistant_message, _usage_from_response(response)
 
 
-def _openai_client():
+def _openai_client(scope: str = "assistant"):
     """Seçili sağlayıcının OpenAI uyumlu istemcisi (OpenAI, Azure OpenAI veya NVIDIA/Nemotron)."""
     timeout = settings.ai_llm_timeout_sec
     http_client = httpx.Client(timeout=timeout)
-    provider = active_provider()
+    provider = active_provider(scope)
     if provider == "nvidia":
         return OpenAI(
             api_key=settings.nvidia_api_key.strip(),

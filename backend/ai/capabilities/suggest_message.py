@@ -62,7 +62,7 @@ def run_suggest_message(
 
     snapshot = build_lead_snapshot(db, org_id, lead_id)
     input_data = {"lead_id": lead_id, "template_id": template_id, "locale": locale}
-    llm_provider, llm_model = provider_and_model()
+    llm_provider, llm_model = provider_and_model("background")
     run = create_run(
         db,
         org_id=org_id,
