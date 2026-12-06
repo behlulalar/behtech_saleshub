@@ -135,6 +135,11 @@ def _make_client() -> OpenAI:
     )
 
 
+# Nemotron "düşünen" bir model: düşünme jetonları da max_tokens'tan harcanır. Pay verilmezse cevap
+# metni hiç yazılamadan kesilir (finish_reason=length, boş metin) — eşleştiricinin 200 jetonluk çağrıları böyle boş dönüyordu.
+REASONING_HEADROOM_TOKENS = 1500
+
+
 def chat(
     db: Session,
     *,
@@ -183,7 +188,7 @@ def chat(
             response = sdk.chat.completions.create(
                 model=requested_model,
                 messages=messages,
-                max_tokens=max_tokens,
+                max_tokens=max_tokens + REASONING_HEADROOM_TOKENS,
                 temperature=temperature,
             )
         except Exception as exc:  # noqa: BLE001 — sınıflandırıp kaydediyoruz

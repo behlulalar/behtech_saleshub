@@ -59,63 +59,84 @@ def _tokens(query: str) -> list[str]:
     return out[:8]
 
 
+def resolve_category_ids(db: Session, org_id: int, needle: str) -> list[str]:
+    """Kategori kimliği veya etiketi (Türkçe katlamalı, ekli biçimler dahil: "berberlerde" → Berberler)."""
+    from agent.signals import fold
+
+    n = fold(needle).strip()
+    if not n:
+        return []
+    cats = db.query(CategoryModel).filter(CategoryModel.user_id == org_id).all()
+    exact = [c.id for c in cats if n in (fold(c.id), fold(c.label))]
+    if exact:
+        return exact
+    out = []
+    for c in cats:
+        for v in (fold(c.id).replace("-", " "), fold(c.label)):
+            stem = v[: max(4, len(v) - 3)]
+            if v in n or n in v or n.startswith(stem) or v.startswith(n[: max(4, len(n) - 3)]):
+                out.append(c.id)
+                break
+    return out
+
+
 def search_leads(
     db: Session,
     org_id: int,
     *,
-    query: str,
+    query: str = "",
     limit: int = 10,
     city: str | None = None,
     category: str | None = None,
     status: str | None = None,
 ) -> dict:
+    """İsimle arama veya filtreyle (kategori/şehir/durum) LİSTELEME. Sorgu boşsa filtreye uyan kayıtlar listelenir."""
+    from ai.lead_match import match_leads_by_name
+
     limit = _clamp_limit(limit, default=10, hi=20)
     q = (query or "").strip()
-    if not q:
+    has_filter = any(str(v or "").strip() for v in (city, category, status))
+    if not q and not has_filter:
         return {"leads": [], "count": 0, "query": q}
 
-    tokens = _tokens(q)
     filters = [Lead.user_id == org_id]
     if city and str(city).strip():
         filters.append(Lead.sehir.ilike(f"%{str(city).strip()}%"))
     if category and str(category).strip():
-        cat = str(category).strip()
-        filters.append(or_(Lead.category.ilike(f"%{cat}%"), Lead.category == cat))
+        ids = resolve_category_ids(db, org_id, str(category))
+        if not ids:
+            labels = [c.label for c in db.query(CategoryModel).filter(CategoryModel.user_id == org_id)]
+            return {
+                "leads": [], "count": 0, "total": 0, "query": q,
+                "no_match_hint": {"message": f"'{category}' adlı kategori yok.", "valid_categories": labels},
+            }
+        filters.append(Lead.category.in_(ids))
     if status and str(status).strip():
         filters.append(Lead.durum.ilike(f"%{str(status).strip()}%"))
 
-    # Prefer full phrase match, then token AND on name/city
-    phrase = f"%{q}%"
     base = db.query(Lead).filter(*filters)
-    rows = (
-        base.filter(
-            or_(
-                Lead.isletme_adi.ilike(phrase),
-                Lead.sehir.ilike(phrase),
-            )
-        )
-        .order_by(Lead.intelligence_score.desc().nullslast(), Lead.id.desc())
-        .limit(limit)
-        .all()
-    )
-
-    if not rows and tokens:
-        token_q = base
-        for tok in tokens:
-            like = f"%{tok}%"
-            token_q = token_q.filter(
-                or_(
-                    Lead.isletme_adi.ilike(like),
-                    Lead.sehir.ilike(like),
-                    Lead.category.ilike(like),
-                    Lead.durum.ilike(like),
+    order = (Lead.intelligence_score.desc().nullslast(), Lead.id.desc())
+    fuzzy = False
+    total: int | None = None
+    if not q:
+        total = base.count()
+        rows = base.order_by(*order).limit(limit).all()
+    else:
+        tokens = _tokens(q)
+        phrase = f"%{q}%"
+        rows = base.filter(or_(Lead.isletme_adi.ilike(phrase), Lead.sehir.ilike(phrase))).order_by(*order).limit(limit).all()
+        if not rows and tokens:
+            token_q = base
+            for tok in tokens:
+                like = f"%{tok}%"
+                token_q = token_q.filter(
+                    or_(Lead.isletme_adi.ilike(like), Lead.sehir.ilike(like), Lead.category.ilike(like), Lead.durum.ilike(like))
                 )
-            )
-        rows = (
-            token_q.order_by(Lead.intelligence_score.desc().nullslast(), Lead.id.desc())
-            .limit(limit)
-            .all()
-        )
+            rows = token_q.order_by(*order).limit(limit).all()
+        if not rows:
+            allowed = {r.id for r in base.with_entities(Lead.id).all()} if has_filter else None
+            rows = [l for l in match_leads_by_name(db, org_id, q, limit=limit) if allowed is None or l.id in allowed]
+            fuzzy = bool(rows)
 
     leads = [
         {
@@ -129,8 +150,8 @@ def search_leads(
         }
         for row in rows
     ]
-    ambiguous = len(leads) > 1
-    return {
+    ambiguous = bool(q) and len(leads) > 1
+    out = {
         "leads": leads,
         "count": len(leads),
         "query": q,
@@ -142,6 +163,13 @@ def search_leads(
             else None
         ),
     }
+    if total is not None:
+        out["total"] = total
+        out["note"] = f"Filtreye uyan toplam {total} kayıt; listede en fazla {limit} tanesi var."
+    if fuzzy:
+        out["approximate_match"] = True
+        out["note"] = "Ad birebir eşleşmedi; yazıma en yakın kayıt(lar). Kullanıcıya hangi kayıt olduğunu adıyla söyle."
+    return out
 
 
 def get_lead(db: Session, org_id: int, *, lead_id: int) -> dict:
@@ -591,6 +619,16 @@ def get_daily_sales_brief(
     diagnoses = get_diagnoses(db, org_id, limit=8)
     metrics = get_sales_metrics(db, org_id, period="month")
 
+    # Beklemedeki kategorilerde hiç ulaşılmamış kayıtlar bilinçli olarak bekletiliyor; öneri listesine girmez.
+    paused_ids = [c.id for c in db.query(CategoryModel).filter(CategoryModel.user_id == org_id, CategoryModel.paused.is_(True))]
+    on_hold: set[int] = set()
+    if paused_ids:
+        for lid, durum, ilk in db.query(Lead.id, Lead.durum, Lead.ilk_mesaj_tarihi).filter(
+            Lead.user_id == org_id, Lead.category.in_(paused_ids)
+        ):
+            if not (ilk or "").strip() and (durum or "Yeni") == "Yeni":
+                on_hold.add(int(lid))
+
     diag_items = list(diagnoses.get("diagnoses") or [])
     high_diags = [d for d in diag_items if (d.get("severity") or "").lower() == "high"]
 
@@ -613,9 +651,9 @@ def get_daily_sales_brief(
                     "idle_days": row.get("idle_days"),
                     "score": row.get("score"),
                     "source": "diagnosis",
-                    "reason_code": "high_severity_diagnosis"
+                    "reason": "Yüksek önemli teşhiste öne çıkıyor"
                     if (d.get("severity") or "").lower() == "high"
-                    else "diagnosis_priority",
+                    else "Teşhiste öne çıkıyor",
                     "diagnosis_id": did,
                     "diagnosis_title": d.get("title"),
                     "severity": d.get("severity"),
@@ -633,7 +671,7 @@ def get_daily_sales_brief(
             lid_i = int(lid)
         except (TypeError, ValueError):
             return
-        if lid_i in seen:
+        if lid_i in seen or lid_i in on_hold:
             return
         seen.add(lid_i)
         priorities.append(item)
@@ -660,7 +698,7 @@ def get_daily_sales_brief(
                 "idle_days": row.get("idle_days"),
                 "score": row.get("score"),
                 "source": "follow_up",
-                "reason_code": "follow_up_idle",
+                "reason": f"{row.get('idle_days')} gündür sessiz" if row.get("idle_days") is not None else "Takip bekliyor",
                 "priority": row.get("priority"),
             }
         )
@@ -684,7 +722,9 @@ def get_daily_sales_brief(
                 "offer_age_days": row.get("offer_age_days"),
                 "score": row.get("score"),
                 "source": "pending_offer",
-                "reason_code": "pending_offer",
+                "reason": f"Teklif {row.get('offer_age_days')} gündür cevapsız"
+                if row.get("offer_age_days") is not None
+                else "Bekleyen teklif",
             }
         )
 
@@ -700,6 +740,7 @@ def get_daily_sales_brief(
             "follow_up_count": follow.get("count") or 0,
             "pending_offer_count": pending.get("count") or 0,
             "diagnosis_count": diagnoses.get("count") or 0,
+            "on_hold_in_paused_categories": len(on_hold),
             "high_severity_diagnosis_count": len(high_diags),
             "empty_follow_up": (follow.get("count") or 0) == 0,
             "empty_pending_offers": (pending.get("count") or 0) == 0,
@@ -725,10 +766,9 @@ def get_daily_sales_brief(
             "conversion_rate": metrics.get("conversion_rate"),
         },
         "notes": [
-            "Öncelik sırası diagnosis severity + idle_days + offer_age_days (mevcut CRM/diagnosis alanları).",
-            "Satın alma olasılığı / yüzde tahmini yok.",
-            "Kapanmama nedeni bu brief'te üretilmez; CRM notu yoksa unknown.",
-            "Öneri okunur; mesaj gönderme / lead update / AiAction yok.",
+            "Sıralama: önce yüksek önemli teşhisler, sonra en uzun süredir sessiz olanlar, sonra bekleyen teklifler.",
+            "Satın alma olasılığı tahmini yok; kapanmama nedeni CRM'de yoksa bilinmiyor.",
+            "Beklemedeki kategorilerde henüz ulaşılmamış kayıtlar listeye alınmadı.",
         ],
     }
 
@@ -739,17 +779,19 @@ CRM_TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "type": "function",
         "function": {
             "name": "search_leads",
-            "description": "Search org CRM leads by business name / city / category text.",
+            "description": (
+                "Find leads by business name (typos tolerated), or LIST who is in a category/city/status: "
+                "leave query empty and give the filter (returns names + total)."
+            ),
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "query": {"type": "string"},
+                    "query": {"type": "string", "description": "business name; empty to list by filters"},
                     "limit": {"type": "integer"},
                     "city": {"type": "string"},
                     "category": {"type": "string"},
                     "status": {"type": "string"},
                 },
-                "required": ["query"],
             },
         },
     },
@@ -925,7 +967,7 @@ CRM_TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "description": (
                 "Collected revenue totals from recorded payments (same source as the revenue page): total, payment count, "
                 "customers, top customers, optional breakdown by category/city/month/customer, optionally for one lead_id, "
-                "a year or a month. Use for 'ne kadar kazandık / gelir / ciro' questions."
+                "a year or a month. Use for 'ne kadar kazandık / gelir / ciro' questions. For ONE business pass business_name."
             ),
             "parameters": {
                 "type": "object",
@@ -935,8 +977,28 @@ CRM_TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "category": {"type": "string"},
                     "city": {"type": "string"},
                     "lead_id": {"type": "integer"},
+                    "business_name": {"type": "string", "description": "one business's revenue by name (typos ok)"},
                     "group_by": {"type": "string", "enum": ["none", "category", "city", "month", "customer"]},
                     "top": {"type": "integer"},
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "count_activities",
+            "description": (
+                "Count logged activities (demo sent, message sent, offer given, follow-up, meeting, sale) in a date range. "
+                "Use for 'geçen ay kaç demo/mesaj/teklif' questions."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "activity_type": {"type": "string", "description": "demo, mesaj, teklif, takip, görüşme, satış"},
+                    "date_from": {"type": "string", "description": "YYYY-MM-DD"},
+                    "date_to": {"type": "string", "description": "YYYY-MM-DD (inclusive)"},
+                    "group_by": {"type": "string", "enum": ["type", "month"]},
                 },
             },
         },
@@ -1030,8 +1092,20 @@ def execute_crm_tool(db: Session, org_id: int, tool_name: str, args: dict | None
                 category=args.get("category"),
                 city=args.get("city"),
                 lead_id=int(args["lead_id"]) if args.get("lead_id") is not None else None,
+                business_name=args.get("business_name"),
                 group_by=str(args.get("group_by") or "none"),
                 top=args.get("top", 10),
+            )
+        elif tool_name == "count_activities":
+            from ai.aggregate_tools import count_activities
+
+            result = count_activities(
+                db,
+                org_id,
+                activity_type=args.get("activity_type"),
+                date_from=args.get("date_from"),
+                date_to=args.get("date_to"),
+                group_by=str(args.get("group_by") or "type"),
             )
         else:
             return {"ok": False, "tool": tool_name, "error": "unknown_tool"}

@@ -10,6 +10,12 @@ LABELS = {"pass": "Doğru", "fail": "Yanlış", "review": "Gözle bak", "error":
 PROVIDER_LABELS = {"openai": "OpenAI", "nvidia": "Nemotron", "azure": "Azure"}
 
 
+def provider_label(spec: str) -> str:
+    """"openai" → "OpenAI"; "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b" → "nemotron-3.5-super-vl-120b-a12b"."""
+    base, _, model = spec.partition(":")
+    return model.rsplit("/", 1)[-1] if model else PROVIDER_LABELS.get(base, base)
+
+
 def _e(v: object) -> str:
     return html.escape(str(v if v is not None else ""), quote=True)
 
@@ -46,7 +52,7 @@ def render_html(report: dict) -> str:
         cases[r["case"]["id"]] = r
 
     cards = "".join(
-        f"""<div class="card"><div class="k">{_e(PROVIDER_LABELS.get(p, p))}</div><div class="m">{_e(s['model'])}</div>
+        f"""<div class="card"><div class="k">{_e(provider_label(p))}</div><div class="m">{_e(s['model'])}</div>
         <div class="big">{s['pass']}<span>/{s['pass'] + s['fail']}</span></div><div class="m">otomatik doğru</div>
         <div class="row"><b>{s['review']}</b> gözle bak · <b>{s['error']}</b> hata · <b>{s['style_issues']}</b> üslup</div>
         <div class="row"><b>{s['avg_s']} sn</b> ort. · en uzun {s['max_s']} sn · {_e(s['avg_tokens'] or '-')} jeton/ort.</div></div>"""
@@ -72,7 +78,7 @@ def render_html(report: dict) -> str:
             f"""<tr><td class="q"><div class="id">{cid} · {_e(base['case']['group'])}</div><div class="qq">{_e(base['case']['question'])}</div>
             <div class="exp">{_e(base['expected'])}</div></td>{''.join(cells)}</tr>"""
         )
-    head = "".join(f"<th>{_e(PROVIDER_LABELS.get(p, p))}</th>" for p in providers)
+    head = "".join(f"<th>{_e(provider_label(p))}</th>" for p in providers)
     return f"""<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Asistan Testi</title><style>
 :root{{--bg:#f9fafb;--card:#fff;--ink:#111827;--soft:#4b5563;--line:#e5e7eb;--blue:#1d4ed8;--ok:#15803d;--bad:#b91c1c;--warn:#a16207}}

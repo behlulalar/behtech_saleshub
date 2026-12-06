@@ -1,6 +1,5 @@
 """Faz 5 / DE-6.2 — Sales assistant chat (read-only CRM tools)."""
 
-import json
 import time
 
 from sqlalchemy.orm import Session
@@ -9,10 +8,8 @@ from ai.capabilities.chat_tools import build_chat_messages, run_tool_loop
 from ai.llm_client import assert_llm_configured
 from ai.llm_config import provider_and_model
 from ai.store import create_run, finish_run_failed, finish_run_success
-from ai.tools import tool_get_insights, tool_get_kpis, tool_list_leads
 from ai.usage import ensure_quota, record_usage
 from database import User
-from intelligence.company_profile import get_org_profile
 
 MAX_HISTORY = 12
 
@@ -24,21 +21,23 @@ Kısa, net Türkçe (kullanıcı İngilizce yazarsa İngilizce yanıtla).
 
 
 def _build_context_block(db: Session, org_id: int, *, include_revenue: bool) -> str:
-    from ai.conversation_context import redact_context_bundle_for_model
+    """Kısa CRM sözlüğü: modelin filtrelerde doğru değerleri kullanması için (rakamlar araçlardan gelir).
 
-    profile = get_org_profile(db, org_id, refresh=False, include_revenue=include_revenue)
-    kpis = tool_get_kpis(db, org_id, period_type="monthly")
-    insights = tool_get_insights(db, org_id, limit=5)
-    leads = tool_list_leads(db, org_id, limit=5, ranked=True)
-    bundle = redact_context_bundle_for_model(
-        {
-            "company_profile": profile,
-            "kpis_monthly": kpis.get("period"),
-            "insights": insights.get("items"),
-            "priority_leads": leads.get("items"),
-        }
-    )
-    return json.dumps(bundle, ensure_ascii=False)[:12000]
+    Eski sürüm şirket profili + KPI + öncelikli lead JSON'unu (~5000 karakter) her istekte gönderiyordu;
+    bu hem jeton maliyetini ikiye katlıyordu hem de modelin eski listeden cevap uydurmasına yol açıyordu.
+    """
+    from collections import Counter
+
+    from database import CategoryModel, Lead
+
+    cats = db.query(CategoryModel).filter(CategoryModel.user_id == org_id).order_by(CategoryModel.label).all()
+    rows = db.query(Lead.durum, Lead.sehir).filter(Lead.user_id == org_id).all()
+    statuses = Counter((d or "").strip() for d, _ in rows if (d or "").strip())
+    cities = Counter((c or "").strip() for _, c in rows if (c or "").strip())
+    cat_text = ", ".join(f"{c.label}{' (beklemede)' if c.paused else ''}" for c in cats) or "-"
+    status_text = ", ".join(name for name, _ in statuses.most_common()) or "-"
+    city_text = ", ".join(name for name, _ in cities.most_common(10)) or "-"
+    return f"Kategoriler: {cat_text}\nDurumlar: {status_text}\nŞehirler (en sık): {city_text}"
 
 
 def normalize_history(history: list[dict] | None) -> list[dict]:
