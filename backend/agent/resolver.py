@@ -23,7 +23,7 @@ NOT_OWN_SITE_DOMAINS = (
     "pinterest.com", "google.com", "goo.gl", "maps.app.goo.gl", "tripadvisor", "yelp.", "foursquare.com",
     "sahibinden.com", "sikayetvar.com", "wikipedia.org", "booksy.com", "fresha.com", "treatwell",
     "yandex.", "bing.com", "zeemaps", "yellowpages", "yaparak", "bizimmahalle", "nerdeyenir", "firmarehberi",
-    "haritalar", "mapquest", "restaurantguru", "tripadvisor", "tikla.com.tr", "yemeksepeti", "getir.com", "trendyol", "hepsiburada", "n11.com", "ciceksepeti", "migros", "sahibinden", "foursquare", "rehber", "katalog", "dizin",
+    "haritalar", "mapquest", "restaurantguru", "tripadvisor", "tikla.com.tr", "tavily.com", "yemeksepeti", "getir.com", "trendyol", "hepsiburada", "n11.com", "ciceksepeti", "migros", "sahibinden", "foursquare", "rehber", "katalog", "dizin",
     "armut.com", "bionluk", "cylex", "hotfrog", "kadikoy.bel", "sehirrehberi",
 )
 
