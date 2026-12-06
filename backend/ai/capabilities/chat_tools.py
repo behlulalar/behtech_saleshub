@@ -29,6 +29,8 @@ TOOL_STATUS_LABELS = {
     "get_diagnosis": "Teşhis detayı getiriliyor…",
     "get_pending_offers": "Bekleyen teklifler listeleniyor…",
     "get_daily_sales_brief": "Günlük satış özeti hazırlanıyor…",
+    "count_leads": "Lead'ler sayılıyor…",
+    "sales_summary": "Gelir hesaplanıyor…",
 }
 
 SYSTEM_TOOLS = """Sen BehTech Sales Hub Proaktif Satış Asistanısın.
@@ -45,6 +47,13 @@ Yalnızca öneri verebilirsin ("…ile iletişime geçmeni öneririm").
 - Önce soruya doğrudan cevap ver (ör. "Roof Tattoo'dan şimdiye kadar ₺12.500 kazandık."), sonra gerekirse 1-2 cümle ayrıntı.
 - Bir tutar/sayı araç sonucunda yoksa uydurma; "CRM'de bu bilgi yok" de.
 - Sayı sorularında araç yalnızca örnek (sınırlı) liste döndürüyorsa, bunu toplam gibi sunma: "ilk X kayıta göre" de.
+
+## Sayı ve toplam soruları — ZORUNLU TOOL
+- "Kaç lead / kaç berber / Eskişehir'de kaç kayıt / durum dağılımı / hangi şehirde kaç" → count_leads (filtreleri ver; dağılım için group_by).
+- "Ne kadar kazandık / gelir / ciro / en çok kazandıran" → sales_summary (tek lead için lead_id; dönem için year/month).
+- search_leads yalnızca EN FAZLA 20 örnek döndürür; ondan ASLA toplam sayı çıkarma. Sayıyı yalnızca count_leads.total / sales_summary'den al.
+- count_leads sonucunda no_match_hint varsa geçerli değerlerle yeniden dene; yine boşsa "CRM'de eşleşen kayıt yok" de.
+- Sonuçtaki paused_categories_included_in_counts doluysa bunu kısaca belirt (beklemedeki kategoriler sayıma dahil).
 
 ## Gerçeklik (FACTUALITY) — EN ÖNEMLİ KURAL
 - Fact: yalnızca tool sonuçlarında açıkça görünen bilgi.
