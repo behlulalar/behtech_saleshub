@@ -58,7 +58,7 @@ def run_summarize_lead(
         "Bu lead için özet yaz."
     )
 
-    llm_provider, llm_model = provider_and_model()
+    llm_provider, llm_model = provider_and_model("background")
     run = create_run(
         db,
         org_id=org_id,

@@ -117,7 +117,16 @@ def _providers_payload() -> dict:
         active = llm_config.active_provider()
     except RuntimeError:
         active = None
-    return {"active": active, "providers": llm_config.available_providers()}
+    try:
+        background = llm_config.active_provider("background")
+    except RuntimeError:
+        background = None
+    return {
+        "active": active,
+        "background": background,
+        "openai_assistant_only": settings.ai_openai_assistant_only,
+        "providers": llm_config.available_providers(),
+    }
 
 
 @router.get("/providers")

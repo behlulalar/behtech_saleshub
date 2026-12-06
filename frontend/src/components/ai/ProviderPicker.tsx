@@ -26,6 +26,11 @@ export default function ProviderPicker() {
 
   if (!data) return null;
   const active = data.providers.find((p) => p.id === data.active);
+  const background = data.providers.find((p) => p.id === data.background);
+  const hint =
+    data.openai_assistant_only && background && background.id !== data.active
+      ? `Asistan: ${active?.model ?? ''}. E-posta özeti, lead özeti ve mesaj önerisi: ${background.label} (OpenAI yalnızca asistanda kullanılır).`
+      : active?.model;
 
   const change = async (id: string) => {
     setBusy(true);
@@ -47,7 +52,7 @@ export default function ProviderPicker() {
         onChange={(e) => void change(e.target.value)}
         disabled={busy}
         aria-label="Yapay zekâ modeli"
-        title={active ? active.model : undefined}
+        title={hint}
         className="max-w-[10.5rem] rounded-lg border border-surface-200 bg-white px-2 py-1 text-xs text-surface-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50"
       >
         {data.providers.map((p) => (
