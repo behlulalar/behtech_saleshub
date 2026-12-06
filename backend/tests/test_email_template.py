@@ -113,3 +113,12 @@ def test_action_emails_use_the_same_dark_classes():
     out = render_action_email(subject="BehTech Sales Hub - Doğrulama", kicker="x", greeting="Merhaba", paragraphs=["a"],
                               cta_label="Aç", cta_url="https://x.test/y", footnotes=["n"])
     assert "prefers-color-scheme: dark" in out and 'class="ink"' in out and 'class="muted"' in out
+
+
+def test_accent_text_uses_the_bluer_tone_and_only_the_button_keeps_the_brand_indigo():
+    from email_template import ACCENT, BRAND_500, render_plain_email
+
+    out = render_plain_email("BehTech Sales Hub - Gün sonu özeti", "BehTech Sales Hub — Gün sonu özeti (06.12.2026)\n\nYeni kayıt: 3\nYeni müşteri: 1\n\nPanel: https://x.test\n")
+    assert ACCENT != BRAND_500 and f"color:{ACCENT}" in out
+    assert f"color:{BRAND_500}" not in out  # vurgu metni artık marka indigosu değil (Gmail koyu modda mora kayıyordu)
+    assert f"background:{BRAND_500}" in out  # düğme marka rengi
