@@ -6,14 +6,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
+  ArrowUp,
+  History,
   Loader2,
-  Menu,
   MessageSquareText,
   PanelLeftClose,
-  Plus,
   Search,
-  Send,
-  Sparkles,
+  SquarePen,
 } from 'lucide-react';
 import { api } from '../../api';
 import ProviderPicker from './ProviderPicker';
@@ -406,23 +405,26 @@ export default function SalesAssistantPage() {
 
   const sidebar = (
     <aside
-      className="flex h-full w-full flex-col border-r border-surface-200 bg-surface-50/40 lg:w-[300px] lg:shrink-0 lg:bg-white"
+      className="flex h-full w-full flex-col border-r border-surface-200 bg-white"
       aria-label={t.pastChats}
     >
       <div className="flex items-center gap-2 border-b border-surface-100 p-3">
         <button
           type="button"
-          onClick={startDraft}
+          onClick={() => {
+            startDraft();
+            setSidebarOpen(false);
+          }}
           disabled={sending}
-          className="btn-primary min-h-[40px] flex-1 justify-center text-sm focus-visible:ring-2 focus-visible:ring-brand-500"
+          className="flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-xl border border-surface-200 bg-white text-sm font-medium text-surface-900 transition hover:bg-surface-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50"
           aria-label={t.newChat}
         >
-          <Plus size={16} aria-hidden="true" />
+          <SquarePen size={15} aria-hidden="true" />
           {t.newChat}
         </button>
         <button
           type="button"
-          className="rounded-lg p-2 text-surface-800/50 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:hidden"
+          className="rounded-lg p-2 text-surface-800/50 hover:bg-surface-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
           onClick={() => setSidebarOpen(false)}
           aria-label={t.closeSidebar}
         >
@@ -485,11 +487,14 @@ export default function SalesAssistantPage() {
                       <button
                         type="button"
                         disabled={sending || historyLoading}
-                        onClick={() => void loadConversation(c.id)}
+                        onClick={() => {
+                          void loadConversation(c.id);
+                          setSidebarOpen(false);
+                        }}
                         className={
                           active
                             ? 'w-full rounded-lg bg-brand-500/10 px-2.5 py-2.5 pr-9 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500'
-                            : 'w-full rounded-lg px-2.5 py-2.5 pr-9 text-left hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:hover:bg-surface-50'
+                            : 'w-full rounded-lg px-2.5 py-2.5 pr-9 text-left hover:bg-surface-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500'
                         }
                         aria-current={active ? 'true' : undefined}
                       >
@@ -531,50 +536,50 @@ export default function SalesAssistantPage() {
   );
 
   return (
-    <div className="flex h-full min-h-0 overflow-hidden rounded-xl border border-surface-200 bg-white shadow-sm">
-      <div className="hidden h-full lg:flex">{sidebar}</div>
-
+    <div className="relative flex h-full min-h-0 overflow-hidden bg-white">
       {sidebarOpen ? (
-        <div className="fixed inset-0 z-40 lg:hidden" role="presentation">
+        <div className="fixed inset-0 z-40" role="presentation">
           <button
             type="button"
             className="absolute inset-0 bg-black/30"
             aria-label={t.closeSidebar}
             onClick={() => setSidebarOpen(false)}
           />
-          <div className="absolute inset-y-0 left-0 flex w-[min(100%,320px)] shadow-xl">{sidebar}</div>
+          <div className="absolute inset-y-0 left-0 flex w-[min(100%,320px)] shadow-2xl">{sidebar}</div>
         </div>
       ) : null}
 
       <section className="flex min-w-0 flex-1 flex-col" aria-label={t.pageTitle}>
-        <header className="flex items-start gap-2 border-b border-surface-100 px-3 py-3 sm:px-5">
+        <header className="flex items-center gap-1.5 px-3 py-2.5 sm:px-5">
           <button
             type="button"
-            className="mt-0.5 rounded-lg p-2 text-surface-800/60 hover:bg-surface-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 lg:hidden"
+            className="rounded-lg p-2 text-surface-800/55 hover:bg-surface-50 hover:text-surface-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
             onClick={() => setSidebarOpen(true)}
             aria-label={t.openSidebar}
+            title={t.pastChats}
           >
-            <Menu size={18} aria-hidden="true" />
+            <History size={18} aria-hidden="true" />
           </button>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
-              <Sparkles size={16} className="shrink-0 text-brand-600" aria-hidden="true" />
-              <h1 className="truncate text-base font-semibold text-surface-900 sm:text-lg">{t.pageTitle}</h1>
-            </div>
-            <p className="mt-0.5 max-w-2xl text-[12px] leading-snug text-surface-800/55 sm:text-[13px]">
-              {t.pageSubtitle}
-            </p>
-            {activeTitle ? (
-              <p className="mt-1 truncate text-[11px] text-surface-800/40">{activeTitle}</p>
-            ) : null}
-          </div>
+          <button
+            type="button"
+            onClick={startDraft}
+            disabled={sending}
+            className="rounded-lg p-2 text-surface-800/55 hover:bg-surface-50 hover:text-surface-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-40"
+            aria-label={t.newChat}
+            title={t.newChat}
+          >
+            <SquarePen size={18} aria-hidden="true" />
+          </button>
+          <h1 className="min-w-0 flex-1 truncate px-1.5 text-sm font-medium text-surface-800/70">
+            {activeTitle || t.pageTitle}
+          </h1>
           <ProviderPicker />
           {conversationId != null ? (
             <button
               type="button"
               onClick={() => void archiveConversation(conversationId)}
               disabled={sending}
-              className="mt-0.5 rounded-lg p-2 text-surface-800/45 hover:bg-surface-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-40"
+              className="rounded-lg p-2 text-surface-800/45 hover:bg-surface-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-40"
               aria-label={t.archiveChat}
               title={t.archiveChat}
             >
@@ -608,22 +613,17 @@ export default function SalesAssistantPage() {
             ) : null}
 
             {showEmptyWorkspace ? (
-              <div className="flex flex-col items-center px-1 py-10 text-center sm:py-16">
-                <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-700">
-                  <MessageSquareText size={22} aria-hidden="true" />
-                </div>
-                <h2 className="text-xl font-semibold tracking-tight text-surface-900 sm:text-2xl">
-                  {t.welcomeTitle}
-                </h2>
-                <p className="mt-2 max-w-md text-sm leading-relaxed text-surface-800/60">{t.welcomeBody}</p>
-                <div className="mt-7 flex w-full max-w-xl flex-wrap justify-center gap-2">
+              <div className="flex flex-col items-center px-1 py-14 text-center sm:py-24">
+                <h2 className="text-2xl font-semibold tracking-tight text-surface-900 sm:text-3xl">{t.welcomeTitle}</h2>
+                <p className="mt-2 max-w-md text-sm leading-relaxed text-surface-800/55">{t.welcomeBody}</p>
+                <div className="mt-8 flex w-full max-w-xl flex-wrap justify-center gap-2">
                   {preferredSuggestions.map((s) => (
                     <button
                       key={s}
                       type="button"
                       disabled={sending}
                       onClick={() => void sendMessage(s)}
-                      className="max-w-full rounded-full border border-surface-200 bg-white px-3.5 py-2 text-left text-sm text-surface-800/80 shadow-sm transition hover:border-brand-300 hover:bg-brand-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 sm:text-center"
+                      className="max-w-full rounded-full border border-surface-200 bg-white px-3.5 py-2 text-left text-sm text-surface-800/75 transition hover:border-brand-300 hover:bg-brand-50/60 hover:text-surface-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 sm:text-center"
                     >
                       {s}
                     </button>
@@ -640,7 +640,7 @@ export default function SalesAssistantPage() {
                     return (
                       <div
                         key={turn.id ?? `${idx}-typing`}
-                        className="mr-auto flex max-w-[min(100%,42rem)] items-center gap-2.5 rounded-2xl bg-surface-50 px-3.5 py-3 text-sm text-surface-800/55 ring-1 ring-surface-100"
+                        className="flex items-center gap-2.5 py-1 text-sm text-surface-800/50"
                         aria-live="polite"
                       >
                         <TypingDots />
@@ -653,7 +653,7 @@ export default function SalesAssistantPage() {
                     return (
                       <div
                         key={turn.id ?? `${idx}-user`}
-                        className="ml-auto max-w-[min(92%,36rem)] break-words rounded-2xl bg-brand-600 px-3.5 py-2.5 text-sm leading-relaxed text-white shadow-sm"
+                        className="ml-auto max-w-[min(88%,34rem)] break-words rounded-3xl bg-surface-100 px-4 py-2.5 text-[15px] leading-relaxed text-surface-900"
                       >
                         <p className="whitespace-pre-wrap">{turn.content}</p>
                       </div>
@@ -662,7 +662,7 @@ export default function SalesAssistantPage() {
                   return (
                     <div
                       key={turn.id ?? `${idx}-assistant`}
-                      className="mr-auto max-w-[min(100%,42rem)] break-words rounded-2xl bg-surface-50 px-3.5 py-3 text-sm text-surface-800/95 ring-1 ring-surface-100"
+                      className="w-full break-words text-[15px] leading-7 text-surface-900"
                       aria-live={isLast && streaming ? 'polite' : undefined}
                     >
                       <AssistantMessageBody content={turn.content} />
@@ -692,7 +692,7 @@ export default function SalesAssistantPage() {
           </div>
         </div>
 
-        <div className="sticky bottom-0 border-t border-surface-100 bg-white/95 px-3 py-3 backdrop-blur-sm sm:px-6">
+        <div className="sticky bottom-0 bg-white px-3 pb-3 pt-2 sm:px-6">
           <div className="mx-auto w-full max-w-3xl">
             {showComposerChips ? (
               <div className="-mx-1 mb-2.5 flex gap-2 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -710,7 +710,7 @@ export default function SalesAssistantPage() {
               </div>
             ) : null}
 
-            <div className="flex items-end gap-2 rounded-2xl border border-surface-200 bg-white p-2 shadow-sm focus-within:border-brand-400 focus-within:ring-2 focus-within:ring-brand-500/15">
+            <div className="flex items-end gap-2 rounded-3xl border border-surface-200 bg-white p-2 pl-3 transition focus-within:border-brand-400 focus-within:ring-2 focus-within:ring-brand-500/15">
               <label className="sr-only" htmlFor="assistant-composer">
                 {t.composerLabel}
               </label>
@@ -734,17 +734,17 @@ export default function SalesAssistantPage() {
                 type="button"
                 disabled={sending || historyLoading || !input.trim()}
                 onClick={() => void sendMessage(input)}
-                className="btn-primary mb-0.5 h-11 w-11 shrink-0 justify-center rounded-xl px-0 focus-visible:ring-2 focus-visible:ring-brand-500"
+                className="mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-500 text-white transition hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:bg-surface-200 disabled:text-surface-800/35"
                 aria-label={t.send}
               >
                 {sending ? (
                   <Loader2 size={18} className="animate-spin" aria-hidden="true" />
                 ) : (
-                  <Send size={18} aria-hidden="true" />
+                  <ArrowUp size={18} aria-hidden="true" />
                 )}
               </button>
             </div>
-            <p className="mt-2 text-[10px] leading-snug text-surface-800/40">{t.disclaimer}</p>
+            <p className="mt-2 text-center text-[11px] leading-snug text-surface-800/40">{t.disclaimer}</p>
           </div>
         </div>
       </section>
