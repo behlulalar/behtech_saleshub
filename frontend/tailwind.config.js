@@ -35,7 +35,7 @@ export default {
       backgroundImage: {
         'brand-gradient': 'linear-gradient(0deg, #000000 0%, #3432c7 100%)',
         'brand-gradient-h': 'linear-gradient(90deg, #000000 0%, #3432c7 100%)',
-        'brand-subtle': 'linear-gradient(180deg, #f9fafb 0%, #eeeeff 100%)',
+        'brand-subtle': 'linear-gradient(180deg, #f9fafb 0%, #eff4ff 100%)',
       },
     },
   },

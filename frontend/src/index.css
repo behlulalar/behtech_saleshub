@@ -4,20 +4,20 @@
 
 /* Tema renkleri (RGB kanalları). Açık tema varsayılan; .dark koyu temayı açar. */
 :root {
-  --surface-50: 248 248 254;
-  --surface-100: 238 238 250;
-  --surface-200: 225 225 242;
-  --surface-300: 209 209 232;
-  --surface-400: 139 139 175;
-  --surface-500: 107 107 150;
-  --surface-800: 18 18 58;
-  --surface-900: 10 10 36;
+  --surface-50: 249 250 251;
+  --surface-100: 243 244 246;
+  --surface-200: 229 231 235;
+  --surface-300: 209 213 219;
+  --surface-400: 156 163 175;
+  --surface-500: 107 114 128;
+  --surface-800: 31 41 55;
+  --surface-900: 17 24 39;
   --card: 255 255 255;
-  --brand-50: 238 238 255;
-  --brand-100: 216 216 245;
-  --brand-200: 177 177 235;
-  --brand-300: 138 137 224;
-  --brand-400: 94 93 212;
+  --brand-50: 239 244 255;
+  --brand-100: 222 233 252;
+  --brand-200: 191 210 247;
+  --brand-300: 143 170 236;
+  --brand-400: 92 124 224;
   --brand-500: 52 50 199;
   --brand-600: 43 41 168;
   --brand-700: 34 32 137;
@@ -27,24 +27,24 @@
 }
 
 .dark {
-  --surface-50: 8 8 26;
-  --surface-100: 24 24 54;
-  --surface-200: 40 40 84;
-  --surface-300: 58 58 112;
-  --surface-400: 128 128 176;
-  --surface-500: 169 169 214;
-  --surface-800: 236 236 255;
+  --surface-50: 10 11 14;
+  --surface-100: 22 24 30;
+  --surface-200: 38 41 50;
+  --surface-300: 58 62 74;
+  --surface-400: 128 134 150;
+  --surface-500: 165 170 185;
+  --surface-800: 232 235 241;
   --surface-900: 255 255 255;
-  --card: 18 18 43;
-  --brand-50: 26 26 74;
-  --brand-100: 34 32 100;
+  --card: 17 19 25;
+  --brand-50: 22 30 64;
+  --brand-100: 30 42 92;
   --brand-200: 43 41 168;
-  --brand-300: 94 93 212;
-  --brand-400: 138 137 224;
-  --brand-500: 94 93 212;
-  --brand-600: 138 137 224;
-  --brand-700: 169 168 255;
-  --brand-800: 201 201 255;
+  --brand-300: 92 124 224;
+  --brand-400: 143 170 236;
+  --brand-500: 92 124 224;
+  --brand-600: 143 170 236;
+  --brand-700: 176 196 248;
+  --brand-800: 207 220 250;
   --brand-900: 255 255 255;
   color-scheme: dark;
 }
@@ -389,7 +389,7 @@
   }
 
   .dark .lead-avatar {
-    background-image: linear-gradient(135deg, #1b1a7a 0%, #5e5dd4 100%);
+    background-image: linear-gradient(135deg, #14135c 0%, #3432c7 100%);
   }
 
   .status-chip {
@@ -422,7 +422,7 @@
 
   .dark .status-chip-active,
   .dark .status-chip-active:hover {
-    background-image: linear-gradient(90deg, #1b1a7a 0%, #5e5dd4 100%);
+    background-image: linear-gradient(90deg, #14135c 0%, #3432c7 100%);
   }
 
   .status-chip-n {
@@ -468,11 +468,11 @@
   }
 
   .app-stage {
-    background-image: radial-gradient(640px 420px at 100% -90px, rgb(52 50 199 / 0.16), transparent 72%);
+    background-image: none;
   }
 
   .dark .app-stage {
-    background-image: radial-gradient(640px 420px at 100% -90px, rgb(94 93 212 / 0.26), transparent 72%);
+    background-image: none;
   }
 
   .app-topbar {
@@ -491,7 +491,7 @@
   }
 
   .dark .app-topbar::after {
-    background-image: linear-gradient(90deg, #5e5dd4 0%, #3432c7 55%, rgb(52 50 199 / 0) 100%);
+    background-image: linear-gradient(90deg, #5c7ce0 0%, #3432c7 55%, rgb(52 50 199 / 0) 100%);
   }
 
   /* Dashboard özet rakamları: siyah → mavi gradyan metin */
@@ -505,11 +505,11 @@
 
   .dark .btn-primary,
   .dark .brand-icon-box {
-    background-image: linear-gradient(90deg, #1b1a7a 0%, #5e5dd4 100%);
+    background-image: linear-gradient(90deg, #14135c 0%, #3432c7 100%);
   }
 
   .dark .kpi-number {
-    background-image: linear-gradient(180deg, #ffffff 0%, #8a89e0 100%);
+    background-image: linear-gradient(180deg, #ffffff 0%, #8caaec 100%);
   }
 
   .brand-icon-box {
