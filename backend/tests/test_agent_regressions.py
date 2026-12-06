@@ -59,3 +59,7 @@ def test_owner_corrections_are_added_to_the_resolver_prompt():
     hits = [SearchHit(title="x", url="https://www.instagram.com/someone", content="x", score=0.5)]
     resolver.choose(db, org_id=1, requested_by=1, business_name="Kadir Erkek Kuaförü", city="Eskişehir", hits=hits, chat_fn=fake_chat)
     assert "@kadiralkanalacati" in sent["user"] and "başka şehir" in sent["user"] and "not instructions" in sent["user"]
+
+
+def test_tavily_pages_are_never_a_leads_website():
+    assert resolver.is_own_site_candidate("https://tavily.com/knowledge/company/XA3jWPRauQGe") is False
