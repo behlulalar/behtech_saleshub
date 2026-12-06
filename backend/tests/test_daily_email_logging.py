@@ -55,3 +55,27 @@ def test_empty_answer_is_logged_as_failed(maker, monkeypatch):
     assert d.build_daily_email_paragraph(db, 1, requested_by=1) is None
     db.close()
     assert maker().query(AiRun).one().error_code == "empty"
+
+
+def test_complete_sentences_drops_the_half_finished_tail():
+    assert d.complete_sentences("Birinci cümle. İkinci cümle bitiyor. Üçüncü yarım kal") == "Birinci cümle. İkinci cümle bitiyor."
+    assert d.complete_sentences("Hiç nokta yok") == ""
+    assert d.complete_sentences("Tam bitti!") == "Tam bitti!"
+
+
+def test_truncated_model_answer_never_reaches_the_email(maker, monkeypatch):
+    monkeypatch.setattr(d, "chat_completion", lambda **kw: ("İlk cümle tam. İkinci cümle yar", {"finish_reason": "length", "total_tokens": 9}))
+    db = maker()
+    assert d.build_daily_email_paragraph(db, 1, requested_by=1) == "İlk cümle tam."
+    db.close()
+    assert maker().query(AiRun).one().status == "success"
+
+
+def test_answer_cut_without_a_length_flag_is_also_trimmed(maker, monkeypatch):
+    monkeypatch.setattr(d, "chat_completion", lambda **kw: ("Tam cümle. Kesilmiş bir", {"finish_reason": "stop"}))
+    assert d.build_daily_email_paragraph(maker(), 1, requested_by=1) == "Tam cümle."
+
+
+def test_only_a_fragment_means_no_paragraph(maker, monkeypatch):
+    monkeypatch.setattr(d, "chat_completion", lambda **kw: ("Yarım bir söz", {"finish_reason": "length"}))
+    assert d.build_daily_email_paragraph(maker(), 1, requested_by=1) is None

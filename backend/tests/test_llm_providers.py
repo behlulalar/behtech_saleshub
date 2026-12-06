@@ -163,3 +163,26 @@ def test_background_client_and_generic_calls_use_nvidia_not_openai(monkeypatch):
     seen.clear()
     llm_client._openai_client()  # asistan yolu: sahibin seçimi (OpenAI)
     assert "base_url" not in seen and seen["api_key"] == "o"
+
+
+def test_nvidia_gets_reasoning_headroom_but_openai_keeps_the_base_budget(monkeypatch):
+    monkeypatch.setattr(settings, "ai_max_output_tokens", 600)
+    assert llm_client._output_budget("nvidia") == 600 + llm_client._REASONING_HEADROOM_TOKENS
+    assert llm_client._output_budget("openai") == 600 and llm_client._output_budget("azure_openai") == 600
+
+
+def test_generic_completion_sends_the_nvidia_budget_and_reports_finish_reason(monkeypatch):
+    monkeypatch.setattr(settings, "nvidia_api_key", "k")
+    monkeypatch.setattr(settings, "ai_enabled", True)
+    seen = {}
+
+    def create(**kw):
+        seen.update(kw)
+        msg = SimpleNamespace(content="Cevap.")
+        return SimpleNamespace(choices=[SimpleNamespace(message=msg, finish_reason="stop")], usage=None)
+
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    monkeypatch.setattr(llm_client, "_openai_client", lambda scope="assistant": client)
+    text, usage = llm_client.chat_completion(system="s", user="u")
+    assert text == "Cevap." and usage["finish_reason"] == "stop"
+    assert seen["max_tokens"] > settings.ai_max_output_tokens
