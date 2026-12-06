@@ -46,7 +46,7 @@ export function lifecycleStateClass(state: string): string {
     case 'resolved':
       return 'bg-surface-100 text-surface-700';
     case 'new':
-      return 'bg-violet-50 text-violet-800';
+      return 'bg-brand-50 text-brand-800';
     case 'active':
     default:
       return 'bg-amber-50 text-amber-900';
@@ -79,7 +79,7 @@ export function trendDirectionClass(direction: string): string {
     case 'improving':
       return 'bg-emerald-50 text-emerald-800';
     case 'newly_detected':
-      return 'bg-violet-50 text-violet-800';
+      return 'bg-brand-50 text-brand-800';
     case 'reopened':
       return 'bg-amber-50 text-amber-900';
     case 'resolved':

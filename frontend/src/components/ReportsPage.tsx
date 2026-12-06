@@ -228,7 +228,7 @@ export default function ReportsPage({
           value={data.donusum_orani != null ? `%${data.donusum_orani}` : '—'}
           sub={`${r.funnelEndRate}: %${data.satis_donusum_orani}`}
           icon={Percent}
-          color="text-violet-600"
+          color="text-brand-600"
         />
         {showRevenue && data.satis_sayisi != null ? (
           <>

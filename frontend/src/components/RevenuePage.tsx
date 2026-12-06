@@ -305,7 +305,7 @@ export default function RevenuePage() {
               value={formatCurrency(data.teklif_toplami)}
               sub={data.kalan_toplam > 0 ? `${r.remaining}: ${formatCurrency(data.kalan_toplam)}` : undefined}
               icon={Wallet}
-              color="text-indigo-600"
+              color="text-brand-600"
             />
             <SummaryCard
               label={r.avgSale}
@@ -318,7 +318,7 @@ export default function RevenuePage() {
               value={String(data.satis_sayisi)}
               sub={`${data.satis_sayisi} ${r.payments}`}
               icon={ShoppingBag}
-              color="text-purple-600"
+              color="text-brand-800"
             />
             <SummaryCard
               label={r.thisMonth}

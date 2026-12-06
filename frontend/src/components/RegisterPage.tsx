@@ -376,7 +376,7 @@ export default function RegisterPage({ onSuccess, onBack, onHome }: Props) {
 
       <div className="relative flex min-h-screen flex-col lg:flex-row">
         <aside className="relative hidden w-full flex-col justify-between overflow-hidden border-r border-white/60 bg-white/70 p-10 backdrop-blur-lg lg:flex lg:w-[42%] xl:w-[44%]">
-          <div className="absolute inset-0 bg-gradient-to-br from-brand-500/5 via-transparent to-indigo-500/10" />
+          <div className="absolute inset-0 bg-gradient-to-br from-brand-500/5 via-transparent to-brand-500/10" />
           <div className="relative">
             <button
               type="button"

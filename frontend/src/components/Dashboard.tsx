@@ -35,7 +35,7 @@ interface Props {
 }
 
 const typeColors: Record<string, string> = {
-  gorusme: 'text-purple-600 bg-purple-50',
+  gorusme: 'text-brand-600 bg-brand-50',
   demo: 'text-blue-600 bg-blue-50',
   takip: 'text-amber-600 bg-amber-50',
   'cevap-bekliyor': 'text-orange-600 bg-orange-50',

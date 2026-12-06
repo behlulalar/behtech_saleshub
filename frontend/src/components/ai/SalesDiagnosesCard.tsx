@@ -72,7 +72,7 @@ function PriorityLeadRow({
         <button
           type="button"
           onClick={() => onEditLead(row.lead_id)}
-          className="flex shrink-0 items-center gap-0.5 text-violet-700 hover:text-violet-900"
+          className="flex shrink-0 items-center gap-0.5 text-brand-700 hover:text-brand-900"
         >
           {copy.openLead}
           <ChevronRight size={14} />
@@ -105,7 +105,7 @@ function InterpretationBody({
   return (
     <div className="space-y-3 text-sm text-surface-800">
       {response.cached ? (
-        <p className="text-xs font-medium text-violet-700/90">{labels.diagnosisInterpretCachedBadge}</p>
+        <p className="text-xs font-medium text-brand-700/90">{labels.diagnosisInterpretCachedBadge}</p>
       ) : null}
       <div>
         <h4 className="text-xs font-semibold uppercase tracking-wide text-surface-500">
@@ -254,7 +254,7 @@ function DiagnosisInterpretSection({
         aria-controls={showPanel ? panelId : undefined}
         aria-busy={state.phase === 'loading'}
         aria-label={labels.diagnosisInterpretButton}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-medium text-violet-800 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-medium text-brand-800 transition hover:bg-brand-100 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {state.phase === 'loading' || availability === 'loading' ? (
           <Loader2 size={14} className="animate-spin" aria-hidden />
@@ -269,11 +269,11 @@ function DiagnosisInterpretSection({
           id={panelId}
           role="region"
           aria-live="polite"
-          className="mt-2 rounded-lg border border-violet-100 bg-violet-50/40 p-3 sm:p-4"
+          className="mt-2 rounded-lg border border-brand-100 bg-brand-50/40 p-3 sm:p-4"
         >
           {state.phase === 'loading' ? (
             <p className="flex items-center gap-2 text-sm text-surface-700">
-              <Loader2 size={16} className="animate-spin text-violet-600" aria-hidden />
+              <Loader2 size={16} className="animate-spin text-brand-600" aria-hidden />
               {labels.diagnosisInterpretLoading}
             </p>
           ) : null}
@@ -289,7 +289,7 @@ function DiagnosisInterpretSection({
               <button
                 type="button"
                 onClick={() => onToggleExpand(diagnosisId)}
-                className="mt-3 text-xs font-medium text-violet-700 hover:text-violet-900"
+                className="mt-3 text-xs font-medium text-brand-700 hover:text-brand-900"
               >
                 {labels.diagnosisInterpretHide}
               </button>
@@ -464,7 +464,7 @@ export default function SalesDiagnosesCard({ onEditLead, onDe4ActionChanged }: P
     <section className="card overflow-hidden border-surface-200">
       <div className="flex flex-col gap-3 border-b border-surface-100 bg-surface-50/50 px-4 py-3.5 sm:flex-row sm:items-start sm:justify-between sm:px-5 sm:py-4">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-violet-700">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-100 text-brand-700">
             <Stethoscope size={20} />
           </div>
           <div className="min-w-0 flex-1">
@@ -544,7 +544,7 @@ export default function SalesDiagnosesCard({ onEditLead, onDe4ActionChanged }: P
                 <button
                   type="button"
                   onClick={() => setDetailDiagnosis(d)}
-                  className="mt-2 text-xs font-medium text-violet-700 hover:text-violet-900"
+                  className="mt-2 text-xs font-medium text-brand-700 hover:text-brand-900"
                 >
                   {cardCopy.viewDetails}
                 </button>

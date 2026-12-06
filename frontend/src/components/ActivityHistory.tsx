@@ -35,11 +35,11 @@ const activityIcons: Record<string, typeof MessageSquare> = {
 
 const activityColors: Record<string, string> = {
   mesaj_gonderildi: 'bg-blue-100 text-blue-700',
-  demo_gonderildi: 'bg-indigo-100 text-indigo-700',
+  demo_gonderildi: 'bg-brand-100 text-brand-700',
   teklif_verildi: 'bg-cyan-100 text-cyan-700',
   telefon_gorusmesi: 'bg-emerald-100 text-emerald-700',
-  gorusme_planlandi: 'bg-violet-100 text-violet-700',
-  gorusme_yapildi: 'bg-purple-100 text-purple-700',
+  gorusme_planlandi: 'bg-brand-200 text-brand-800',
+  gorusme_yapildi: 'bg-brand-100 text-brand-900',
   takip_yapildi: 'bg-amber-100 text-amber-700',
   durum_degisti: 'bg-slate-100 text-slate-700',
   satis_kaydedildi: 'bg-emerald-100 text-emerald-700',
