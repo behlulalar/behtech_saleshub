@@ -5,6 +5,9 @@ sağlayıcı seçimi oraya yazılır; canlı veri ve sohbet geçmişi etkilenmez
 (canlıyla aynı sohbet kimliğine karışmasın diye).
 
     DATABASE_URL=.../behtech_crm_eval python -m ai.eval.run_assistant_eval --providers openai,nvidia --out /tmp/eval
+
+Farklı NVIDIA modellerini karşılaştırmak için "nvidia:<model>" verilebilir (yalnız bu süreçte geçerli, canlı ayar değişmez):
+    --providers openai,nvidia,nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b
 """
 
 from __future__ import annotations
@@ -40,6 +43,12 @@ def _reset_eval_quota(org_id: int) -> None:
         db.commit()
     finally:
         db.close()
+
+
+def split_spec(spec: str) -> tuple[str, str | None]:
+    """"nvidia:nvidia/model-adı" → ("nvidia", "nvidia/model-adı"); "openai" → ("openai", None)."""
+    provider, _, model = spec.partition(":")
+    return provider.strip(), (model.strip() or None)
 
 
 def merge_reports(paths: list[Path]) -> dict:
@@ -78,13 +87,17 @@ def run(providers: list[str], org_id: int, out_dir: Path, only: set[str] | None 
     cases = [c for c in CASES if not only or c.id in only]
     results: list[dict] = []
     with TestClient(app) as client:
+        from ai import llm_config
+        from config import settings
+
+        default_nvidia_model = settings.nvidia_model
         for provider in providers:
-            r = client.put("/api/ai/provider", json={"provider": provider}, headers=headers)
+            base, model_override = split_spec(provider)
+            r = client.put("/api/ai/provider", json={"provider": base}, headers=headers)
             if r.status_code != 200:
                 print(f"{provider}: seçilemedi ({r.status_code}) — atlanıyor", flush=True)
                 continue
-            from ai import llm_config
-
+            settings.nvidia_model = model_override if base == "nvidia" and model_override else default_nvidia_model
             llm_config.reset_provider_cache()
             _reset_eval_quota(org_id)  # test, aylık AI kotasına takılmasın (yalnız test veritabanında)
             conversations: dict[str, int] = {}

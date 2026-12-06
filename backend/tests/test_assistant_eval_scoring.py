@@ -78,3 +78,13 @@ def test_runner_refuses_live_database(monkeypatch):
         runner._guard()
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@h/behtech_crm_eval")
     runner._guard()
+
+
+def test_model_spec_is_split_and_labelled():
+    from ai.eval.report import provider_label
+    from ai.eval.run_assistant_eval import split_spec
+
+    assert split_spec("openai") == ("openai", None)
+    assert split_spec("nvidia:nvidia/nemotron-3.5-lightning-30b-a3b") == ("nvidia", "nvidia/nemotron-3.5-lightning-30b-a3b")
+    assert provider_label("nvidia:nvidia/nemotron-3.5-lightning-30b-a3b") == "nemotron-3.5-lightning-30b-a3b"
+    assert provider_label("nvidia") == "Nemotron"
