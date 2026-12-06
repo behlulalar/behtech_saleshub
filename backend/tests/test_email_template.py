@@ -93,3 +93,21 @@ def test_action_email_has_button_fallback_link_and_notes():
     assert "Buton çalışmazsa" in out
     assert "48 saat geçerlidir." in out
     assert "E-posta Doğrulama" in out
+
+
+def test_emails_declare_dark_mode_with_explicit_colours_and_a_readable_logo():
+    from email_template import DARK_CARD, DARK_PAGE, render_plain_email
+
+    html_out = render_plain_email("BehTech Sales Hub - Gün sonu özeti", "BehTech Sales Hub — Gün sonu özeti (06.12.2026)\n\nYeni kayıt: 3\n")
+    assert 'content="light dark"' in html_out and "prefers-color-scheme: dark" in html_out
+    assert DARK_PAGE in html_out and DARK_CARD in html_out
+    assert 'class="logo-pill"' in html_out  # koyu logo yazısı koyu zeminde kaybolmasın: beyaz hap
+    assert "[data-ogsb]" in html_out  # Outlook.com koyu mod
+
+
+def test_action_emails_use_the_same_dark_classes():
+    from email_template import render_action_email
+
+    out = render_action_email(subject="BehTech Sales Hub - Doğrulama", kicker="x", greeting="Merhaba", paragraphs=["a"],
+                              cta_label="Aç", cta_url="https://x.test/y", footnotes=["n"])
+    assert "prefers-color-scheme: dark" in out and 'class="ink"' in out and 'class="muted"' in out
