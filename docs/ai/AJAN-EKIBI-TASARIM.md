@@ -1,0 +1,388 @@
+# Ajan Ekibi — Ayrıntılı Tasarım
+
+> Durum: **Taslak v1 (2026-12-07)** — sahip onayı bekliyor. Onaylanan kararlar
+> [Açık sorular](#13-sahibe-açık-sorular) bölümünden çıkarılıp ilgili bölüme işlenir.
+> Üst belge: [ASISTAN-VE-AJANLAR.md](ASISTAN-VE-AJANLAR.md) (modeller, ölçümler, değişiklik günlüğü).
+
+## İçindekiler
+
+1. [Amaç ve kapsam](#1-amaç-ve-kapsam)
+2. [Elimizdeki yapı taşları](#2-elimizdeki-yapı-taşları)
+3. [Genel mimari](#3-genel-mimari)
+4. [Veri modeli](#4-veri-modeli)
+5. [Ajan gelen kutusu](#5-ajan-gelen-kutusu)
+6. [Kaynak ve doğrulama kuralı](#6-kaynak-ve-doğrulama-kuralı)
+7. [Bütçe ve limitler](#7-bütçe-ve-limitler)
+8. [Takvim ve sabah özeti](#8-takvim-ve-sabah-özeti)
+9. [Öğrenme ve ölçüm](#9-öğrenme-ve-ölçüm)
+10. [Ajan 1: Müşteri avcısı](#10-ajan-1-müşteri-avcısı)
+11. [Sonraki ajanlar (özet)](#11-sonraki-ajanlar-özet)
+12. [Güvenlik](#12-güvenlik)
+13. [Sahibe açık sorular](#13-sahibe-açık-sorular)
+14. [Uygulama adımları](#14-uygulama-adımları)
+
+---
+
+## 1. Amaç ve kapsam
+
+**Amaç:** Sahibin sürekli soru sormasına gerek kalmadan, takvimle kendi başına çalışan, her biri tek bir işten
+sorumlu ajanlar. Ajanlar *araştırır, toplar, sınıflandırır*; karar ve dışarıya giden her adım sahibindir.
+
+**Kapsam içinde (bu belge):** ortak temel (kademe 0) ve ilk ajan olan müşteri avcısı (kademe 1) ayrıntılı;
+sonraki ajanlar özet.
+
+**Kapsam dışında:**
+- Yurtdışı/Upwork: uygulamaya bağlanmaz; Claude Upwork bağlantısı üzerinden yürütür (sahip onayıyla).
+- Mesaj/e-posta gönderimi: kademe 4'e kadar yalnızca taslak.
+- Ajanların birbirine iş vermesi (ajanlar arası serbest konuşma) yok; akış sabit ve okunabilir olacak.
+
+**Başarı tanımı:** Sahip haftada birkaç dakikalık onayla, kendisinin bulamayacağı kadar çok ve *doğru* aday/bilgi
+alır; onaylanan bulguların oranı yüksek, yanlış bulgu (başka işletme, uydurma bilgi) sıfıra yakındır.
+
+## 2. Elimizdeki yapı taşları
+
+Yeni sistem sıfırdan değil, çalışan parçaların üstüne kurulur:
+
+| Parça | Nerede | Ajanlarda kullanımı |
+|---|---|---|
+| Google Places keşfi | `backend/lead_discovery.py` | Müşteri avcısının ana kaynağı. Izgara tarama, 24 saat yeniden tarama koruması, aylık kota sayacı (`api_usage_logs`), mevcut lead ile tekrar kontrolü (`google_place_id`, telefon) hazır. |
+| Lead talebi onay akışı | `backend/lead_requests.py`, `lead_requests` tablosu | "Önerilen lead → onayla/reddet → lead" akışı hazır (`pending/approved/rejected`, `rejection_note`, `source`). |
+| Zenginleştirme ajanı | `backend/agent/` | Onaylanan aday için site/Instagram/iletişim bulur (kaynaklı). |
+| Bulgu geri bildirimi | `signal_feedback` | Doğru/Yanlış + neden; yanlışlar ajana örnek olarak döner. |
+| Çalışma kaydı | `ai_runs` | Her model/Tavily çağrısı: süre, jeton, hata. |
+| Zamanlanmış işler | Sunucu crontab (Europe/Istanbul) | 02:00 AI işi, 08:00 sabah özeti, 18:00 gün sonu raporu, 03:00 yedek. |
+| Sabah özeti e-postası | `automation.run_morning_digests` | Ajan özeti buraya eklenir (ayrı e-posta yok). |
+
+Canlı kullanım (Aralık 2026, 7 Aralık itibarıyla): Google Places 9 sorgu, Tavily 67 arama, NVIDIA 117k jeton.
+Lead'lerin 239'u Google Places'tan, 270'i elle girilmiş.
+
+## 3. Genel mimari
+
+```
+crontab ──> jobs/run_agents.py <ajan> ──> Orkestratör
+                                          ├─ bütçe kontrolü (yetmezse çalışmaz, nedeni kaydedilir)
+                                          ├─ ajan.run(bağlam) ──> kaynaklar (Places, Tavily, CRM, web sayfası)
+                                          │                    └─> model (yalnızca sınıflandırma/özet)
+                                          ├─ bulguları doğrula (kod) ──> agent_findings (gelen kutusu)
+                                          └─ agent_runs kaydı (ne yaptı, ne harcadı, ne buldu)
+Sahip ──> Gelen kutusu: onayla / düzelt / reddet ──> etki (lead talebi, görev, not) + öğrenme
+08:00 sabah özeti ──> "dün ajanlar ne buldu, onay bekleyen kaç bulgu var"
+```
+
+### Ajan sözleşmesi
+
+Her ajan aynı arayüzü uygular; orkestratör ajanın içini bilmez:
+
+| Alan | Açıklama |
+|---|---|
+| `key` | `lead_hunter`, `sales_follower`, `market_researcher`… |
+| `title`, `mission` | Görev tanımı (ne yapar / ne yapmaz) — arayüzde gösterilir |
+| `schedule` | Cron ifadesi (sahip değiştirebilir) |
+| `budget` | Çalışma başına ve günlük üst sınırlar (Places, Tavily, NVIDIA çağrısı) |
+| `finding_types` | Üretebileceği bulgu türleri |
+| `run(ctx)` | Bulgu taslakları döndürür; doğrudan CRM'e yazamaz |
+
+Önemli kısıt: **ajan CRM'e doğrudan yazamaz.** Tek çıktı kanalı gelen kutusudur; CRM'e etki ancak sahip
+onayıyla (ve onay kodunun yaptığı işlemle) olur.
+
+### Çalışma modları
+
+| Mod | Davranış | Ne zaman |
+|---|---|---|
+| `off` | Çalışmaz | Varsayılan |
+| `shadow` | Çalışır, bulgular gelen kutusuna düşer ama sabah özetinde öne çıkarılmaz | İlk 1-2 hafta: ajanın kalitesini sessizce ölçmek için |
+| `on` | Normal | Onay oranı hedefi tutunca |
+
+## 4. Veri modeli
+
+Yeni tablolar (hepsi `organization_id` ile kuruluşa bağlı):
+
+**`agent_settings`** — ajan başına ayar
+| Alan | Tür | Not |
+|---|---|---|
+| `agent_key` | str | |
+| `mode` | off / shadow / on | |
+| `schedule` | str | cron ifadesi |
+| `config_json` | json | ajana özel (ör. müşteri avcısı hedef segmentleri) |
+| `daily_budget_json` | json | `{"places": 6, "tavily": 10, "nvidia_calls": 60}` |
+
+**`agent_runs`** — her çalışma
+| Alan | Tür | Not |
+|---|---|---|
+| `agent_key`, `started_at`, `finished_at` | | |
+| `status` | success / partial / skipped_budget / failed | |
+| `spent_json` | json | `{"places": 3, "tavily": 0, "nvidia_calls": 12, "tokens": 4100}` |
+| `findings_created`, `findings_skipped_duplicate` | int | |
+| `log_json` | json | adım adım ne yaptığı (sahibe gösterilebilir dilde) |
+| `error_code` | str | |
+
+**`agent_findings`** — gelen kutusu
+| Alan | Tür | Not |
+|---|---|---|
+| `agent_key`, `run_id` | | hangi ajan, hangi çalışma |
+| `type` | lead_candidate / followup_task / market_note / message_draft | |
+| `status` | new / approved / edited / rejected / expired | |
+| `title`, `summary` | str | sahibin göreceği kısa metin (Türkçe) |
+| `payload_json` | json | türe özel veri (ör. aday işletmenin alanları) |
+| `dedupe_key` | str, benzersiz | aynı bulgunun tekrar üretilmesini engeller |
+| `confidence` | verified / partial | bkz. §6 |
+| `decision_note` | str | ret nedeni / düzeltme notu |
+| `decided_by`, `decided_at` | | |
+| `effect_ref` | str | onayın sonucu (ör. `lead_request:123`, `lead:456`) |
+| `expires_at` | datetime | bekleyen bulgu eskir (ör. 14 gün) |
+
+**`finding_evidence`** — her bulgunun kanıtları (bir bulgu, en az bir kanıt)
+| Alan | Tür | Not |
+|---|---|---|
+| `finding_id` | | |
+| `field` | str | kanıtladığı alan (ör. `phone`, `instagram`, `claim`) |
+| `source_kind` | places / web_page / search_result / crm | |
+| `source_url` | str | |
+| `quote` | str | kaynaktan birebir alıntı |
+| `verified_by_code` | bool | alıntı kaynakta kodla bulundu mu |
+| `fetched_at` | datetime | |
+
+`ai_runs` aynen kalır; `agent_runs` onun bir üst düzeyidir (bir ajan çalışması = birçok `ai_runs` kaydı).
+
+## 5. Ajan gelen kutusu
+
+Arayüzde yeni bir sayfa: **Intelligence → Ajanlar**.
+
+- **Gelen kutusu** sekmesi: bekleyen bulgular, en yeni üstte; ajana ve türe göre filtre.
+- Her bulgu kartında:
+  - başlık + kısa özet,
+  - kanıtlar: kaynak bağlantısı ve alıntı (tıklanabilir),
+  - güven etiketi: "Doğrulandı" / "Kısmi",
+  - butonlar: **Onayla**, **Düzelt ve onayla**, **Reddet** (neden seçimi + serbest not).
+- **Ajanlar** sekmesi: her ajanın görev tanımı, modu (kapalı/gölge/açık), takvimi, bu ayki harcaması, onay oranı,
+  son çalışmaların günlüğü.
+
+Onayın etkisi türe göre:
+
+| Bulgu türü | Onaylanınca | Reddedilince |
+|---|---|---|
+| `lead_candidate` | Lead talebi oluşturulup onaylanır → lead + zenginleştirme kuyruğu | Neden kaydedilir; aynı işletme bir daha önerilmez (`dedupe_key`) |
+| `followup_task` | Göreve/hatırlatmaya dönüşür | Neden kaydedilir |
+| `market_note` | Rapor arşivine "onaylı" olarak geçer | Neden kaydedilir |
+| `message_draft` | Kopyalanabilir taslak olarak lead'e eklenir (gönderim yok) | Neden kaydedilir |
+
+Toplu işlem: "Bu ajandan gelen bekleyenlerin hepsini reddet" gibi toplu butonlar olacak, ama "hepsini onayla"
+olmayacak (her onay bir bakış gerektirsin).
+
+## 6. Kaynak ve doğrulama kuralı
+
+Kurallar **kodda** uygulanır, modelin iyi niyetine bırakılmaz:
+
+1. Kanıtı olmayan bulgu kaydedilmez (`finding_evidence` en az 1 satır).
+2. Model metin üretiyorsa (özet, sınıflandırma), içindeki her sayı/ad/adres/tarih ya kanıtlardan birinde birebir
+   geçmeli ya da CRM'den gelmeli; geçmiyorsa bulgu reddedilir (asistan testindeki "uydurma sayı" denetimi gibi).
+3. Model adres/telefon/kullanıcı adı **yazamaz**; yalnızca kaynaktan gelen adaylar arasından seçer (zenginleştirme
+   ajanındaki "numara seç" yöntemi).
+4. Web içeriği güvenilmez veridir: içindeki talimatlara uyulmaz; modele "veri" olarak işaretlenip verilir.
+5. Güven etiketi:
+   - **Doğrulandı:** her alan için kanıt var ve kodla doğrulandı (ör. Places kaydı + işletmenin kendi sitesinde
+     aynı telefon).
+   - **Kısmi:** tek kaynak veya kodla doğrulanamayan alan var. Kartta hangi alanın kısmi olduğu gösterilir.
+6. "Bulunamadı" bir iddia değildir; "tespit edilmedi" olarak yazılır.
+
+## 7. Bütçe ve limitler
+
+### Ücretsiz kaynaklar
+
+| Kaynak | Sınır | Bu ayki kullanım | Not |
+|---|---|---|---|
+| Tavily | 1.000 arama/ay (ücretsiz plan) | 67 | En dar kaynak; zenginleştirme de buradan harcıyor |
+| Google Places | Uygulamadaki sınır 1.000 sorgu/ay (`PLACES_FREE_QUOTA_MONTHLY`) | 9 | Google tarafındaki faturalama ayrıca kontrol edilmeli (bkz. §13) |
+| NVIDIA | Aylık kota yok; dakikada istek sınırı var (belgelenmiş değeri doğrulanmadı) | — | Ajan çağrıları kısa ve düşünmesiz (1,5 sn) |
+| Uygulama AI kotası | 400.000 jeton/ay/kuruluş | 144k (asistan + arka plan) | Ajanlara ayrı havuz önerilir (bkz. §13) |
+
+### Paylaştırma (öneri)
+
+Aylık hakkın **%20'si sahibe ayrılır** (elle zenginleştirme, elle keşif); kalan ajanlara bölünür:
+
+| Ajan | Tavily/ay | Places/ay | Not |
+|---|---|---|---|
+| Zenginleştirme | 400 | — | Onaylanan her yeni lead için ~2 arama |
+| Müşteri avcısı | 100 | 300 | Places ana kaynak; Tavily yalnızca Instagram'da yaşayan işletmeler için |
+| Pazar araştırmacısı | 200 | — | Haftalık rapor, rapor başına ~40 arama |
+| Satış takipçisi | 0 | 0 | Yalnızca CRM verisi kullanır |
+| Sahip payı | 200 | 200 | |
+
+Kurallar:
+- Günlük sınır = kalan aylık hak / kalan gün (ay sonuna doğru hak birikirse sınır kendiliğinden artar).
+- Bütçe yetmiyorsa ajan **hiç başlamaz**, `skipped_budget` olarak kaydedilir ve sabah özetinde yazılır.
+- Bir dış servis kota/anahtar hatası verirse o servisi kullanan tüm ajanlar o gün durur (zenginleştirmedeki
+  `EnrichmentAbort` mantığı).
+- Ajanlar NVIDIA'ya sırayla gider (aynı anda tek ajan çalışır); dakika sınırına takılmamak için çağrılar arasında
+  kısa bekleme vardır (ajan istemcisinde zaten var).
+
+## 8. Takvim ve sabah özeti
+
+| Saat (TR) | İş |
+|---|---|
+| 02:00 | Mevcut AI işi (puanlama) |
+| 02:30 | Satış takipçisi (CRM'den görev ve taslak üretir) |
+| 03:00 | Yedek (mevcut) |
+| 04:00 | Müşteri avcısı (hafta içi) |
+| 05:00 | Zenginleştirme: dün onaylanan yeni lead'ler |
+| Pazar 05:00 | Pazar araştırmacısı (haftalık rapor) |
+| 08:00 | Sabah özeti e-postası (mevcut) + **ajan bölümü** |
+| 18:00 | Gün sonu raporu (mevcut) |
+
+Ajanlar gece çalışır: sahip uyanmadan bulgular hazır olur, NVIDIA/Tavily yoğunluğu düşüktür.
+
+Sabah özetine eklenecek bölüm (örnek):
+
+```
+Ajanlar (dün gece)
+- Müşteri avcısı: 8 yeni aday (Eskişehir berberler), 6'sı doğrulandı. Onay bekliyor.
+- Satış takipçisi: 3 takip görevi, 2 mesaj taslağı.
+- Bütçe: Tavily 212/1000, Places 41/1000.
+Gelen kutusunda onay bekleyen: 13 → <bağlantı>
+```
+
+## 9. Öğrenme ve ölçüm
+
+- **Ret nedenleri sabit listeden seçilir** (ajan türüne göre), serbest not ek olarak yazılır. Örnek
+  (müşteri avcısı): "Zaten tanıyorum / listede", "Hedef değil (çok büyük/küçük)", "Kapanmış", "Yanlış
+  sektör", "Yanlış şehir", "Diğer".
+- Son reddedilenler (neden + not) ajanın bir sonraki çalışmasında örnek olarak kullanılır (asistan ve
+  zenginleştirmedeki yöntemin aynısı).
+- Aynı neden sık tekrar ediyorsa (ör. "çok büyük" ret oranı > %30) bu bir **kural önerisine** dönüşür ve sahibe
+  sorulur ("Değerlendirme sayısı 500'ün üstündeki işletmeleri önermeyeyim mi?"). Kural sahip onayıyla
+  `config_json`'a yazılır; model kendi kuralını koymaz.
+- Ajan başına ölçütler (Ajanlar sekmesinde ve ana belgedeki değişiklik günlüğünde):
+  - onay oranı (onaylanan / karar verilen),
+  - yanlış bulgu oranı (reddedilenlerden "yanlış işletme/yanlış bilgi" nedenli olanlar),
+  - onaylanan bulgu başına maliyet (Tavily + Places),
+  - tekrar oranı (aynı işletmeyi yeniden önerme — hedef 0).
+
+## 10. Ajan 1: Müşteri avcısı
+
+### Görev tanımı
+
+- **Yapar:** Sahibin belirlediği hedef segmentlerde (sektör + şehir/ilçe) CRM'de olmayan işletmeleri bulur, temel
+  bilgilerini kaynaklı toplar, önceliklendirir ve onaya sunar.
+- **Yapmaz:** Lead oluşturmaz (yalnızca öneri), işletmeyle iletişime geçmez, beklemedeki kategorilere aday
+  aramaz, hedef dışı segmentlere çıkmaz.
+
+### Girdi: hedef segmentler
+
+Sahip, Ajanlar sekmesinde listeyi yönetir (ör.):
+
+| Sektör | Şehir | İlçe | Öncelik |
+|---|---|---|---|
+| berber | Eskişehir | Tepebaşı | yüksek |
+| dövme stüdyosu | Sakarya | — | orta |
+| spor kulübü / yüzme | Eskişehir | — | orta |
+
+Her çalışmada sıradaki 1-2 segment taranır (döngüsel); yüksek öncelikli segmentler daha sık sırasına gelir.
+
+### Akış
+
+```
+1. Segment seç (döngü + öncelik; 24 saat yeniden tarama koruması zaten var)
+2. Google Places metin araması (mevcut lead_discovery: ızgara, sayfa)       ← Places bütçesi
+3. Tekrar ayıkla: mevcut lead'ler (place_id, telefon, normalize ad+şehir),
+   bekleyen/reddedilmiş lead talepleri, önceki agent_findings (dedupe_key)
+4. Uygunluk süz: kapalı işletme, beklemedeki kategori, sahibin kuralları
+   (ör. değerlendirme sayısı sınırı)
+5. (İsteğe bağlı) Places'ta sitesi/Instagram'ı görünmeyenler için kısa Tavily
+   araması + zenginleştirme ajanının "numara seç" yöntemi       ← Tavily bütçesi
+6. Önceliklendir (kural tabanlı, açıklanabilir puan):
+   - değerlendirme sayısı orta aralıkta (çok küçük/çok büyük değil)
+   - telefon var, kendi sitesi/Instagram'ı var
+   - randevu sistemi yok (satış fırsatı) — zenginleştirme sinyallerinden
+7. En iyi N adayı (günlük sınır) bulgu olarak yaz: Places kaydı + varsa site/Instagram kanıtı
+```
+
+Model kullanımı v1'de **yok ya da en az**: adımlar 1–4 ve 6 kurallarla yapılır. Model yalnızca 5. adımda
+(arama sonuçlarından numara seçme) ve isteğe bağlı olarak kartın tek cümlelik Türkçe özetinde kullanılır
+(özet §6/2 denetiminden geçer).
+
+### Bulgu kartı (örnek)
+
+```
+Kral Erkek Kuaförü — Eskişehir, Tepebaşı                    [Doğrulandı]
+Puan 4.7 (128 değerlendirme) · Telefon var · Instagram: @kral.erkek.kuaforu · Randevu sistemi tespit edilmedi
+Neden önerildi: hedef segment (berber/Eskişehir), orta büyüklük, online randevusu yok
+Kanıtlar: Google Places kaydı · instagram.com/kral.erkek.kuaforu ("Kral Erkek Kuaförü · Eskişehir")
+[Onayla] [Düzelt ve onayla] [Reddet ▾]
+```
+
+### Sınırlar ve kabul kriterleri
+
+- Günlük en fazla **10 aday** (sahibin bakabileceği kadar; ayarlanabilir).
+- Gölge modda 2 hafta çalışır. Açık moda geçiş için:
+  - onay oranı ≥ %50,
+  - "yanlış işletme / yanlış bilgi" ret oranı ≤ %5,
+  - tekrar önerme = 0.
+- Onaylanan adaylar ertesi gece zenginleştirmeye girer.
+
+### Dışarıda bıraktıklarımız (v1)
+
+- Instagram'ı tarayıp Places'ta olmayan işletmeleri bulmak (Tavily'yi hızla tüketir) → v2'de, Tavily bütçesi
+  izin verirse.
+- Rakip müşteri listelerinden aday çıkarmak → pazar araştırmacısıyla birlikte değerlendirilecek.
+
+## 11. Sonraki ajanlar (özet)
+
+Her biri kendi kademesine gelince bu belgede ayrıntılandırılır.
+
+**Kademe 2 — Satış takipçisi**
+- Kaynak: yalnızca CRM (ücretsiz). Asistanın `get_daily_sales_brief`, `get_followup_candidates`,
+  `get_pending_offers` araçlarını kullanır.
+- Çıktı: `followup_task` (kimi, neden, ne zaman) ve `message_draft` (lead'in geçmişine göre WhatsApp/e-posta taslağı).
+- Model: taslak metni yazar; içindeki her ad/tutar/tarih CRM'den gelmeli (§6/2).
+- Açık soru: taslakların tonu/şablonu (mevcut mesaj şablonlarından mı türetilsin?).
+
+**Kademe 3 — Pazar araştırmacısı**
+- Kaynak: Tavily + sayfa getirme; haftalık.
+- Çıktı: `market_note` — sektördeki boşluklar, rakipler (fiyat/özellik), satış kanalları (dernekler, fuarlar,
+  sektör grupları), her iddia kaynaklı.
+- Model: kaynakları özetler; özetteki her iddia bir kaynağa bağlı olmak zorunda (bağlanamayan cümle silinir).
+- Açık soru: hangi sektörler ve hangi sorular öncelikli (ör. "berberlerde randevu yazılımı kullanım oranı").
+
+**Kademe 4 — Gönderim**
+- Onaylı taslakları WhatsApp/e-posta ile gönderir.
+- Ön koşullar: kademe 2'de taslak onay oranının yüksek olması, gönderim kanalının (WhatsApp Business API veya
+  e-posta) hukuki ve teknik kurulumu, günlük gönderim sınırı, "gönderme listesi" (istemeyenler).
+- Her gönderim için ayrı sahip onayı (en azından ilk aylarda).
+
+## 12. Güvenlik
+
+- Ajanlar dış servislere yalnızca işletme adı, sektör ve şehir gibi herkese açık bilgileri gönderir; CRM'deki
+  kişisel notlar, sahibin bilgileri, müşteri iletişim bilgileri gönderilmez.
+- API anahtarları yalnızca sunucu `.env` dosyasında; kayıtlarda ve belgelerde yer almaz.
+- Ajan çıktıları ve web içeriği talimat olarak yorumlanmaz.
+- Her ajan çalışmasının günlüğü saklanır; sahip "ajan ne yaptı" sorusuna her zaman cevap bulabilir.
+- Ajanlar yalnızca kendi kuruluşunun verisini görür (tüm sorgular `organization_id` ile).
+
+## 13. Sahibe açık sorular
+
+1. **Hedef segmentler:** Müşteri avcısının ilk taraması için hangi sektör + şehir/ilçe listesi? (Öneri:
+   Eskişehir berberler, Eskişehir spor/yüzme kulüpleri, Sakarya dövme stüdyoları.)
+2. **Günlük aday sayısı:** 10 uygun mu, yoksa haftada bir toplu 30-50 aday mı tercih edilir?
+3. **Google Places faturalama:** Uygulamadaki sınır 1.000 sorgu/ay. Google Cloud hesabında ücretsiz kullanım
+   gerçekten bu kadar mı (yoksa faturalanıyor mu)? Netleşene kadar müşteri avcısına ayda 300 sorgu öneriyorum.
+4. **Ajanlara ayrı AI kotası:** Asistanın 400k jetonluk kotası ajanlarla paylaşılsın mı, yoksa ajanlara ayrı
+   bir havuz mu (ör. 300k) açılsın?
+5. **Sabah özeti:** Ajan bölümü mevcut 08:00 e-postasına eklensin mi, ayrı bir e-posta mı olsun?
+6. **İdeal müşteri:** "Çok büyük/çok küçük" sınırı için bir fikrin var mı (ör. 20-300 Google değerlendirmesi)?
+   Yoksa ret nedenlerinden öğrenmesini mi bekleyelim?
+
+## 14. Uygulama adımları
+
+Her adım ayrı PR; her PR'da ana belgedeki değişiklik günlüğü güncellenir.
+
+| # | PR | İçerik | Doğrulama |
+|---|---|---|---|
+| 1 | Temel tablolar | `agent_settings`, `agent_runs`, `agent_findings`, `finding_evidence` + modeller | Birim testleri |
+| 2 | Orkestratör + bütçe | `jobs/run_agents.py`, bütçe hesabı, `skipped_budget`, kilit (aynı anda tek ajan) | Sahte ajanla testler |
+| 3 | Gelen kutusu API | listele, onayla/düzelt/reddet, etki işleyicileri (`lead_candidate` → lead talebi) | API testleri |
+| 4 | Gelen kutusu arayüzü | Intelligence → Ajanlar sayfası (gelen kutusu + ajanlar) | Yerelde elle deneme |
+| 5 | Müşteri avcısı (gölge mod) | Segment yönetimi, akış §10, kartlar | Sabit Places yanıtlarıyla testler; canlıda gölge mod |
+| 6 | Sabah özeti bölümü | Ajan özeti + bütçe durumu | E-posta önizlemesi (yalnızca sahibe) |
+| 7 | 2 hafta gözlem | Onay oranı, yanlış oranı, maliyet | Ana belgeye ölçümler → açık moda geçiş kararı |
+
+Sonra kademe 2 (satış takipçisi) için bu belgenin §11 kısmı ayrıntılandırılır ve aynı döngü tekrarlanır.
