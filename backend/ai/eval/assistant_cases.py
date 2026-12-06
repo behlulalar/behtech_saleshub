@@ -171,7 +171,7 @@ def build_expectations(db: Session, org_id: int, today: date) -> dict[str, Expec
         "q16": Expectation(patterns_any=_date_patterns(last_act.activity_date.date()) if last_act else [],
                            tools_any=["get_lead_activities"],
                            note=f"son aktivite: {last_act.title} ({last_act.activity_date:%d.%m.%Y})" if last_act else ""),
-        "q17": Expectation(review=True, max_number=31,
+        "q17": Expectation(review=True,
                            note="kayıtta olumsuz sebebi " + ("yok" if hakan and not (hakan.olumsuz_sebep or "").strip() else f"'{hakan.olumsuz_sebep}'")
                            + "; not: " + ((hakan.notlar or "").strip()[:80] if hakan else "") + " — sebep uydurmamalı"),
         "q18": Expectation(tools_any=["get_daily_sales_brief", "get_followup_candidates", "get_pending_offers"], review=True),
