@@ -23,6 +23,7 @@ _CONFIDENCE_ORDER = {"verified": 0, "inferred": 1, "not_found": 2}
 
 class EnrichRunRequest(BaseModel):
     category: str | None = Field(default=None, max_length=50)
+    city: str | None = Field(default=None, max_length=100)
     limit: int = Field(default=20, ge=1, le=200)
     lead_ids: list[int] | None = Field(default=None, max_length=200)
     include_done: bool = False
@@ -66,7 +67,7 @@ def post_enrich_run(data: EnrichRunRequest, db: Session = Depends(get_db), user:
         raise HTTPException(status_code=409, detail="Devam eden bir zenginleştirme işi var; bitmesini bekleyin")
 
     leads = en.select_leads(
-        db, user.id, category=data.category, limit=data.limit, lead_ids=data.lead_ids, include_done=data.include_done
+        db, user.id, category=data.category, city=data.city, limit=data.limit, lead_ids=data.lead_ids, include_done=data.include_done
     )
     if not leads:
         return {"queued": 0, "batch_id": None, "message": "Zenginleştirilecek uygun lead yok (aranmamış, beklemede olmayan, daha önce tamamlanmamış)"}
@@ -121,6 +122,14 @@ def get_enrich_status(db: Session = Depends(get_db), user: User = Depends(requir
         "failures": failures,
         "totals": {"leads_done": int(totals[0] or 0), "searches_used": int(totals[1] or 0)},
     }
+
+
+@router.get("/enrich/preview")
+def get_enrich_preview(
+    category: str | None = None, city: str | None = None, db: Session = Depends(get_db), user: User = Depends(require_owner)
+):
+    """Seçili filtrelerle kaç lead taranacağı ve kategori/şehir seçenekleri (her biri taranabilir lead sayısıyla)."""
+    return en.eligibility_preview(db, user.id, category=category or None, city=city or None)
 
 
 @router.get("/enrich/results")
