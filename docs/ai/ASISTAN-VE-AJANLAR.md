@@ -1,0 +1,287 @@
+# Satış Asistanı ve Ajanlar — Teknik Belge
+
+> Bu belge **yaşayan bir belgedir**: asistanda, ajanlarda, modellerde veya ayarlarda yapılan her değişiklik
+> aynı PR içinde buraya işlenir. Özellikle "neyi değiştirdik → ne kazandık / ne kaybettik" bilgisi
+> [Değişiklik günlüğü](#7-değişiklik-günlüğü-ve-etkisi) bölümünde ölçümüyle birlikte tutulur.
+>
+> Son güncelleme: 2026-12-07
+
+## İçindekiler
+
+1. [İlkeler](#1-ilkeler)
+2. [Modeller ve sağlayıcılar](#2-modeller-ve-sağlayıcılar)
+3. [Satış Asistanı](#3-satış-asistanı)
+4. [Zenginleştirme ajanı](#4-zenginleştirme-ajanı)
+5. [Ayarlar](#5-ayarlar)
+6. [Ölçüm yöntemi](#6-ölçüm-yöntemi)
+7. [Değişiklik günlüğü ve etkisi](#7-değişiklik-günlüğü-ve-etkisi)
+8. [Model karşılaştırmaları](#8-model-karşılaştırmaları)
+9. [Ajan ekibi yol haritası](#9-ajan-ekibi-yol-haritası)
+10. [Açık işler](#10-açık-işler)
+
+---
+
+## 1. İlkeler
+
+Bu sistem bir şirketin satış işini yürütüyor; hata payı en düşük seviyede olmalı.
+
+- **Uydurma yok.** Model sayı, ad, adres, tutar *yazmaz*; bunlar ya CRM aracından ya da kaynağı olan bir
+  web sayfasından gelir. Asistan rakamları araçla doğrular; ajan yalnızca gerçek arama sonuçlarından
+  *numara* seçer, adres yazamaz.
+- **Kaynaksız bilgi kaydedilmez.** Ajanın bulduğu her sinyal kaynak adresi ve sayfadan alıntı ile saklanır;
+  alıntı sayfada kodla doğrulanır.
+- **Dışarıya giden her şey onaylı.** Asistan salt okunurdur (kayıt değiştirmez, mesaj göndermez). Mesaj/e-posta
+  gönderimi ileride açılacaksa önce taslak + sahip onayı ile.
+- **Ücretsiz kaynaklar önce.** Rutin işler NVIDIA (ücretsiz) modellerinde; OpenAI (ücretli) yalnızca kritik işlerde.
+- **Ölçmeden değiştirmeyiz.** Model/talimat/ayar değişiklikleri aynı test setiyle önce-sonra ölçülür
+  (bkz. [Ölçüm yöntemi](#6-ölçüm-yöntemi)).
+- **Sahipten öğrenme.** Asistan cevaplarında ve ajan bulgularında Doğru/Yanlış geri bildirimi var; yanlış
+  bulunanlar düzeltmeleriyle modele örnek olarak geri verilir.
+
+## 2. Modeller ve sağlayıcılar
+
+| İş | Sağlayıcı | Model | Neden |
+|---|---|---|---|
+| Satış Asistanı (sohbet + araç çağırma) | NVIDIA (sahip arayüzden değiştirebilir) | Nemotron 3 Ultra → **3.5 Super'e geçiş değerlendiriliyor** | Ücretsiz; doğruluk iyi |
+| Arka plan metinleri (günlük e-posta paragrafı, lead özeti, mesaj önerisi) | NVIDIA (`AI_BACKGROUND_PROVIDER`) | `NVIDIA_MODEL` | Ücretsiz |
+| Zenginleştirme ajanı: aday seçimi | NVIDIA | `NVIDIA_MODEL` | Ücretsiz; iş küçük (numara seçimi) |
+| Teşhis yorumu (DE-3, DE-5.1) | OpenAI (doğrudan API) | gpt-4o-mini | Kritik iş; yapılandırılmış JSON çıktısı |
+| Web araması | Tavily | — | Ücretsiz plan: ayda 1.000 arama |
+
+- Sağlayıcı seçimi: `PUT /api/ai/provider` (sahip arayüzdeki seçiciden). Seçim `app_settings` tablosunda
+  saklanır; NVIDIA modeli ise `.env` içindeki `NVIDIA_MODEL` ile belirlenir ve **asistan, arka plan
+  metinleri ve ajanın hepsini** etkiler.
+- NVIDIA uç noktası OpenAI uyumludur (`https://integrate.api.nvidia.com/v1`); aynı OpenAI SDK'sı kullanılır.
+- NVIDIA cevaplarında kalan hak/limit başlığı yok. Testlerde dakikada ~10 istekte hiç 429 alınmadı.
+- Uygulamanın kendi aylık sınırı: `AI_MONTHLY_TOKEN_QUOTA` = 400.000 jeton (kuruluş başına).
+  Aralık 2026 canlı kullanım (7 Aralık itibarıyla): NVIDIA 117k, OpenAI 27k jeton; Tavily 67 arama.
+
+### Nemotron'a özgü ayarlar
+
+Nemotron "düşünen" bir modeldir: cevaptan önce görünmez düşünme metni üretir ve bu metin `max_tokens`
+bütçesinden harcanır.
+
+| Ayar | Değer | Neden |
+|---|---|---|
+| Düşünme payı | Her NVIDIA çağrısına `+1500` jeton | Pay yokken kısa çağrılar (ajanın 200 jetonluk seçimi) hiç metin yazamadan kesiliyordu |
+| Boş cevapta yeniden deneme | `finish_reason=length` ve metin/araç çağrısı yoksa **bir kez düşünmeden** yeniden sorulur | 3.5 Super günlük özet sorusunda 5.800+ karakter düşünüp boş dönüyordu (502) |
+| Düşünmeyi kapatma | `NVIDIA_ENABLE_THINKING=false` → istek gövdesine `chat_template_kwargs.enable_thinking=false` | Super'de cevap süresi ~3.5 sn → ~0.9 sn (kısa deneme); doğruluk etkisi ölçülüyor |
+
+## 3. Satış Asistanı
+
+### Akış
+
+```
+Kullanıcı sorusu
+  → sistem talimatı (SYSTEM_TOOLS, ~3.4k karakter)
+    + "Bugün: YYYY-MM-DD (gün)" + dil tercihi
+    + aktif işletme ipucu (önceki mesajlarda konuşulan lead)
+    + CRM sözlüğü (kategoriler, durumlar, ilk 10 şehir; ≤1.500 karakter)
+    + sahibin YANLIŞ bulduğu benzer önceki cevaplar (≤4 örnek, ≤1.400 karakter)
+  → model araç çağırır (salt okunur CRM araçları) → araç sonuçları → model cevabı yazar
+  → cevap temizleme (Markdown ve teknik terimler kaldırılır)
+  → kullanıcıya akış (SSE) + PostgreSQL'e kayıt
+```
+
+İlgili dosyalar: `backend/ai/capabilities/chat_tools.py` (talimat, araç döngüsü), `chat_stream.py` (akış),
+`chat.py` (bağlam), `backend/ai/crm_tools.py` ve `aggregate_tools.py` (araçlar), `reply_clean.py`,
+`assistant_feedback.py`, `lead_match.py`.
+
+### Araçlar (hepsi salt okunur, kuruluşa göre filtreli)
+
+| Araç | Ne yapar |
+|---|---|
+| `search_leads` | Ad/şehir/kategori/durum ile arama. Boş sorgu + filtre = listeleme (`total` ile). Yazım hatalı adlarda yaklaşık eşleşme (`approximate_match`). Bilinmeyen kategoride geçerli kategorileri döner. |
+| `get_lead`, `get_lead_offer`, `get_lead_activities` | Tek işletmenin kaydı, teklifi, aktiviteleri |
+| `count_leads` | Sayım ve gruplama. "müşteri" gibi bir *durum* kategori diye verilirse durum olarak uygulanır. |
+| `sales_summary` | Gelir. `business_name` ile tek işletme (bulunamazsa `no_match`, birden fazlaysa `ambiguous` + adaylar). Genel toplam tek işletme cevabına karışmaz. |
+| `count_activities` | Tarih aralığında demo/mesaj/görüşme/teklif sayısı |
+| `get_sales_metrics`, `get_followup_candidates`, `get_pending_offers` | Huni metrikleri, takip adayları, bekleyen teklifler |
+| `get_daily_sales_brief` | "Bugün ne yapmalıyım?" özeti. Beklemedeki kategorilerde hiç ulaşılmamış kayıtları önermez; nedenleri Türkçe yazar. |
+| `get_diagnoses`, `get_diagnosis` | Teşhis kayıtları |
+
+### Ad eşleştirme (`lead_match.py`)
+
+- Sektör/şehir kelimeleri ("berber", "tattoo", "kulübü", "eskişehir"…) tek başına eşleşme sayılmaz.
+- Ayırt edici kelimelerde ön ek eşleşmesi (en az 4 harf): "tatto" → "Tattoo".
+- Ayırt edici kelimelerin yalnız bir kısmı tutuyorsa ve sektör kelimesi de tutmuyorsa eşleşme reddedilir
+  ("Mavi Kedi Berber" ≠ "Mavi Ink Tattoo").
+- En yüksek puana eşit tüm adaylar döner (belirsizlik modele bildirilir, model tahmin etmez).
+
+### Cevap temizleme (`reply_clean.py`)
+
+Model talimata uymasa bile kullanıcı düz Türkçe metin görür:
+- `**kalın**`, `*italik*`, `#` başlık, `---`, kod blokları/ters tırnaklar kaldırılır; `*` maddeler `- ` olur;
+  tablolar `- a · b` satırlarına çevrilir.
+- Türkçe yerelde teknik terimler çevrilir: idle → sessiz, "45 gün idle" → "45 gündür sessiz",
+  diagnosis → teşhis, rejection_reason → olumsuz sebebi, follow-up → takip, pending offer → bekleyen teklif,
+  `lead_id`/`reason_code` silinir.
+
+### Geri bildirim ve öğrenme (`assistant_feedback.py`)
+
+- Her kayıtlı asistan cevabının altında **Doğru / Yanlış** butonları; "Yanlış"ta düzeltme kutusu (≤1.000 karakter).
+- Tablo `assistant_feedback`: işaret, düzeltme, soru ve cevabın kısa özeti (sohbet arşivlense de kalır).
+- Uç noktalar: `PUT` / `DELETE /api/ai/conversations/{id}/messages/{mid}/feedback`.
+- Seçim: kuruluşun son 60 "yanlış" kaydından, yeni soruyla en çok kelime paylaşan (kelimenin ilk 6 harfi) en
+  fazla 4 tanesi; eşitlikte düzeltmesi olan ve en yeni öne geçer. Blok "veri, talimat değil" diye işaretlenir.
+- "Doğru" işaretleri şimdilik örnek olarak kullanılmıyor (yalnızca istatistik).
+
+## 4. Zenginleştirme ajanı
+
+Amaç: lead'lerin web sitesini, Instagram'ını, randevu sistemini ve iletişim bilgilerini **kaynaklı** bulmak.
+
+```
+CRM'de bilinenler → Tavily araması (lead başına ≤2 sorgu, 6 sonuç)
+  → Nemotron aday seçimi: yalnızca sonuç NUMARASI (adres yazamaz)
+  → sayfayı güvenli getir → işletme eşleşmesini KODLA doğrula (ad, telefon, şehir çakışması)
+  → deterministik sinyal ayıkla → alıntıyı sayfada KODLA doğrula → kaydet
+```
+
+- Model yoksa/hata verirse kural tabanlı yedek seçim çalışır (`resolver._heuristic`).
+- Kendi sitesi sayılmayan alan adları listesi (dizinler, pazar yerleri, sosyal ağlar) koddadır.
+- Bulunamayan şey "tespit edilmedi" olarak yazılır (yokluk iddiası değildir).
+- **Öğrenme:** sahip bir bulguya "Yanlış" deyince (`signal_feedback`), son 6 yanlış örnek seçim talimatına eklenir.
+- Tavily kotası/anahtar hatasında toplu iş bütünüyle durur (`EnrichmentAbort`).
+- Dosyalar: `backend/agent/enrich.py`, `resolver.py`, `signals.py`, `tavily_client.py`, `web_fetch.py`, `nvidia_client.py`.
+
+## 5. Ayarlar
+
+Gizli değerler (`*_API_KEY`, şifreler) bu belgeye yazılmaz.
+
+| Ayar | Varsayılan | Canlı | Açıklama |
+|---|---|---|---|
+| `AI_ENABLED` | false | true | Yapay zekâ özellikleri |
+| `AI_CHAT_ENABLED` | false | true | Satış Asistanı |
+| `AI_DAILY_EMAIL` | false | true | Günlük e-posta paragrafı |
+| `AI_MONTHLY_TOKEN_QUOTA` | 400000 | 400000 | Kuruluş başına aylık jeton sınırı |
+| `AI_MAX_OUTPUT_TOKENS` | 600 | 600 | Cevap bütçesi (NVIDIA'da +1500 düşünme payı) |
+| `AI_LLM_TIMEOUT_SEC` | 25 | — | NVIDIA için en az 60 sn kullanılır |
+| `AI_BACKGROUND_PROVIDER` | nvidia | nvidia | Arka plan metinlerinin sağlayıcısı |
+| `OPENAI_CHAT_MODEL` | gpt-4o-mini | gpt-4o-mini | OpenAI modeli |
+| `NVIDIA_MODEL` | nvidia/nemotron-3-ultra-550b-a55b | (varsayılan) | Asistan + arka plan + ajan |
+| `NVIDIA_ENABLE_THINKING` | true | (varsayılan) | false: Nemotron düşünmeden cevaplar |
+| `NVIDIA_TIMEOUT_SEC` / `NVIDIA_MAX_RETRIES` | 60 / 2 | — | Ajan istemcisi; 5xx/429'da üstel bekleme |
+
+## 6. Ölçüm yöntemi
+
+### Asistan testi (25 soru)
+
+- Sorular: `backend/ai/eval/assistant_cases.py` — sayım, gelir, tek işletme, listeleme, aktivite sayımı,
+  günlük iş, yetenek sınırı, tuzak (olmayan işletme) gibi gruplar. Beklenen değerler **CRM verisinden
+  hesaplanır** (elle yazılmaz).
+- Puan: `pass` (beklenen sayı/ad/ifade ve doğru araç var), `fail`, `review` (açık uçlu, gözle bakılır), `error`.
+- Çalıştırma sunucuda, canlı verinin kopyası olan `behtech_crm_eval` veritabanında yapılır (test, `*_eval`
+  dışındaki bir veritabanında çalışmayı reddeder):
+
+```bash
+cd /tmp/eval-backend   # sunucu backend'inin kopyası, .env içindeki DATABASE_URL behtech_crm_eval'e çevrilmiş
+export DATABASE_URL="$(grep ^DATABASE_URL= .env | cut -d= -f2-)"
+venv/bin/python -m ai.eval.run_assistant_eval \
+  --providers nvidia:nvidia/nemotron-3-ultra-550b-a55b,nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b \
+  --out /tmp/eval-out
+```
+
+  `nvidia:<model>` ile birden fazla NVIDIA modeli yan yana karşılaştırılabilir; çıktı HTML + JSON rapordur.
+
+### Ajan eşleştirme testi (41 vaka)
+
+- Tavily harcamadan, sunucuda kayıtlı gerçek arama sonuçlarından kurulur:
+  - **own (28):** işletmenin kendi Instagram/sitesi + aynı şehir ve kategoriden 3 benzer işletmenin sonuçları
+    → doğru hesap seçilmeli.
+  - **none (13):** yalnızca benzer işletmelerin sonuçları → doğru cevap "hiçbiri".
+- Her model 2 tur çalışır; hata türü önemlidir: "hiçbiri" demek (bulgu kaçar) güvenli, başka işletmenin
+  hesabını seçmek (yanlış veri) tehlikelidir.
+
+## 7. Değişiklik günlüğü ve etkisi
+
+| Tarih | Değişiklik | Ölçülen etki |
+|---|---|---|
+| 2026-12-06 ([#24](https://github.com/behlulalar/behtech_saleshub/pull/24)) | Asistan test seti ve karşılaştırmalı rapor | İlk ölçüm: OpenAI 13 geçti / 7 kaldı, Ultra 15 / 4 |
+| 2026-12-06 ([#25](https://github.com/behlulalar/behtech_saleshub/pull/25)) | Yazım hatalı ad eşleştirme, kategori listeleme, "müşteri" = durum, tek işletme geliri, `count_activities` | Ultra 15 → 17 geçti, kaldı 4 → 0; OpenAI 13 → 17, kaldı 7 → 1 |
+| 2026-12-06 (#25) | Talimat 5.9k → 3.4k karakter; 5.000 karakterlik bağlam yerine kısa CRM sözlüğü | Jeton/soru: Ultra 13.8k → 7.7k, OpenAI 7.4k → 4.6k; Ultra ortalama 15.9 → 12.8 sn |
+| 2026-12-06 (#25) | Cevap temizleme (Markdown + teknik terimler) | Kullanıcıya giden cevaplarda `**`, `#`, "idle", "diagnosis" kalmadı |
+| 2026-12-06 (#25) | Ajan istemcisine +1500 düşünme payı | Ajanın 45 seçiminin tamamı boş dönüp yedeğe düşüyordu → model artık cevap veriyor |
+| 2026-12-06 (#25) | Günlük özette beklemedeki kategorilerden hiç ulaşılmamış kayıtlar çıkarıldı | Öneriler gerçekten çalışılan kategorilere odaklandı |
+| 2026-12-07 ([#26](https://github.com/behlulalar/behtech_saleshub/pull/26)) | Doğru/Yanlış geri bildirimi + düzeltmelerin talimata örnek olarak eklenmesi | Henüz ölçülmedi (veri birikmesi gerekiyor) |
+| 2026-12-07 (bu PR) | Boş cevapta düşünmeden yeniden deneme; `NVIDIA_ENABLE_THINKING` ayarı | Super'in günlük özet hataları (4/50) giderildi mi: ölçülüyor |
+
+## 8. Model karşılaştırmaları
+
+### Asistan — 25 soru (2026-12-06, ilk karşılaştırma)
+
+| Model | Geçti | Kaldı | Gözden geçirilecek | Hata | Ort. süre | Jeton/soru |
+|---|---|---|---|---|---|---|
+| OpenAI gpt-4o-mini | 17 | 1 | 7 | 0 | 3.2 sn | 4.6k |
+| Nemotron 3 Ultra | 17 | 0 | 8 | 0 | 12.8 sn | 7.7k |
+| Nemotron 3.5 Super | 17 | 0 | 7 | 1 | 6.4 sn | 8.7k |
+| Nemotron 3.5 Lightning | 14 | 1 | 8 | 2 | 12.5 sn | 9.3k |
+
+- OpenAI hızlı ama ücretli; "hiç reddeden yok" sorusunu yanlış yorumladı.
+- Lightning bir cevapta olmayan bir durum uydurdu → asistan için elendi.
+
+### Asistan — Ultra ve 3.5 Super, 2 tur × 25 soru (2026-12-07)
+
+| Model | Geçti | Gözden geçirilecek | Kaldı | Hata | Ort. süre | En uzun | Jeton/soru |
+|---|---|---|---|---|---|---|---|
+| Nemotron 3 Ultra | 31 | 16 | 3* | 0 | 10.6 sn | 31.0 sn | 8.0k |
+| Nemotron 3.5 Super | 34 | 12 | 0 | 4** | 5.0 sn | 17.9 sn | 8.1k |
+
+\* 2'si puanlama hatası (düzeltildi); 1 gerçek hata: Berberler'de 217 kayıt varken "20 kayıt" dedi (arama sınırını toplam sandı).
+\*\* Hepsi "Bugün ne yapmalıyım?" sorularında: uzun düşünüp jeton sınırına takıldı → boş cevap. Yeniden deneme ile giderildi.
+
+### Ajan eşleştirme — 41 vaka × 2 tur (2026-12-07)
+
+| Model | Doğru | own | none | Yedeğe düşen | Ort. süre | En uzun |
+|---|---|---|---|---|---|---|
+| Nemotron 3 Ultra | 78/82 | 54/56 | 24/26 | 9 (NVIDIA hatası) | 8.6 sn | 35.0 sn |
+| Nemotron 3.5 Super | 76/82 | 52/56 | 24/26 | 1 | 3.9 sn | 10.8 sn |
+
+- Super'in kaçırdıkları: emin olmadığı 2 işletmede "hiçbiri" dedi (güvenli hata).
+- Ultra'nın tehlikeli hatası: "Royal Berber Salonu" için başka bir berberin hesabını seçti, gerekçesi uydurma
+  ("kral = Royal"). Ultra'nın 9 yedeğe düşüşünde kural tabanlı yedek doğru sonuç verdi; yani Ultra'nın
+  doğrularının bir kısmı modelden değil yedekten geliyor.
+- İki model de "Viva Stilist" için "Viva Erkek Kuaförü" hesabını seçti (doğru cevap belirsiz; aynı işletme olabilir).
+
+### Düşünme kapalı (Super)
+
+Ölçülüyor — sonuçlar bu bölüme eklenecek.
+
+## 9. Ajan ekibi yol haritası
+
+Hedef: sahibin sürekli soru sormasına gerek kalmadan, takvimle **kendi başına çalışan**, her biri tek bir işten
+sorumlu ajanlar. Acele yok; her kademe oturduktan sonra sıradakine geçilir.
+
+### Ortak kurallar (her ajan için)
+
+- Ajan "düşünen" değil "araştıran ve toplayan" ajandır: model kendi bilgisinden yazmaz, yalnızca bulunan
+  kaynakları sınıflandırır/özetler.
+- Her bulgu: kaynak adresi + alıntı + hangi ajanın hangi çalışmada bulduğu.
+- Her ajanın görev tanımı yazılı: ne yapar, ne yapmaz, hangi kaynakları kullanır, başarı ölçütü.
+- Her ajanın günlük bütçesi (Tavily arama, NVIDIA çağrısı); aşılınca durur ve haber verir.
+- Rutin işler hızlı modelde (Super); rapor özetleri güçlü modelde; OpenAI yalnızca kritik işlerde.
+
+### Kademeler
+
+| Kademe | Ajan | Alanı | Durum |
+|---|---|---|---|
+| 0 | Ortak temel | Ajan gelen kutusu (onay/düzelt/reddet), kaynak kuralı, bütçe, çalışma kaydı, geri bildirimden öğrenme | Tasarlanacak |
+| — | Zenginleştirme ajanı | Lead'lerin sitesi, Instagram'ı, iletişim bilgileri | **Çalışıyor** |
+| 1 | Müşteri avcısı | Hedef sektör/şehirde aday işletme bulur → "önerilen lead" olarak onaya sunar | Sırada |
+| 2 | Satış takipçisi | Takip zamanı gelenler, bekleyen teklifler, mesaj taslakları; sabah özeti | Planlandı |
+| 3 | Pazar araştırmacısı | Sektördeki boşluklar, rakipler, satış kanalları; haftalık kaynaklı rapor | Planlandı |
+| 4 | Gönderim | Onaylı taslakları WhatsApp/e-posta ile gönderir | En son |
+
+### Yurtdışı (Upwork)
+
+Uygulamaya bağlanmayacak; Claude, Upwork bağlantısı üzerinden ilan arama, uygun ilan seçme, teklif taslağı
+ve takip işini yürütür. Teklif gönderme, mesaj atma, teklif kabulü gibi dışarıya giden her adım sahibin açık
+onayıyla yapılır.
+
+## 10. Açık işler
+
+- [ ] 3.5 Super'e geçiş kararı ve `NVIDIA_ENABLE_THINKING` kararı (ölçümler bitince)
+- [ ] Günlük özet, bekleyen teklifi olan "Olumsuz" lead'leri öneriyor — doğru mu, gözden geçirilecek
+- [ ] `search_leads` sonuç sınırı (20) modele "toplam" gibi görünmesin
+- [ ] Geri bildirim birikince: örneklerin asistan doğruluğuna etkisini ölç
+- [ ] Ajan ekibi kademe 0 tasarım belgesi
+- [ ] Aylık AI kotası (400k) yetmezse artırma
