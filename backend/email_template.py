@@ -19,6 +19,8 @@ BRAND_100 = "#dee9fc"
 BRAND_200 = "#bfd2f7"
 BRAND_500 = "#3432c7"
 BRAND_700 = "#222089"
+# Vurgu metni/çizgi rengi: marka indigosu (ton 241) Gmail'in koyu modunda açıldıkça mora (ton ~250) kayıyor; ton 224 mavide kalır.
+ACCENT = "#1d4ed8"
 BRAND_800 = "#14135c"
 INK = "#111827"  # surface-900
 INK_SOFT = "#1f2937"  # surface-800
@@ -113,7 +115,7 @@ def brand_shell(
         hero = f"""
           <tr>
             <td class="panel" style="padding:22px 28px;background-color:{BRAND_50};border-top:1px solid {BRAND_100};border-bottom:1px solid {BRAND_100};">
-              <div class="accent" style="font-family:{FONT};font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:{BRAND_500};">BehTech Sales Hub</div>
+              <div class="accent" style="font-family:{FONT};font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:{ACCENT};">BehTech Sales Hub</div>
               <div class="ink" style="font-family:{FONT};font-size:25px;line-height:1.25;font-weight:700;color:{INK};margin-top:6px;">{_e(hero_title)}</div>
               {f'<div class="muted" style="font-family:{FONT};font-size:13px;color:{MUTED};margin-top:8px;">{_e(hero_subtitle)}</div>' if hero_subtitle else ''}
             </td>
@@ -137,7 +139,7 @@ def brand_shell(
       <td align="center">
         <table role="presentation" width="600" cellspacing="0" cellpadding="0" class="card" style="width:100%;max-width:600px;background:#ffffff;border:1px solid {BRAND_100};border-radius:16px;overflow:hidden;">
           <tr>
-            <td style="height:4px;line-height:4px;font-size:0;background-color:{BRAND_500};">&nbsp;</td>
+            <td style="height:4px;line-height:4px;font-size:0;background-color:{ACCENT};">&nbsp;</td>
           </tr>
           <tr>
             <td style="padding:22px 28px 18px;">
@@ -158,7 +160,7 @@ def brand_shell(
           <tr>
             <td class="footer muted" style="padding:18px 28px;background:{SURFACE};border-top:1px solid {BRAND_100};font-family:{FONT};font-size:12px;line-height:1.5;color:{MUTED};">
               <div class="ink-soft" style="font-weight:700;color:{INK_SOFT};">BehTech · Beyond The Code</div>
-              <div>Bu mesaj <a class="link" href="{_e(settings.app_url)}" style="color:{BRAND_500};text-decoration:none;">{_e(settings.app_url)}</a> üzerinden otomatik gönderilmiştir.</div>{note}
+              <div>Bu mesaj <a class="link" href="{_e(settings.app_url)}" style="color:{ACCENT};text-decoration:none;">{_e(settings.app_url)}</a> üzerinden otomatik gönderilmiştir.</div>{note}
             </td>
           </tr>
         </table>
@@ -178,7 +180,7 @@ def _tiles(pairs: list[tuple[str, str]]) -> str:
         cells.append(
             f'<td width="33%" valign="top" style="padding:4px;">'
             f'<div class="panel" style="background:{SURFACE};border:1px solid {BRAND_100};border-radius:12px;padding:14px 8px;text-align:center;">'
-            f'<div class="accent" style="font-family:{FONT};font-size:26px;line-height:1.1;font-weight:700;color:{BRAND_500};">{_e(value)}</div>'
+            f'<div class="accent" style="font-family:{FONT};font-size:26px;line-height:1.1;font-weight:700;color:{ACCENT};">{_e(value)}</div>'
             f'<div class="muted" style="font-family:{FONT};font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:{MUTED};margin-top:4px;">{_e(label)}</div>'
             "</div></td>"
         )
@@ -190,15 +192,15 @@ def _tiles(pairs: list[tuple[str, str]]) -> str:
 
 def _callout(label: str, value: str) -> str:
     return (
-        f'<div class="callout" style="background:{BRAND_50};border-left:4px solid {BRAND_500};border-radius:8px;padding:12px 14px;margin:0 0 22px;">'
+        f'<div class="callout" style="background:{BRAND_50};border-left:4px solid {ACCENT};border-radius:8px;padding:12px 14px;margin:0 0 22px;">'
         f'<span class="ink-soft" style="color:{INK_SOFT};">{_e(label)}:</span> '
-        f'<b class="accent" style="color:{BRAND_500};font-size:18px;">{_e(value)}</b></div>'
+        f'<b class="accent" style="color:{ACCENT};font-size:18px;">{_e(value)}</b></div>'
     )
 
 
 def _note(text: str, label: str = "") -> str:
     head = (
-        f'<div class="accent" style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:{BRAND_500};margin-bottom:6px;">{_e(label)}</div>'
+        f'<div class="accent" style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:{ACCENT};margin-bottom:6px;">{_e(label)}</div>'
         if label
         else ""
     )
@@ -216,7 +218,7 @@ def _chips(line: str) -> str | None:
         return None
     chips = "".join(
         f'<span class="chip" style="display:inline-block;margin:0 6px 6px 0;padding:6px 11px;border-radius:999px;background:{BRAND_100};'
-        f'color:{BRAND_800};font-size:13px;font-weight:600;">{_e(m["k"])} <b style="color:{BRAND_500};">{_e(m["v"])}</b></span>'
+        f'color:{BRAND_800};font-size:13px;font-weight:600;">{_e(m["k"])} <b style="color:{ACCENT};">{_e(m["v"])}</b></span>'
         for m in pairs
         if m
     )
@@ -247,7 +249,7 @@ def _section(heading: str, items: list[str]) -> str:
             )
             rows.append(
                 f'<tr class="rule"><td colspan="2" class="ink-soft" style="padding:6px 0;border-bottom:1px solid {BRAND_100};font-size:14px;color:{INK_SOFT};">'
-                f'<span class="accent" style="color:{BRAND_500};font-weight:700;">•</span>&nbsp; {text}</td></tr>'
+                f'<span class="accent" style="color:{ACCENT};font-weight:700;">•</span>&nbsp; {text}</td></tr>'
             )
         else:
             rows.append(
@@ -257,7 +259,7 @@ def _section(heading: str, items: list[str]) -> str:
         return ""
     return (
         '<div style="margin:0 0 22px;">'
-        f'<div class="accent rule" style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:{BRAND_500};'
+        f'<div class="accent rule" style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:{ACCENT};'
         f'padding-bottom:8px;margin-bottom:4px;border-bottom:2px solid {BRAND_200};">{_e(heading)}</div>'
         f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">{"".join(rows)}</table></div>'
     )
@@ -408,7 +410,7 @@ def render_action_email(
     body.append(
         f'<p class="muted" style="margin:18px 0 0;font-size:12px;color:{MUTED};word-break:break-all;">'
         f"Buton çalışmazsa bu adresi tarayıcınıza yapıştırın:<br>"
-        f'<a class="link" href="{_e(cta_url)}" style="color:{BRAND_500};">{_e(cta_url)}</a></p>'
+        f'<a class="link" href="{_e(cta_url)}" style="color:{ACCENT};">{_e(cta_url)}</a></p>'
     )
     if footnotes:
         notes = "".join(f"<div>{_e(n)}</div>" for n in footnotes)
