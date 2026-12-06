@@ -56,6 +56,7 @@ def build_daily_email_paragraph(db: Session, org_id: int, *, requested_by: int |
         paragraph = (text or "").strip()
         if not paragraph:
             finish_run_failed(db, run, error_code="empty")
+            db.commit()
             return None
         finish_run_success(
             db,
@@ -63,7 +64,9 @@ def build_daily_email_paragraph(db: Session, org_id: int, *, requested_by: int |
             output_data={"chars": len(paragraph)},
             tokens_total=usage.get("total_tokens"),
         )
+        db.commit()  # cron işinde istek-sonu commit yok: kaydedilmezse çalışma/token kullanımı kaybolur
         return paragraph
     except Exception:
         finish_run_failed(db, run, error_code="llm_error")
+        db.commit()
         return None
