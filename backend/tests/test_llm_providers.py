@@ -1,0 +1,112 @@
+"""Asistanın yapay zekâ sağlayıcısı seçimi (OpenAI / Azure / NVIDIA Nemotron)."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+from fastapi import HTTPException
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from ai import llm_client, llm_config
+from ai import router as ai_router
+from config import settings
+from database import AppSetting, Base
+
+
+@pytest.fixture(autouse=True)
+def clean(monkeypatch):
+    for name, value in {
+        "openai_api_key": "", "azure_openai_endpoint": "", "azure_openai_api_key": "", "azure_openai_deployment_chat": "",
+        "nvidia_api_key": "", "ai_provider": "openai",
+    }.items():
+        monkeypatch.setattr(settings, name, value)
+    monkeypatch.setattr(llm_config, "_stored_provider", lambda: None)
+    llm_config.reset_provider_cache()
+
+
+def test_nothing_configured_means_not_configured():
+    assert llm_config.ai_is_configured() is False
+    with pytest.raises(RuntimeError):
+        llm_config.active_provider()
+    with pytest.raises(llm_client.AiNotConfiguredError):
+        settings.ai_enabled = True
+        try:
+            llm_client.assert_llm_configured()
+        finally:
+            settings.ai_enabled = False
+
+
+def test_nvidia_only_is_configured_and_used(monkeypatch):
+    monkeypatch.setattr(settings, "nvidia_api_key", "k")
+    assert llm_config.ai_is_configured() is True
+    assert llm_config.provider_and_model() == ("nvidia", settings.nvidia_model)
+
+
+def test_priority_is_stored_choice_then_env_then_first_configured(monkeypatch):
+    monkeypatch.setattr(settings, "nvidia_api_key", "k")
+    monkeypatch.setattr(settings, "openai_api_key", "o")
+    assert llm_config.active_provider() == "openai"  # ortam değişkeni (AI_PROVIDER=openai)
+    monkeypatch.setattr(llm_config, "_stored_provider", lambda: "nvidia")
+    assert llm_config.active_provider() == "nvidia"  # sahibin seçimi öncelikli
+    monkeypatch.setattr(settings, "nvidia_api_key", "")
+    assert llm_config.active_provider() == "openai"  # seçilen sağlayıcının anahtarı yoksa yedeğe düşer
+
+
+def test_azure_keeps_its_old_model_name_and_label(monkeypatch):
+    monkeypatch.setattr(settings, "azure_openai_endpoint", "https://x.openai.azure.com")
+    monkeypatch.setattr(settings, "azure_openai_api_key", "a")
+    monkeypatch.setattr(settings, "azure_openai_deployment_chat", "dep1")
+    assert llm_config.provider_and_model() == ("azure_openai", "dep1")
+
+
+def test_nvidia_client_uses_nvidia_base_url(monkeypatch):
+    monkeypatch.setattr(settings, "nvidia_api_key", "k")
+    seen = {}
+
+    class FakeOpenAI:
+        def __init__(self, **kw):
+            seen.update(kw)
+
+    monkeypatch.setattr(llm_client, "OpenAI", FakeOpenAI)
+    llm_client._openai_client()
+    assert seen["base_url"] == settings.nvidia_base_url.strip() and seen["api_key"] == "k"
+
+
+def test_tool_call_response_is_normalised_for_any_provider(monkeypatch):
+    monkeypatch.setattr(settings, "nvidia_api_key", "k")
+    monkeypatch.setattr(settings, "ai_enabled", True)
+    fn = SimpleNamespace(name="search_leads", arguments='{"query": "x"}')
+    msg = SimpleNamespace(content=None, tool_calls=[SimpleNamespace(id="c1", function=fn)])
+    response = SimpleNamespace(choices=[SimpleNamespace(message=msg)], usage=SimpleNamespace(prompt_tokens=1, completion_tokens=2, total_tokens=3))
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=lambda **kw: response)))
+    monkeypatch.setattr(llm_client, "_openai_client", lambda: client)
+    message, usage = llm_client.chat_completion_messages_with_tools(messages=[], tools=[])
+    assert message["tool_calls"][0]["function"] == {"name": "search_leads", "arguments": '{"query": "x"}'} and usage["total_tokens"] == 3
+
+
+@pytest.fixture()
+def db():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine, tables=[AppSetting.__table__])
+    session = sessionmaker(bind=engine)()
+    yield session
+    session.close()
+
+
+def test_set_provider_rejects_unconfigured_and_persists_configured(db, monkeypatch):
+    with pytest.raises(HTTPException) as info:
+        ai_router.set_ai_provider(ai_router.ProviderChoice(provider="nvidia"), db=db, _user=None)
+    assert info.value.status_code == 400
+    monkeypatch.setattr(settings, "nvidia_api_key", "k")
+    out = ai_router.set_ai_provider(ai_router.ProviderChoice(provider="nvidia"), db=db, _user=None)
+    assert db.query(AppSetting).one().value == "nvidia"
+    assert {p["id"]: p["configured"] for p in out["providers"]} == {"openai": False, "azure": False, "nvidia": True}
+
+
+def test_providers_payload_lists_all_three_without_secrets(monkeypatch):
+    monkeypatch.setattr(settings, "nvidia_api_key", "super-secret")
+    payload = ai_router.get_ai_providers(_user=None)
+    assert [p["id"] for p in payload["providers"]] == ["openai", "azure", "nvidia"]
+    assert "super-secret" not in str(payload)
