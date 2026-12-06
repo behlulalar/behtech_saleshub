@@ -889,6 +889,58 @@ CRM_TOOL_DEFINITIONS: list[dict[str, Any]] = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "count_leads",
+            "description": (
+                "COUNT leads in the whole CRM (real totals, not a sample) with optional filters and grouping. "
+                "ALWAYS use this for any 'how many' / 'kaç' / distribution question (by city, category, status, "
+                "priority, source, month added). Filters accept natural Turkish forms (e.g. 'eskişehirden', 'berber')."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "city": {"type": "string"},
+                    "category": {"type": "string"},
+                    "status": {"type": "string", "description": "e.g. Yeni, Demo Gönderildi, Teklif Verildi, Cevap Yok, Olumsuz, Müşteri"},
+                    "priority": {"type": "string"},
+                    "source": {"type": "string"},
+                    "rejection_reason": {"type": "string"},
+                    "contacted": {"type": "boolean", "description": "true: contacted at least once; false: never contacted"},
+                    "created_from": {"type": "string", "description": "YYYY-MM-DD"},
+                    "created_to": {"type": "string", "description": "YYYY-MM-DD"},
+                    "group_by": {
+                        "type": "string",
+                        "enum": ["none", "city", "category", "status", "priority", "source", "month_created", "rejection_reason"],
+                    },
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "sales_summary",
+            "description": (
+                "Collected revenue totals from recorded payments (same source as the revenue page): total, payment count, "
+                "customers, top customers, optional breakdown by category/city/month/customer, optionally for one lead_id, "
+                "a year or a month. Use for 'ne kadar kazandık / gelir / ciro' questions."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "year": {"type": "integer"},
+                    "month": {"type": "integer"},
+                    "category": {"type": "string"},
+                    "city": {"type": "string"},
+                    "lead_id": {"type": "integer"},
+                    "group_by": {"type": "string", "enum": ["none", "category", "city", "month", "customer"]},
+                    "top": {"type": "integer"},
+                },
+            },
+        },
+    },
 ]
 
 
@@ -950,6 +1002,37 @@ def execute_crm_tool(db: Session, org_id: int, tool_name: str, args: dict | None
             )
         elif tool_name == "get_daily_sales_brief":
             result = get_daily_sales_brief(db, org_id, limit=args.get("limit", 8))
+        elif tool_name == "count_leads":
+            from ai.aggregate_tools import count_leads  # yerel içe aktarma: döngüsel bağımlılığı önler
+
+            result = count_leads(
+                db,
+                org_id,
+                city=args.get("city"),
+                category=args.get("category"),
+                status=args.get("status"),
+                priority=args.get("priority"),
+                source=args.get("source"),
+                rejection_reason=args.get("rejection_reason"),
+                contacted=args.get("contacted"),
+                created_from=args.get("created_from"),
+                created_to=args.get("created_to"),
+                group_by=str(args.get("group_by") or "none"),
+            )
+        elif tool_name == "sales_summary":
+            from ai.aggregate_tools import sales_summary
+
+            result = sales_summary(
+                db,
+                org_id,
+                year=int(args["year"]) if args.get("year") is not None else None,
+                month=int(args["month"]) if args.get("month") is not None else None,
+                category=args.get("category"),
+                city=args.get("city"),
+                lead_id=int(args["lead_id"]) if args.get("lead_id") is not None else None,
+                group_by=str(args.get("group_by") or "none"),
+                top=args.get("top", 10),
+            )
         else:
             return {"ok": False, "tool": tool_name, "error": "unknown_tool"}
         return {"ok": True, "tool": tool_name, "result": result}

@@ -127,6 +127,8 @@ _CRM_TOOL_NAMES = frozenset(
         "get_diagnosis",
         "get_pending_offers",
         "get_daily_sales_brief",
+        "count_leads",
+        "sales_summary",
     }
 )
 
@@ -145,6 +147,8 @@ TOOL_REGISTRY = {
     "get_diagnosis": {"args": {"diagnosis_id": "str"}, "crm": True},
     "get_pending_offers": {"args": {"limit": "int?", "min_age_days": "int?"}, "crm": True},
     "get_daily_sales_brief": {"args": {"limit": "int?"}, "crm": True},
+    "count_leads": {"args": {"city": "str?", "category": "str?", "status": "str?", "group_by": "str?"}, "crm": True},
+    "sales_summary": {"args": {"year": "int?", "month": "int?", "category": "str?", "lead_id": "int?"}, "crm": True},
 }
 
 
