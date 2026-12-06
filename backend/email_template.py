@@ -54,7 +54,6 @@ _DARK_CSS = f"""
     .rule td, .rule {{ border-color:{DARK_LINE} !important; }}
     .chip {{ background:{DARK_CHIP} !important; color:{DARK_CHIP_TEXT} !important; }}
     .chip b {{ color:#ffffff !important; }}
-    .logo-pill {{ background:#ffffff !important; }}
     a.link {{ color:{DARK_ACCENT} !important; }}
   }}
   [data-ogsb] .bg-page {{ background:{DARK_PAGE} !important; }}
@@ -79,7 +78,7 @@ def _e(value: object) -> str:
 
 def logo_url() -> str:
     explicit = (getattr(settings, "email_logo_url", "") or "").strip()
-    return explicit or f"{settings.app_url.rstrip('/')}/behtech-logo-wide.png"
+    return explicit or f"{settings.app_url.rstrip('/')}/behtech-logo-email.png"  # beyaz zeminli (opak) logo: koyu moda çevrilince de okunur
 
 
 @dataclass
@@ -113,10 +112,10 @@ def brand_shell(
     if hero_title:
         hero = f"""
           <tr>
-            <td style="padding:26px 28px;background-color:{BRAND_800};background-image:linear-gradient(135deg,{INK} 0%,{BRAND_500} 100%);">
-              <div style="font-family:{FONT};font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:{BRAND_200};">BehTech Sales Hub</div>
-              <div style="font-family:{FONT};font-size:25px;line-height:1.25;font-weight:700;color:#ffffff;margin-top:6px;">{_e(hero_title)}</div>
-              {f'<div style="font-family:{FONT};font-size:13px;color:{BRAND_100};margin-top:8px;">{_e(hero_subtitle)}</div>' if hero_subtitle else ''}
+            <td class="panel" style="padding:22px 28px;background-color:{BRAND_50};border-top:1px solid {BRAND_100};border-bottom:1px solid {BRAND_100};">
+              <div class="accent" style="font-family:{FONT};font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;color:{BRAND_500};">BehTech Sales Hub</div>
+              <div class="ink" style="font-family:{FONT};font-size:25px;line-height:1.25;font-weight:700;color:{INK};margin-top:6px;">{_e(hero_title)}</div>
+              {f'<div class="muted" style="font-family:{FONT};font-size:13px;color:{MUTED};margin-top:8px;">{_e(hero_subtitle)}</div>' if hero_subtitle else ''}
             </td>
           </tr>"""
     cta_html = _button(cta) if cta else ""
@@ -138,13 +137,13 @@ def brand_shell(
       <td align="center">
         <table role="presentation" width="600" cellspacing="0" cellpadding="0" class="card" style="width:100%;max-width:600px;background:#ffffff;border:1px solid {BRAND_100};border-radius:16px;overflow:hidden;">
           <tr>
-            <td style="height:4px;line-height:4px;font-size:0;background-color:{BRAND_500};background-image:linear-gradient(90deg,{INK},{BRAND_500});">&nbsp;</td>
+            <td style="height:4px;line-height:4px;font-size:0;background-color:{BRAND_500};">&nbsp;</td>
           </tr>
           <tr>
             <td style="padding:22px 28px 18px;">
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                 <tr>
-                  <td align="left"><table role="presentation" cellspacing="0" cellpadding="0"><tr><td class="logo-pill" style="background:#ffffff;border-radius:10px;padding:6px 10px;"><img src="{_e(logo_url())}" alt="BehTech" width="140" style="display:block;border:0;outline:none;height:auto;max-width:140px;font-family:{FONT};font-size:18px;font-weight:700;color:{BRAND_700};"></td></tr></table></td>
+                  <td align="left"><img src="{_e(logo_url())}" alt="BehTech" width="150" style="display:block;border:0;outline:none;height:auto;max-width:150px;border-radius:10px;font-family:{FONT};font-size:18px;font-weight:700;color:{BRAND_700};"></td>
                   <td align="right" class="muted" style="font-family:{FONT};font-size:12px;color:{MUTED};">{_e(kicker)}</td>
                 </tr>
               </table>
