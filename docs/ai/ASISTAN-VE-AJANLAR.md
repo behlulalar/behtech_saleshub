@@ -277,6 +277,8 @@ Düşünme kapalıyken başka işletmenin hesabını hiç seçmedi; kaçırdığ
 
 ## 9. Ajan ekibi yol haritası
 
+Ayrıntılı tasarım: [AJAN-EKIBI-TASARIM.md](AJAN-EKIBI-TASARIM.md) (veri modeli, gelen kutusu, bütçe, takvim, müşteri avcısı).
+
 Hedef: sahibin sürekli soru sormasına gerek kalmadan, takvimle **kendi başına çalışan**, her biri tek bir işten
 sorumlu ajanlar. Acele yok; her kademe oturduktan sonra sıradakine geçilir.
 
@@ -312,5 +314,5 @@ onayıyla yapılır.
 - [ ] Günlük özet, bekleyen teklifi olan "Olumsuz" lead'leri öneriyor — doğru mu, gözden geçirilecek
 - [ ] `search_leads` sonuç sınırı (20) modele "toplam" gibi görünmesin
 - [ ] Geri bildirim birikince: örneklerin asistan doğruluğuna etkisini ölç
-- [ ] Ajan ekibi kademe 0 tasarım belgesi
+- [x] Ajan ekibi ayrıntılı tasarım taslağı (2026-12-07) — sahibin açık sorulara cevabı bekleniyor
 - [ ] Aylık AI kotası (400k) yetmezse artırma
