@@ -1154,6 +1154,18 @@ export interface LeadSignalItem {
   feedback?: 'correct' | null;
 }
 
+export interface AiProviderInfo {
+  id: 'openai' | 'azure' | 'nvidia';
+  label: string;
+  model: string;
+  configured: boolean;
+}
+
+export interface AiProvidersResponse {
+  active: AiProviderInfo['id'] | null;
+  providers: AiProviderInfo[];
+}
+
 export interface SignalFeedbackSummary {
   correct: number;
   wrong: number;

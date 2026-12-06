@@ -605,6 +605,16 @@ class LeadSignal(Base):
     superseded_at = Column(DateTime, nullable=True)
 
 
+class AppSetting(Base):
+    """Basit anahtar-değer ayarları (ör. asistanın kullanacağı yapay zekâ sağlayıcısı)."""
+
+    __tablename__ = "app_settings"
+
+    key = Column(String(80), primary_key=True)
+    value = Column(String(200), nullable=False, default="")
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
 class SignalFeedback(Base):
     """Sahibin bir bulguya verdiği "Doğru/Yanlış" kararı. Yanlış bulgu silinse de kararın özeti (anlık görüntü)
     burada kalır; ajan bu kayıtlardan öğrenir (hatalı örnekler talimata eklenir, ortak desenler kurala dönüşür)."""

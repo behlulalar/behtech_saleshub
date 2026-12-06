@@ -16,6 +16,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { api } from '../../api';
+import ProviderPicker from './ProviderPicker';
 import { useLocale } from '../../i18n/locale';
 import type { AssistantConversation, AiStatusResponse } from '../../types';
 import {
@@ -567,6 +568,7 @@ export default function SalesAssistantPage() {
               <p className="mt-1 truncate text-[11px] text-surface-800/40">{activeTitle}</p>
             ) : null}
           </div>
+          <ProviderPicker />
           {conversationId != null ? (
             <button
               type="button"
