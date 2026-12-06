@@ -1,4 +1,4 @@
-import type { ActionProposalItem, Activity, ActivityFormData, AiActionExecuteResponse, AiActionItem, AiActionListResponse, AiChatRequest, AiChatResponse, AiRunCreateRequest, AiRunCreateResponse, AiRunDetail, AiRunListResponse, AiStatusResponse, AssistantConversation, AssistantConversationDetailResponse, AssistantConversationListResponse, CompanyProfile, CustomMessageTemplate, AnalyticsData, Category, CategoryFormData, DashboardData, DeleteAccountData, DailyContactAnalytics, DiagnosisHistoryInterpretRequest, DiagnosisHistoryInterpretResponse, DiagnosisHistoryResponse, DiagnosisInterpretRequest, DiagnosisInterpretResponse, DiagnosisListResponse, DiagnosisSyncResponse, Employee, EmployeeFormData, FunnelData, Lead, LeadAttachment, LeadBulkUpdateData, LeadDiscoveryImportResult, LeadDiscoveryRequestResult, LeadDiscoveryResponse, LeadFormData, LeadImportBatch, LeadImportResult, LeadRequest, LeadRequestFormData, EnrichResultItem, EnrichRunRequest, EnrichRunResponse, EnrichStatus, LeadSignalsResponse,
+import type { AiProvidersResponse, ActionProposalItem, Activity, ActivityFormData, AiActionExecuteResponse, AiActionItem, AiActionListResponse, AiChatRequest, AiChatResponse, AiRunCreateRequest, AiRunCreateResponse, AiRunDetail, AiRunListResponse, AiStatusResponse, AssistantConversation, AssistantConversationDetailResponse, AssistantConversationListResponse, CompanyProfile, CustomMessageTemplate, AnalyticsData, Category, CategoryFormData, DashboardData, DeleteAccountData, DailyContactAnalytics, DiagnosisHistoryInterpretRequest, DiagnosisHistoryInterpretResponse, DiagnosisHistoryResponse, DiagnosisInterpretRequest, DiagnosisInterpretResponse, DiagnosisListResponse, DiagnosisSyncResponse, Employee, EmployeeFormData, FunnelData, Lead, LeadAttachment, LeadBulkUpdateData, LeadDiscoveryImportResult, LeadDiscoveryRequestResult, LeadDiscoveryResponse, LeadFormData, LeadImportBatch, LeadImportResult, LeadRequest, LeadRequestFormData, EnrichResultItem, EnrichRunRequest, EnrichRunResponse, EnrichStatus, LeadSignalsResponse,
   SignalFeedbackSummary, MessageActivityMeta, MessageVariantStats, NvidiaTestResult, NvidiaUsage, PaginatedLeads, PlacesUsage, PrioritiesResponse, ReportData, ReportPeriod, RevenueData, Stats, SuggestMessageRequest, SuggestMessageResponse, SummarizeLeadRequest, SummarizeLeadResponse, Tag, TagFormData, UpdateProfileData, UserProfile } from './types';
 import { clearSessionExpired, getToken, isRememberMe, setIdleTimeoutMinutes, setRememberPreference, setToken } from './auth';
 
@@ -616,6 +616,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ verdict, reason }),
     }),
+
+  getAiProviders: () => request<AiProvidersResponse>('/ai/providers'),
+
+  setAiProvider: (provider: string) =>
+    request<AiProvidersResponse>('/ai/provider', { method: 'PUT', body: JSON.stringify({ provider }) }),
 
   getFeedbackSummary: () => request<SignalFeedbackSummary>('/agent/feedback/summary'),
 
