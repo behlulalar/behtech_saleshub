@@ -1151,6 +1151,14 @@ export interface LeadSignalItem {
   source_url: string | null;
   quote: string | null;
   created_at: string | null;
+  feedback?: 'correct' | null;
+}
+
+export interface SignalFeedbackSummary {
+  correct: number;
+  wrong: number;
+  precision: number | null;
+  by_type: Record<string, { correct: number; wrong: number }>;
 }
 
 export interface LeadSignalsResponse {
