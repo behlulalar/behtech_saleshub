@@ -76,7 +76,7 @@ export default function LandingPage({ onLogin, onRegister }: Props) {
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div className="absolute -left-32 top-0 h-96 w-96 rounded-full bg-brand-200/40 blur-3xl blob-drift" />
         <div className="absolute right-0 top-32 h-[28rem] w-[28rem] rounded-full bg-brand-500/10 blur-3xl blob-drift [animation-delay:-6s]" />
-        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-indigo-200/30 blur-3xl" />
+        <div className="absolute bottom-0 left-1/3 h-72 w-72 rounded-full bg-brand-200/30 blur-3xl" />
       </div>
 
       <header className="app-topbar sticky top-0 z-40 bg-white/80 backdrop-blur-lg">

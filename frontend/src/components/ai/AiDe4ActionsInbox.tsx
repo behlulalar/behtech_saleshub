@@ -277,7 +277,7 @@ export default function AiDe4ActionsInbox({ isOwner, onOpenLead, refreshToken = 
                 >
                   {leadLabel}
                 </button>
-                <p className="mt-0.5 text-xs font-medium uppercase tracking-wide text-violet-700/80">
+                <p className="mt-0.5 text-xs font-medium uppercase tracking-wide text-brand-700/80">
                   {actionTypeLabel(group.action_type, labels)} · {countLabel}
                 </p>
               </div>
@@ -300,10 +300,10 @@ export default function AiDe4ActionsInbox({ isOwner, onOpenLead, refreshToken = 
   );
 
   return (
-    <section className="card overflow-hidden border-violet-100">
-      <div className="border-b border-violet-100 bg-violet-50/50 px-4 py-3.5 sm:px-5 sm:py-4">
+    <section className="card overflow-hidden border-brand-100">
+      <div className="border-b border-brand-100 bg-brand-50/50 px-4 py-3.5 sm:px-5 sm:py-4">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-violet-800">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-100 text-brand-800">
             <Bot size={20} />
           </div>
           <div>
@@ -311,7 +311,7 @@ export default function AiDe4ActionsInbox({ isOwner, onOpenLead, refreshToken = 
             <p className="mt-1 text-xs leading-relaxed text-surface-800/60 sm:text-sm">{t.de4ActionsHint}</p>
           </div>
           {activeItems.length > 0 ? (
-            <span className="ml-auto rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-violet-900 shadow-sm">
+            <span className="ml-auto rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-brand-900 shadow-sm">
               {activeItems.length}
             </span>
           ) : null}

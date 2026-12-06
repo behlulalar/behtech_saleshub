@@ -53,7 +53,7 @@ export default function ProviderPicker() {
         disabled={busy}
         aria-label="Yapay zekâ modeli"
         title={hint}
-        className="max-w-[10.5rem] rounded-lg border border-surface-200 bg-white px-2 py-1 text-xs text-surface-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50"
+        className="max-w-[10.5rem] rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs text-surface-800/70 hover:border-surface-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50"
       >
         {data.providers.map((p) => (
           <option key={p.id} value={p.id} disabled={!p.configured}>

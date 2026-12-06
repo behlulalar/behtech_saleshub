@@ -23,7 +23,7 @@ export default function StatsCards({ stats }: Props) {
   const items = [
     { label: s.total, value: stats ? stats.total : '—', icon: Users, color: 'text-brand-500' },
     { label: s.active, value: activeCount ?? '—', icon: BarChart3, color: 'text-amber-600' },
-    { label: s.demo, value: stats ? stats.demo_gonderildi : '—', icon: Send, color: 'text-indigo-600' },
+    { label: s.demo, value: stats ? stats.demo_gonderildi : '—', icon: Send, color: 'text-brand-600' },
     { label: s.customer, value: stats ? stats.by_status['Müşteri'] || 0 : '—', icon: CheckCircle, color: 'text-emerald-600' },
   ];
 

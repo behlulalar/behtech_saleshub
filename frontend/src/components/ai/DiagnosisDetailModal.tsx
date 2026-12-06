@@ -241,7 +241,7 @@ export default function DiagnosisDetailModal({
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-5">
           {loading ? (
             <p className="flex items-center gap-2 text-sm text-surface-700">
-              <Loader2 size={16} className="animate-spin text-violet-600" aria-hidden />
+              <Loader2 size={16} className="animate-spin text-brand-600" aria-hidden />
               {copy.history}
             </p>
           ) : null}
@@ -489,7 +489,7 @@ export default function DiagnosisDetailModal({
                           <button
                             type="button"
                             onClick={() => onEditLead(row.lead_id)}
-                            className="shrink-0 text-violet-700 hover:text-violet-900"
+                            className="shrink-0 text-brand-700 hover:text-brand-900"
                           >
                             {copy.openLead}
                           </button>
@@ -512,7 +512,7 @@ export default function DiagnosisDetailModal({
                     {history.snapshots.map((snap) => (
                       <li
                         key={snap.id}
-                        className="relative border-l-2 border-violet-100 pl-3"
+                        className="relative border-l-2 border-brand-100 pl-3"
                       >
                         <p className="text-xs font-medium text-surface-500">
                           {formatAppDateTime(snap.observed_at, locale)}
@@ -549,7 +549,7 @@ export default function DiagnosisDetailModal({
                     type="button"
                     disabled={loadingMore}
                     onClick={() => void loadPage((history.page ?? 1) + 1, true)}
-                    className="mt-3 text-xs font-medium text-violet-700 hover:text-violet-900 disabled:opacity-50"
+                    className="mt-3 text-xs font-medium text-brand-700 hover:text-brand-900 disabled:opacity-50"
                   >
                     {loadingMore ? (
                       <span className="inline-flex items-center gap-1">

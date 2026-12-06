@@ -71,6 +71,6 @@ export function statusBadgeClass(status: string): string {
     case 'expired':
       return 'bg-surface-100 text-surface-600';
     default:
-      return 'bg-violet-100 text-violet-900';
+      return 'bg-brand-100 text-brand-900';
   }
 }

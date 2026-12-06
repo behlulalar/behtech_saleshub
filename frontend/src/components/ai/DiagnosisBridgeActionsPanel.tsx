@@ -125,15 +125,15 @@ export default function DiagnosisBridgeActionsPanel({
   const confirmCancelItem = confirmCancelId ? items.find((i) => i.action_id === confirmCancelId) : null;
 
   return (
-    <div className="mt-4 rounded-lg border border-violet-200 bg-white p-3 shadow-sm">
-      <h4 className="text-xs font-semibold uppercase tracking-wide text-violet-800">
+    <div className="mt-4 rounded-lg border border-brand-200 bg-white p-3 shadow-sm">
+      <h4 className="text-xs font-semibold uppercase tracking-wide text-brand-800">
         {t.diagnosisInterpretBridgeTitle}
       </h4>
       <p className="mt-1 text-xs text-surface-700/80">{t.diagnosisInterpretBridgeHint}</p>
 
       {loading ? (
         <p className="mt-3 flex items-center gap-2 text-sm text-surface-700">
-          <Loader2 size={16} className="animate-spin text-violet-600" aria-hidden />
+          <Loader2 size={16} className="animate-spin text-brand-600" aria-hidden />
           {t.diagnosisInterpretBridgeLoading}
         </p>
       ) : null}
@@ -153,7 +153,7 @@ export default function DiagnosisBridgeActionsPanel({
             return (
               <li
                 key={group.key}
-                className="rounded-lg border border-surface-100 bg-violet-50/30 px-3 py-3"
+                className="rounded-lg border border-surface-100 bg-brand-50/30 px-3 py-3"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>

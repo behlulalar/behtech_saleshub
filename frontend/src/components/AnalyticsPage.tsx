@@ -281,7 +281,7 @@ export default function AnalyticsPage({ view, data, loading }: Props) {
                   value={item.cevap_orani}
                   max={100}
                   suffix={`(%${item.cevap_orani})`}
-                  highlight="bg-indigo-500"
+                  highlight="bg-brand-500"
                 />
               ))}
           </div>
@@ -309,7 +309,7 @@ export default function AnalyticsPage({ view, data, loading }: Props) {
                   value={item.cevap_orani}
                   max={100}
                   suffix={`(%${item.cevap_orani})`}
-                  highlight="bg-purple-500"
+                  highlight="bg-brand-700"
                 />
               ))}
           </div>
