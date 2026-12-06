@@ -13,7 +13,7 @@ from agent import signals as sg
 from agent import tavily_client as tv
 from agent.resolver import Choice
 from agent.web_fetch import FetchError, parse_html
-from database import Base, CategoryModel, Lead, LeadEnrichment, LeadSignal
+from database import Base, CategoryModel, Lead, LeadEnrichment, LeadSignal, SignalFeedback
 
 ORG = 1
 SITE = "https://sultanberber.com/"
@@ -29,7 +29,7 @@ OTHER_HTML = "<html><head><title>Kral Kuaför</title></head><body>Kral Kuaför A
 @pytest.fixture()
 def db():
     engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine, tables=[Lead.__table__, LeadEnrichment.__table__, LeadSignal.__table__, CategoryModel.__table__])
+    Base.metadata.create_all(engine, tables=[Lead.__table__, LeadEnrichment.__table__, LeadSignal.__table__, SignalFeedback.__table__, CategoryModel.__table__])
     session = sessionmaker(bind=engine)()
     yield session
     session.close()

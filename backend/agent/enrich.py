@@ -179,7 +179,7 @@ def enrich_lead(
         # 4) Arama sonuçlarındaki randevu platformu kayıtları (ör. Booksy işletme sayfası)
         for hit in hits:
             platform = _platform_name(hit.url)
-            if platform and resolver_mod.hit_mentions_business(hit, name):
+            if platform and resolver_mod.hit_mentions_business(hit, name) and not sg.city_conflict(f"{hit.title} {hit.url} {hit.content}", city):
                 quote = _hit_quote(hit, name)
                 if quote:
                     drafts.append(sg.SignalDraft(sg.BOOKING_SYSTEM, platform, sg.INFERRED, "search_result", hit.url, quote))
@@ -223,6 +223,8 @@ def enrich_lead(
             handle = sg.instagram_handle(choice.instagram_url)
             hit = next((h for h in hits if h.url == choice.instagram_url), None)
             quote = _hit_quote(hit, name) if hit else None
+            if hit and sg.city_conflict(f"{hit.title} {hit.content}", city):
+                quote = None  # başka şehirdeki aynı adlı işletme
             if handle and quote:
                 drafts.append(sg.SignalDraft(sg.INSTAGRAM, f"@{handle}", sg.INFERRED, "search_result", hit.url, quote))
 

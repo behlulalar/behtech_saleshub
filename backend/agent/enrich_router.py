@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from agent import enrich as en
 from agent import tavily_client as tv
-from database import Lead, LeadEnrichment, LeadSignal, SessionLocal, User, get_db
+from database import Lead, LeadEnrichment, LeadSignal, SessionLocal, SignalFeedback, User, get_db
 from roles import require_owner
 
 logger = logging.getLogger("behtech.agent")
@@ -32,8 +32,9 @@ def _iso(value) -> str | None:
     return value.replace(tzinfo=None).isoformat(timespec="seconds") + "Z" if value else None
 
 
-def _signal_dict(row: LeadSignal) -> dict:
+def _signal_dict(row: LeadSignal, feedback: str | None = None) -> dict:
     return {
+        "feedback": feedback,
         "id": row.id,
         "type": row.signal_type,
         "value": row.value,
@@ -180,10 +181,70 @@ def get_lead_signals(lead_id: int, db: Session = Depends(get_db), user: User = D
     )
     rows.sort(key=lambda s: (_CONFIDENCE_ORDER.get(s.confidence, 9), s.signal_type))
     enr = db.query(LeadEnrichment).filter(LeadEnrichment.user_id == user.id, LeadEnrichment.lead_id == lead_id).first()
+    verdicts = {
+        f.signal_id: f.verdict
+        for f in db.query(SignalFeedback).filter(
+            SignalFeedback.user_id == user.id, SignalFeedback.signal_id.in_([r.id for r in rows] or [-1])
+        )
+    }
     return {
         "lead_id": lead_id,
         "status": enr.status if enr else None,
         "enriched_at": _iso(enr.finished_at) if enr else None,
         "last_error": enr.last_error if enr else None,
-        "signals": [_signal_dict(r) for r in rows],
+        "signals": [_signal_dict(r, verdicts.get(r.id)) for r in rows],
     }
+
+
+class FeedbackRequest(BaseModel):
+    verdict: str = Field(pattern="^(correct|wrong)$")
+    reason: str = Field(default="", max_length=300)
+
+
+@router.post("/signals/{signal_id}/feedback")
+def post_signal_feedback(
+    signal_id: int, data: FeedbackRequest, db: Session = Depends(get_db), user: User = Depends(require_owner)
+):
+    """Bulguyu "doğru" veya "yanlış" işaretler. Yanlış bulgu silinir; özeti öğrenme hafızasına yazılır."""
+    signal = db.query(LeadSignal).filter(LeadSignal.id == signal_id, LeadSignal.user_id == user.id).first()
+    if not signal:
+        raise HTTPException(status_code=404, detail="Bulgu bulunamadı")
+    if signal.confidence == "not_found":
+        raise HTTPException(status_code=400, detail="'Tespit edilmedi' kayıtları işaretlenemez")
+    lead = db.query(Lead).filter(Lead.id == signal.lead_id, Lead.user_id == user.id).first()
+    existing = (
+        db.query(SignalFeedback).filter(SignalFeedback.user_id == user.id, SignalFeedback.signal_id == signal.id).first()
+    )
+    row = existing or SignalFeedback(user_id=user.id, signal_id=signal.id)
+    row.lead_id = signal.lead_id
+    row.verdict = data.verdict
+    row.reason = data.reason.strip()
+    row.business_name = (lead.isletme_adi if lead else "")[:255]
+    row.city = (lead.sehir if lead else "")[:100]
+    row.signal_type = signal.signal_type
+    row.value = signal.value
+    row.source_url = signal.source_url
+    row.quote = signal.quote
+    if not existing:
+        db.add(row)
+    if data.verdict == "wrong":
+        db.delete(signal)
+    db.commit()
+    return {"ok": True, "verdict": data.verdict, "removed": data.verdict == "wrong"}
+
+
+@router.get("/feedback/summary")
+def get_feedback_summary(db: Session = Depends(get_db), user: User = Depends(require_owner)):
+    """Ajanın gerçek isabet oranı: sahibin işaretlediği doğru/yanlış sayıları (bulgu türüne göre)."""
+    rows = (
+        db.query(SignalFeedback.signal_type, SignalFeedback.verdict, func.count(SignalFeedback.id))
+        .filter(SignalFeedback.user_id == user.id)
+        .group_by(SignalFeedback.signal_type, SignalFeedback.verdict)
+        .all()
+    )
+    by_type: dict[str, dict[str, int]] = {}
+    for kind, verdict, count in rows:
+        by_type.setdefault(kind, {"correct": 0, "wrong": 0})[verdict] = int(count)
+    correct = sum(v["correct"] for v in by_type.values())
+    wrong = sum(v["wrong"] for v in by_type.values())
+    return {"correct": correct, "wrong": wrong, "precision": round(correct / (correct + wrong), 3) if correct + wrong else None, "by_type": by_type}

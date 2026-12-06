@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ChevronDown, ChevronRight, Loader2, Radar } from 'lucide-react';
 import { api } from '../../api';
-import type { EnrichBestSignal, EnrichResultItem, EnrichStatus } from '../../types';
+import type { EnrichBestSignal, EnrichResultItem, EnrichStatus, SignalFeedbackSummary } from '../../types';
 import LeadSignalsPanel from './LeadSignalsPanel';
 import { ConfidenceChip, isHttpUrl } from './signalUi';
 
@@ -38,14 +38,16 @@ export default function AgentEnrichmentView() {
   const [limit, setLimit] = useState(25);
   const [starting, setStarting] = useState(false);
   const [openLead, setOpenLead] = useState<number | null>(null);
+  const [feedback, setFeedback] = useState<SignalFeedbackSummary | null>(null);
   const mounted = useRef(true);
 
   const refresh = useCallback(async () => {
     try {
-      const [s, r] = await Promise.all([api.getEnrichStatus(), api.getEnrichResults(100)]);
+      const [s, r, f] = await Promise.all([api.getEnrichStatus(), api.getEnrichResults(100), api.getFeedbackSummary()]);
       if (!mounted.current) return;
       setStatus(s);
       setResults(r.items);
+      setFeedback(f);
       setError('');
     } catch (err) {
       if (mounted.current) setError(err instanceof Error && err.message ? err.message : 'Veri alınamadı');
@@ -145,6 +147,14 @@ export default function AgentEnrichmentView() {
           <Tile label="Aylık ücretsiz kredi" value="1.000" />
           <Tile label="Anahtar" value={status.tavily_configured ? 'Tanımlı' : 'Yok'} />
         </div>
+        {feedback && feedback.correct + feedback.wrong > 0 ? (
+          <p className="text-xs text-surface-800/60" data-testid="agent-precision">
+            Sizin işaretlediğiniz bulgular: <b className="text-emerald-700">{feedback.correct} doğru</b>,{' '}
+            <b className="text-red-700">{feedback.wrong} yanlış</b>
+            {feedback.precision !== null ? ` · isabet %${Math.round(feedback.precision * 100)}` : ''}. Yanlışlar silinir ve
+            ajan sonraki taramalarda bunlardan kaçınır.
+          </p>
+        ) : null}
       </section>
 
       {batch ? (

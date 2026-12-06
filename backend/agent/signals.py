@@ -113,6 +113,41 @@ def distinctive_tokens(business_name: str) -> list[str]:
     return [t for t in tokens if t not in {fold(w) for w in _GENERIC_NAME_WORDS}]
 
 
+_PROVINCES = (
+    "adana adiyaman afyonkarahisar agri aksaray amasya ankara antalya ardahan artvin aydin balikesir bartin batman bayburt "
+    "bilecik bingol bitlis bolu burdur bursa canakkale cankiri corum denizli diyarbakir duzce edirne elazig erzincan "
+    "erzurum eskisehir gaziantep giresun gumushane hakkari hatay igdir isparta istanbul izmir kahramanmaras karabuk "
+    "karaman kars kastamonu kayseri kilis kirikkale kirklareli kirsehir kocaeli konya kutahya malatya manisa mardin "
+    "mersin mugla mus nevsehir nigde ordu osmaniye rize sakarya samsun sanliurfa siirt sinop sivas sirnak tekirdag "
+    "tokat trabzon tunceli usak van yalova yozgat zonguldak"
+).split()
+# Büyük şehirlerin sık geçen ilçeleri (il adı yazılmadan geçebilir)
+_DISTRICT_TO_CITY = {
+    "kadikoy": "istanbul", "besiktas": "istanbul", "sisli": "istanbul", "uskudar": "istanbul", "bakirkoy": "istanbul",
+    "umraniye": "istanbul", "atasehir": "istanbul", "maltepe": "istanbul", "kartal": "istanbul", "pendik": "istanbul",
+    "beylikduzu": "istanbul", "esenyurt": "istanbul", "fatih": "istanbul", "beyoglu": "istanbul", "alacati": "izmir",
+    "cesme": "izmir", "bornova": "izmir", "karsiyaka": "izmir", "konak": "izmir", "cankaya": "ankara",
+    "kecioren": "ankara", "mamak": "ankara", "yenimahalle": "ankara", "etimesgut": "ankara",
+}
+
+
+def city_conflict(text: str, lead_city: str) -> bool:
+    """Metinde lead'in şehri geçmiyor ama başka bir il/ilçe geçiyorsa True (başka şehirdeki aynı adlı işletme)."""
+    city = fold(lead_city).strip()
+    if not city:
+        return False
+    folded = fold(text)
+    if re.search(r"(?<![a-z0-9])" + re.escape(city), folded):
+        return False
+    for name in _PROVINCES:
+        if name != city and re.search(r"(?<![a-z0-9])" + name + r"(?![a-z0-9])", folded):
+            return True
+    for district, parent in _DISTRICT_TO_CITY.items():
+        if parent != city and re.search(r"(?<![a-z0-9])" + district + r"(?![a-z0-9])", folded):
+            return True
+    return False
+
+
 def has_token(folded_text: str, token: str) -> bool:
     """Ad parçası metinde geçiyor mu? Kısa parçalar (<4) kelime başında olmalı ("sy", "system" içinde sayılmaz)."""
     if len(token) >= 4:
