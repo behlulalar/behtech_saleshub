@@ -210,7 +210,7 @@ export default function ActivityHistory({ leadId, readOnly = false }: Props) {
         <p className="py-6 text-center text-sm text-surface-800/50">Aktiviteler yükleniyor...</p>
       ) : activities.length === 0 ? (
         <p className="rounded-xl border border-dashed border-surface-200 py-8 text-center text-sm text-surface-800/50">
-          Henüz aktivite kaydı yok. Yukarıdan manuel ekleyebilir veya kayıt güncelledikçe otomatik oluşur.
+          Henüz aktivite yok.
         </p>
       ) : (
         <div className="relative space-y-0">

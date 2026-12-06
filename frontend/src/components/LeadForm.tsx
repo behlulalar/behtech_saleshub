@@ -385,7 +385,7 @@ export default function LeadForm({ lead, tags, onSave, onClose }: Props) {
                   placeholder="Örn. 4500"
                 />
                 <p className="mt-1 text-[11px] text-surface-800/50">
-                  Kasaya geçen ödeme, kaydedildiği ayda gelir istatistiklerine yazılır. Teklif tarihi kullanılmaz.
+                  Ödeme, kaydedildiği ayın gelirine yazılır.
                 </p>
               </Field>
               <Field label="Ödeme tarihi" icon={Calendar}>

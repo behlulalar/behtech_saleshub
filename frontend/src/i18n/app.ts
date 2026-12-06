@@ -1075,7 +1075,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       scoreLabel: 'Skor',
       batchScoreTitle: 'Toplu skor güncelleme',
       batchScoreHint:
-        'Her lead için 0–100 takip skorunu yeniden hesaplar (son iletişim, durum, öncelik, yaklaşan görüşme…). Yapay zeka kullanmaz. “Bugün önce ara” listesi bu skora dayanır; gece 02:00’de sistem de otomatik günceller.',
+        'Tüm lead’lerin takip skorunu yeniden hesaplar. Her gece 02:00’de otomatik güncellenir.',
       batchScoreButton: 'Skorları güncelle',
       batchScoreRunning: 'Güncelleniyor…',
       batchScoreDone: 'Tamamlandı: {count} lead skorlandı.',
@@ -1087,7 +1087,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       agentFailed: 'Asistan yanıt veremedi',
       proposalsTitle: 'Onay bekleyen AI aksiyonları',
       proposalsHint:
-        'Onay: öneriyi kabul eder, lead için bugün/yarın takip veya görüşme planlar, aktiviteye yazar ve müşteri kartını açar. Red: sadece kuyruktan kaldırır.',
+        'Onayla: takip planlanır ve aktiviteye yazılır. Reddet: öneri kuyruktan kalkar.',
       proposalsEmpty: 'Bekleyen onay yok.',
       proposalsApprove: 'Onayla',
       proposalsReject: 'Reddet',
@@ -1176,7 +1176,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
     salesDiagnoses: {
       title: 'Satış teşhisleri',
       subtitle:
-        'Deterministik kurallar (LLM yok). Öncelik: mevcut lead skoru + lead\'e özel teşhis.',
+        'Kurallara dayalı öncelik listesi.',
       loadFailed: 'Teşhisler yüklenemedi',
       empty: 'Şu an tetiklenen teşhis yok — veriler normal görünüyor.',
       noLeadPriorityList: 'Bu teşhis için lead bazlı öncelik listesi yok.',
@@ -1268,7 +1268,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
     companyIntel: {
       title: 'Şirket özeti (Intelligence)',
       subtitle:
-        'Bu ayki KPI’lar, takip yükü ve kaynak performansı — sohbet hafızası değil, raporlardan üretilir.',
+        'Bu ayki KPI’lar, takip yükü ve kaynak performansı.',
       refresh: 'Yenile',
       loadFailed: 'Özet yüklenemedi',
       period: 'Dönem',
@@ -1286,10 +1286,10 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
     chat: {
       title: 'Satış Asistanı',
       subtitle:
-        'CRM verilerinizi analiz edin, müşterileriniz hakkında soru sorun ve satış fırsatlarını keşfedin.',
+        'CRM verileriniz hakkında soru sorun.',
       pageTitle: 'Satış Asistanı',
       pageSubtitle:
-        'CRM verilerinizi analiz edin, müşterileriniz hakkında soru sorun ve satış fırsatlarını keşfedin.',
+        'CRM verileriniz hakkında soru sorun.',
       open: 'Asistanı aç',
       close: 'Kapat',
       placeholder: 'Sorunuzu yazın… (Enter gönderir)',
@@ -1372,7 +1372,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
     },
     leadDiscovery: {
       title: 'Lead Keşfi',
-      subtitle: 'Google Places ile bölgedeki gerçek işletmeleri tarayın ve CRM\'e aktarın.',
+      subtitle: 'Bölgedeki işletmeleri tarayıp CRM’e aktarın.',
       city: 'Şehir',
       cityHint: 'Tüm Türkiye — il veya ilçe adı Google ile konumlandırılır (ör. Sakarya, Adapazarı, Denizli)',
       district: 'İlçe',
@@ -1896,7 +1896,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       scoreLabel: 'Score',
       batchScoreTitle: 'Batch score refresh',
       batchScoreHint:
-        'Recomputes each lead’s 0–100 follow-up score (last contact, status, priority, upcoming meetings…). No LLM. The “call first today” list uses these scores; the server also refreshes them nightly at 02:00.',
+        'Recomputes every lead’s follow-up score. Refreshed automatically each night at 02:00.',
       batchScoreButton: 'Update scores',
       batchScoreRunning: 'Updating…',
       batchScoreDone: 'Done: {count} leads scored.',
@@ -1908,7 +1908,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       agentFailed: 'Assistant could not respond',
       proposalsTitle: 'Pending AI actions',
       proposalsHint:
-        'Approve: accepts the plan, schedules follow-up/meeting on the lead, logs activity, and opens the lead card. Reject: removes from queue only.',
+        'Approve: schedules the follow-up and logs it. Reject: removes the suggestion.',
       proposalsEmpty: 'No pending approvals.',
       proposalsApprove: 'Approve',
       proposalsReject: 'Reject',
@@ -1997,7 +1997,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
     salesDiagnoses: {
       title: 'Sales diagnoses',
       subtitle:
-        'Deterministic rules (no LLM). Priority: existing lead score + diagnosis-specific signal.',
+        'Rule-based priority list.',
       loadFailed: 'Could not load diagnoses',
       empty: 'No active diagnoses — data looks normal.',
       noLeadPriorityList: 'No lead-level priority list for this diagnosis.',
@@ -2088,7 +2088,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
     },
     companyIntel: {
       title: 'Company snapshot (Intelligence)',
-      subtitle: 'Monthly KPIs, follow-up load, and source performance — from reports, not chat memory.',
+      subtitle: 'Monthly KPIs, follow-up load and source performance.',
       refresh: 'Refresh',
       loadFailed: 'Could not load snapshot',
       period: 'Period',
@@ -2104,9 +2104,9 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
     },
     chat: {
       title: 'Sales Assistant',
-      subtitle: 'Analyze your CRM, ask about customers, and discover sales opportunities.',
+      subtitle: 'Ask questions about your CRM data.',
       pageTitle: 'Sales Assistant',
-      pageSubtitle: 'Analyze your CRM, ask about customers, and discover sales opportunities.',
+      pageSubtitle: 'Ask questions about your CRM data.',
       open: 'Open assistant',
       close: 'Close',
       placeholder: 'Type your question… (Enter to send)',
@@ -2188,7 +2188,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
     },
     leadDiscovery: {
       title: 'Lead Discovery',
-      subtitle: 'Scan real businesses in a region via Google Places and import them into the CRM.',
+      subtitle: 'Scan businesses in a region and import them to the CRM.',
       city: 'City',
       cityHint: 'All of Turkey — city or district is resolved via Google (e.g. Sakarya, Denizli)',
       district: 'District',
