@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass
 
 from config import settings
+from email_accent import bar_img, text_img, vbar_img
 
 # --- Marka paleti (frontend/src/index.css ile aynı) ---
 BRAND_50 = "#eff4ff"
@@ -21,12 +22,9 @@ BRAND_500 = "#3432c7"
 BRAND_700 = "#222089"
 # Vurgu metni/çizgi rengi: marka indigosu (ton 241) Gmail'in koyu modunda açıldıkça mora (ton ~250) kayıyor; ton 224 mavide kalır.
 ACCENT = "#1d4ed8"
-# Gmail koyu modu `color` ve kenarlık renklerini yeniden hesaplar (maviyi açıp lilaya kaydırır) ama arka plan GÖRSELİNE dokunmaz.
-# Bu yüzden vurgu metni gradyan görselinden kırpılır (background-clip:text); `color` yalnızca desteklemeyen istemciler için yedektir.
-ACCENT_TEXT = (
-    f"color:{ACCENT};background-image:linear-gradient({ACCENT},{ACCENT});"
-    "-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;"
-)
+# Gmail uygulaması koyu modda CSS ile verilen HER rengi (metin, kenarlık, gradyan zemin) lilaya çevirir; yalnız gerçek görsellere
+# dokunmaz. Bu yüzden mavi vurgu yazıları ve çizgiler email_accent ile PNG olarak çizilir (uygulamanın siyah → #3432c7 gradyanı).
+# ACCENT yalnızca görsel yüklenmezse görünen alternatif metnin ve kopyalanabilir bağlantıların rengidir.
 BRAND_800 = "#14135c"
 INK = "#111827"  # surface-900
 INK_SOFT = "#1f2937"  # surface-800
@@ -53,16 +51,13 @@ _DARK_CSS = f"""
     .bg-page {{ background:{DARK_PAGE} !important; }}
     .card {{ background:{DARK_CARD} !important; border-color:{DARK_LINE} !important; }}
     .panel {{ background:{DARK_PANEL} !important; border-color:{DARK_LINE} !important; }}
-    .callout {{ background:{DARK_PANEL} !important; border-left-color:{DARK_ACCENT} !important; }}
+    .callout {{ background:{DARK_PANEL} !important; }}
     .footer {{ background:#11131a !important; border-color:{DARK_LINE} !important; }}
     .ink {{ color:{DARK_INK} !important; }}
     .ink-soft {{ color:{DARK_INK_SOFT} !important; }}
     .muted {{ color:{DARK_MUTED} !important; }}
-    .accent {{ color:{DARK_ACCENT} !important; background-image:linear-gradient({DARK_ACCENT},{DARK_ACCENT}) !important; }}
-    .rule-bar {{ background-color:{DARK_LINE} !important; background-image:linear-gradient({DARK_LINE},{DARK_LINE}) !important; }}
     .rule td, .rule {{ border-color:{DARK_LINE} !important; }}
     .chip {{ background:{DARK_CHIP} !important; color:{DARK_CHIP_TEXT} !important; }}
-    .chip b, .chip-v {{ color:#ffffff !important; background-image:linear-gradient(#ffffff,#ffffff) !important; }}
     a.link {{ color:{DARK_ACCENT} !important; }}
   }}
   [data-ogsb] .bg-page {{ background:{DARK_PAGE} !important; }}
@@ -72,7 +67,6 @@ _DARK_CSS = f"""
   [data-ogsc] .ink {{ color:{DARK_INK} !important; }}
   [data-ogsc] .ink-soft {{ color:{DARK_INK_SOFT} !important; }}
   [data-ogsc] .muted {{ color:{DARK_MUTED} !important; }}
-  [data-ogsc] .accent {{ color:{DARK_ACCENT} !important; background-image:linear-gradient({DARK_ACCENT},{DARK_ACCENT}) !important; }}
 """
 
 FONT = "'Sora','Segoe UI',Helvetica,Arial,sans-serif"
@@ -122,7 +116,7 @@ def brand_shell(
         hero = f"""
           <tr>
             <td class="panel" style="padding:22px 28px;background-color:{BRAND_50};border-top:1px solid {BRAND_100};border-bottom:1px solid {BRAND_100};">
-              <div class="accent" style="font-family:{FONT};font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;{ACCENT_TEXT}">BehTech Sales Hub</div>
+              <div style="line-height:0;">{text_img("BehTech Sales Hub", 11, letter_spacing_em=0.12, uppercase=True)}</div>
               <div class="ink" style="font-family:{FONT};font-size:25px;line-height:1.25;font-weight:700;color:{INK};margin-top:6px;">{_e(hero_title)}</div>
               {f'<div class="muted" style="font-family:{FONT};font-size:13px;color:{MUTED};margin-top:8px;">{_e(hero_subtitle)}</div>' if hero_subtitle else ''}
             </td>
@@ -146,7 +140,7 @@ def brand_shell(
       <td align="center">
         <table role="presentation" width="600" cellspacing="0" cellpadding="0" class="card" style="width:100%;max-width:600px;background:#ffffff;border:1px solid {BRAND_100};border-radius:16px;overflow:hidden;">
           <tr>
-            <td style="height:4px;line-height:4px;font-size:0;background-color:{ACCENT};background-image:linear-gradient({ACCENT},{ACCENT});">&nbsp;</td>
+            <td style="height:4px;line-height:4px;font-size:0;padding:0;">{bar_img(4, width_px=600)}</td>
           </tr>
           <tr>
             <td style="padding:22px 28px 18px;">
@@ -167,7 +161,7 @@ def brand_shell(
           <tr>
             <td class="footer muted" style="padding:18px 28px;background:{SURFACE};border-top:1px solid {BRAND_100};font-family:{FONT};font-size:12px;line-height:1.5;color:{MUTED};">
               <div class="ink-soft" style="font-weight:700;color:{INK_SOFT};">BehTech · Beyond The Code</div>
-              <div>Bu mesaj <a class="link" href="{_e(settings.app_url)}" style="color:{ACCENT};text-decoration:none;">{_e(settings.app_url)}</a> üzerinden otomatik gönderilmiştir.</div>{note}
+              <div>Bu mesaj <a class="link" href="{_e(settings.app_url)}" style="color:{ACCENT};text-decoration:none;">{text_img(settings.app_url, 12, valign="middle")}</a> üzerinden otomatik gönderilmiştir.</div>{note}
             </td>
           </tr>
         </table>
@@ -187,7 +181,7 @@ def _tiles(pairs: list[tuple[str, str]]) -> str:
         cells.append(
             f'<td width="33%" valign="top" style="padding:4px;">'
             f'<div class="panel" style="background:{SURFACE};border:1px solid {BRAND_100};border-radius:12px;padding:14px 8px;text-align:center;">'
-            f'<div class="accent" style="font-family:{FONT};font-size:26px;line-height:1.1;font-weight:700;{ACCENT_TEXT}">{_e(value)}</div>'
+            f'<div style="line-height:0;">{text_img(value, 26)}</div>'
             f'<div class="muted" style="font-family:{FONT};font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:{MUTED};margin-top:4px;">{_e(label)}</div>'
             "</div></td>"
         )
@@ -199,15 +193,17 @@ def _tiles(pairs: list[tuple[str, str]]) -> str:
 
 def _callout(label: str, value: str) -> str:
     return (
-        f'<div class="callout" style="background:{BRAND_50};border-left:4px solid {ACCENT};border-radius:8px;padding:12px 14px;margin:0 0 22px;">'
-        f'<span class="ink-soft" style="color:{INK_SOFT};">{_e(label)}:</span> '
-        f'<b class="accent" style="{ACCENT_TEXT}font-size:18px;">{_e(value)}</b></div>'
+        '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 22px;"><tr>'
+        f'<td width="4" valign="top" style="width:4px;padding:0;line-height:0;font-size:0;">{vbar_img(4, 48)}</td>'
+        f'<td class="callout" style="background:{BRAND_50};padding:12px 14px;height:24px;">'
+        f'<span class="ink-soft" style="color:{INK_SOFT};">{_e(label)}:</span> {text_img(value, 18, valign="middle")}</td>'
+        "</tr></table>"
     )
 
 
 def _note(text: str, label: str = "") -> str:
     head = (
-        f'<div class="accent" style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;{ACCENT_TEXT}margin-bottom:6px;">{_e(label)}</div>'
+        f'<div style="line-height:0;margin-bottom:8px;">{text_img(label, 11, letter_spacing_em=0.08, uppercase=True)}</div>'
         if label
         else ""
     )
@@ -225,7 +221,7 @@ def _chips(line: str) -> str | None:
         return None
     chips = "".join(
         f'<span class="chip" style="display:inline-block;margin:0 6px 6px 0;padding:6px 11px;border-radius:999px;background:{BRAND_100};'
-        f'color:{BRAND_800};font-size:13px;font-weight:600;">{_e(m["k"])} <b class="chip-v" style="{ACCENT_TEXT}">{_e(m["v"])}</b></span>'
+        f'color:{BRAND_800};font-size:13px;font-weight:600;">{_e(m["k"])} {text_img(m["v"], 13, valign="middle")}</span>'
         for m in pairs
         if m
     )
@@ -256,7 +252,7 @@ def _section(heading: str, items: list[str]) -> str:
             )
             rows.append(
                 f'<tr class="rule"><td colspan="2" class="ink-soft" style="padding:6px 0;border-bottom:1px solid {BRAND_100};font-size:14px;color:{INK_SOFT};">'
-                f'<span class="accent" style="{ACCENT_TEXT}font-weight:700;">•</span>&nbsp; {text}</td></tr>'
+                f'{text_img("•", 14, valign="middle")}&nbsp; {text}</td></tr>'
             )
         else:
             rows.append(
@@ -266,9 +262,8 @@ def _section(heading: str, items: list[str]) -> str:
         return ""
     return (
         '<div style="margin:0 0 22px;">'
-        f'<div class="accent rule" style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;{ACCENT_TEXT}'
-        f'padding-bottom:8px;">{_e(heading)}</div>'
-        f'<div class="rule-bar" style="height:2px;line-height:2px;font-size:0;margin:0 0 4px;background-color:{BRAND_200};background-image:linear-gradient({BRAND_200},{BRAND_200});">&nbsp;</div>'
+        f'<div style="line-height:0;padding-bottom:9px;">{text_img(heading, 11, letter_spacing_em=0.1, uppercase=True)}</div>'
+        f'<div style="line-height:0;font-size:0;margin:0 0 4px;">{bar_img(2, fade_out=True)}</div>'
         f'<table role="presentation" width="100%" cellspacing="0" cellpadding="0">{"".join(rows)}</table></div>'
     )
 

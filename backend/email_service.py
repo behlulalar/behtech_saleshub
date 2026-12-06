@@ -1,12 +1,14 @@
 import hashlib
 import secrets
 import smtplib
+from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formataddr, format_datetime, make_msgid
 
 from app_timezone import local_now
 from config import settings
+from email_accent import inline_images_for
 from email_template import render_action_email, render_plain_email
 
 
@@ -35,6 +37,22 @@ def _reply_to() -> str:
     return (settings.smtp_reply_to or settings.smtp_user or settings.smtp_from).strip()
 
 
+def _html_part(rendered_html: str) -> MIMEText | MIMEMultipart:
+    """HTML gövdesi; vurgu görselleri (cid:) varsa multipart/related içinde satır içi eklerle."""
+    html_part = MIMEText(rendered_html, "html", "utf-8")
+    images = inline_images_for(rendered_html)
+    if not images:
+        return html_part
+    related = MIMEMultipart("related")
+    related.attach(html_part)
+    for image in images:
+        part = MIMEImage(image.png, "png")
+        part.add_header("Content-ID", f"<{image.cid}>")
+        part.add_header("Content-Disposition", "inline", filename=image.filename)
+        related.attach(part)
+    return related
+
+
 def _send_email(to_email: str, subject: str, body: str, *, html_body: str | None = None) -> None:
     from_email = _from_email()
     domain = from_email.split("@")[-1] if "@" in from_email else "behtechlabs.com"
@@ -50,7 +68,7 @@ def _send_email(to_email: str, subject: str, body: str, *, html_body: str | None
     plain = body.strip()
     rendered_html = html_body or render_plain_email(subject, plain)
     msg.attach(MIMEText(plain, "plain", "utf-8"))
-    msg.attach(MIMEText(rendered_html, "html", "utf-8"))
+    msg.attach(_html_part(rendered_html))
 
     with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=30) as server:
         server.ehlo()

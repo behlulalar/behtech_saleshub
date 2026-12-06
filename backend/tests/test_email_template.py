@@ -52,9 +52,9 @@ def test_digest_renders_structure():
     out = render_digest_html("konu", DIGEST)
     assert "Paneli aç" in out and "https://saleshub.behtechlabs.com" in out
     assert "%12" in out  # KPI kutusu
-    assert "Bugünkü aktivite" in out
-    assert "Olumsuz" in out and "105" in out  # durum çipleri
-    assert "AI kısa özet" in out
+    assert 'alt="BUGÜNKÜ AKTİVİTE"' in out  # başlık görsel; alternatif metni Türkçe büyük harf
+    assert "Olumsuz" in out and 'alt="105"' in out  # durum çipleri
+    assert 'alt="AI KISA ÖZET"' in out
     # Gönderim/Panel satırları gövdeye düz metin olarak sızmamalı
     assert "Panel: https" not in out
 
@@ -62,8 +62,8 @@ def test_digest_renders_structure():
 def test_heading_without_blank_line_starts_new_section():
     out = render_digest_html("konu", DIGEST)
     # "Toplam (şu an bu durumda):" önceki bölümün maddesi değil, kendi başlığı olmalı
-    assert "•</span>&nbsp; Toplam" not in out
-    assert ">Toplam (şu an bu durumda)</div>" in out
+    assert '">&nbsp; Toplam' not in out
+    assert 'alt="TOPLAM (ŞU AN BU DURUMDA)"' in out
 
 
 def test_digest_escapes_html_in_content():
@@ -124,15 +124,81 @@ def test_accent_text_uses_the_bluer_tone_and_only_the_button_keeps_the_brand_ind
     assert f"background:{BRAND_500}" in out  # düğme marka rengi
 
 
-def test_accent_text_and_rules_come_from_background_images_so_gmail_cannot_recolour_them():
-    from email_template import ACCENT, BRAND_200, render_plain_email
+def test_accent_text_and_rules_are_inline_png_images_so_gmail_cannot_recolour_them():
+    from email_accent import inline_images_for
+    from email_template import render_plain_email
 
     out = render_plain_email(
         "BehTech Sales Hub - Gün sonu özeti",
-        "BehTech Sales Hub — Gün sonu özeti (06.12.2026)\n\nYeni kayıt: 3\nYeni müşteri: 1\n\nBugünkü aktivite:\n  • Demo gönderilen: 2\nToplam (şu an bu durumda):\n  • A: 9 · B: 1\n",
+        "BehTech Sales Hub — Gün sonu özeti (06.12.2026)\n\nYeni kayıt: 3\nYeni müşteri: 1\n\nBugünkü aktivite:\n  • Demo gönderilen: 2\nToplam (şu an bu durumda):\n  • Yeni: 9 · Demo: 1\n",
     )
-    assert f"background-image:linear-gradient({ACCENT},{ACCENT})" in out and "-webkit-text-fill-color:transparent" in out
-    assert "background-clip:text" in out and f"color:{ACCENT}" in out  # color: gradyanı desteklemeyen istemciler için yedek
-    assert 'class="rule-bar"' in out and f"background-image:linear-gradient({BRAND_200},{BRAND_200})" in out
-    assert "border-bottom:2px solid" not in out  # kalın başlık çizgisi artık kenarlık değil, görselli şerit
-    assert "prefers-color-scheme: dark" in out and ".chip-v" in out  # koyu CSS gradyan görselini de geçersiz kılar
+    # Gmail koyu modu CSS renklerini (gradyan zemin dahil) çeviriyor; vurgu artık CSS rengi değil, gömülü görsel
+    assert "background-clip:text" not in out and "linear-gradient" not in out
+    assert 'alt="BEHTECH SALES HUB"' in out and 'alt="3"' in out and 'alt="9"' in out
+    images = inline_images_for(out)
+    cids = {i.cid for i in images}
+    assert len(images) == len(cids) >= 8  # şerit, etiket, sayılar, başlıklar, çizgi, madde, çip değerleri (tekrarsız)
+    assert all(f"cid:{c}" in out for c in cids)
+    assert all(i.png.startswith(b"\x89PNG") for i in images)
+
+
+def _luminance(rgb):
+    def ch(c):
+        c /= 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (ch(c) for c in rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _contrast(a, b):
+    la, lb = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def test_accent_text_colours_read_on_both_white_and_gmail_dark():
+    from email_accent import TEXT_FROM, TEXT_TO
+
+    gmail_dark = (0x22, 0x25, 0x2B)
+    for colour in (TEXT_FROM, TEXT_TO):
+        assert _contrast(colour, (255, 255, 255)) >= 3.5
+        assert _contrast(colour, gmail_dark) >= 3
+        r, g, b = colour
+        assert b > r and g > r  # mavi, lila/mor değil
+
+
+def test_accent_images_use_blue_gradients():
+    import io
+
+    from PIL import Image
+
+    from email_accent import BAR_FROM, BAR_TO, render_bar, render_text
+
+    bar = Image.open(io.BytesIO(render_bar(100, 2))).convert("RGBA")
+    assert bar.getpixel((0, 1))[:3] == BAR_FROM and bar.getpixel((bar.width - 1, 1))[:3] == BAR_TO
+    png, w, h = render_text("0", 26)
+    img = Image.open(io.BytesIO(png)).convert("RGBA")
+    assert img.size == (w * 3, h * 3)
+    opaque = [img.getpixel((x, y)) for y in range(img.height) for x in range(img.width) if img.getpixel((x, y))[3] == 255]
+    top, bottom = opaque[0][:3], opaque[-1][:3]
+    assert sum(top) > sum(bottom) and bottom[2] > 180  # yukarıda açık mavi, tabanda mavi
+    assert img.getpixel((0, 0))[3] == 0  # zemin saydam
+
+
+def test_lira_sign_falls_back_to_a_font_that_has_it():
+    from email_accent import _has_glyph
+
+    assert _has_glyph("İ") and _has_glyph("Ş")
+    assert not _has_glyph("₺")  # Sora'da yok → Inter ile çizilir
+
+
+def test_inline_images_are_attached_as_related_parts():
+    from email_service import _html_part
+    from email_template import render_plain_email
+
+    out = render_plain_email("BehTech Sales Hub - Gün sonu özeti", "BehTech Sales Hub — Gün sonu özeti (06.12.2026)\n\nYeni kayıt: 3\n")
+    part = _html_part(out)
+    assert part.get_content_type() == "multipart/related"
+    payload = part.get_payload()
+    assert payload[0].get_content_type() == "text/html"
+    assert all(p.get_content_type() == "image/png" and p["Content-ID"].startswith("<acc-") for p in payload[1:])
+    assert len(payload) > 1
