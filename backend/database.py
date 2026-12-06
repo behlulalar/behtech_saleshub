@@ -637,6 +637,30 @@ class SignalFeedback(Base):
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
 
+class AssistantFeedback(Base):
+    """Sahibin bir asistan cevabına verdiği "Doğru/Yanlış" kararı ve düzeltmesi. Soru ve cevabın kısa özeti
+    burada saklanır (sohbet arşivlense de kalır); yanlış bulunan cevaplar düzeltmeleriyle birlikte sonraki
+    sorularda modele örnek olarak verilir."""
+
+    __tablename__ = "assistant_feedback"
+    __table_args__ = (
+        Index("ix_assistant_feedback_org_verdict", "organization_id", "verdict"),
+        UniqueConstraint("message_id", name="uq_assistant_feedback_message"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    organization_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    conversation_id = Column(Integer, nullable=True, index=True)
+    message_id = Column(Integer, ForeignKey("assistant_messages.id", ondelete="SET NULL"), nullable=True)
+    verdict = Column(String(10), nullable=False)  # correct | wrong
+    correction = Column(Text, nullable=False, default="")
+    question = Column(Text, nullable=False, default="")
+    answer = Column(Text, nullable=False, default="")
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
 class LeadEnrichment(Base):
     """Bir lead için zenginleştirme işinin durumu (tekrarlı çalıştırma ve ilerleme göstergesi)."""
 
