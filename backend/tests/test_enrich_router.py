@@ -13,7 +13,7 @@ from sqlalchemy.orm import sessionmaker
 from agent import enrich as en
 from agent import enrich_router as er
 from agent import tavily_client as tv
-from database import Base, CategoryModel, Lead, LeadEnrichment, LeadSignal
+from database import Base, CategoryModel, Lead, LeadEnrichment, LeadSignal, SignalFeedback
 
 USER = SimpleNamespace(id=1)
 
@@ -21,7 +21,7 @@ USER = SimpleNamespace(id=1)
 @pytest.fixture()
 def db():
     engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine, tables=[Lead.__table__, LeadEnrichment.__table__, LeadSignal.__table__, CategoryModel.__table__])
+    Base.metadata.create_all(engine, tables=[Lead.__table__, LeadEnrichment.__table__, LeadSignal.__table__, SignalFeedback.__table__, CategoryModel.__table__])
     session = sessionmaker(bind=engine)()
     yield session
     session.close()
@@ -147,3 +147,55 @@ def test_results_summarise_best_signal_per_kind(db):
     assert item["website"]["value"] == "https://x.com/" and item["website"]["confidence"] == "verified"
     assert item["instagram"]["confidence"] == "inferred"
     assert item["booking"]["confidence"] == "not_found"
+
+
+def add_signal(db, lead, value="@x", confidence="inferred", kind="instagram"):
+    row = LeadSignal(user_id=1, lead_id=lead.id, signal_type=kind, value=value, confidence=confidence,
+                     source_kind="search_result", source_url="https://www.instagram.com/x", quote="x quote")
+    db.add(row)
+    db.commit()
+    return row
+
+
+def test_wrong_feedback_deletes_signal_and_keeps_a_snapshot(db):
+    lead = add_lead(db)
+    sig = add_signal(db, lead, "@baska_sehir")
+    out = er.post_signal_feedback(sig.id, er.FeedbackRequest(verdict="wrong", reason="başka şehir"), db=db, user=USER)
+    assert out["removed"] is True
+    assert db.query(LeadSignal).filter_by(id=sig.id).first() is None
+    fb = db.query(SignalFeedback).one()
+    assert (fb.verdict, fb.value, fb.business_name, fb.city, fb.reason) == ("wrong", "@baska_sehir", "Sultan Berber", "Eskişehir", "başka şehir")
+
+
+def test_correct_feedback_keeps_signal_and_shows_in_lead_signals(db):
+    lead = add_lead(db)
+    sig = add_signal(db, lead)
+    er.post_signal_feedback(sig.id, er.FeedbackRequest(verdict="correct"), db=db, user=USER)
+    er.post_signal_feedback(sig.id, er.FeedbackRequest(verdict="correct"), db=db, user=USER)  # tekrar: yinelenen kayıt yok
+    assert db.query(SignalFeedback).count() == 1
+    shown = er.get_lead_signals(lead.id, db=db, user=USER)["signals"]
+    assert shown[0]["feedback"] == "correct"
+
+
+def test_feedback_rejects_not_found_unknown_and_other_org(db):
+    lead = add_lead(db)
+    nf = add_signal(db, lead, "tespit edilmedi", "not_found", "website")
+    with pytest.raises(HTTPException) as e1:
+        er.post_signal_feedback(nf.id, er.FeedbackRequest(verdict="wrong"), db=db, user=USER)
+    assert e1.value.status_code == 400
+    with pytest.raises(HTTPException) as e2:
+        er.post_signal_feedback(9999, er.FeedbackRequest(verdict="wrong"), db=db, user=USER)
+    assert e2.value.status_code == 404
+    sig = add_signal(db, lead)
+    with pytest.raises(HTTPException) as e3:
+        er.post_signal_feedback(sig.id, er.FeedbackRequest(verdict="wrong"), db=db, user=SimpleNamespace(id=2))
+    assert e3.value.status_code == 404
+
+
+def test_feedback_summary_computes_precision_by_type(db):
+    lead = add_lead(db)
+    for verdict in ("correct", "correct", "wrong"):
+        er.post_signal_feedback(add_signal(db, lead).id, er.FeedbackRequest(verdict=verdict), db=db, user=USER)
+    out = er.get_feedback_summary(db=db, user=USER)
+    assert (out["correct"], out["wrong"], out["precision"]) == (2, 1, 0.667)
+    assert out["by_type"]["instagram"] == {"correct": 2, "wrong": 1}

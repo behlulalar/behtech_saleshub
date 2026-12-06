@@ -605,6 +605,28 @@ class LeadSignal(Base):
     superseded_at = Column(DateTime, nullable=True)
 
 
+class SignalFeedback(Base):
+    """Sahibin bir bulguya verdiği "Doğru/Yanlış" kararı. Yanlış bulgu silinse de kararın özeti (anlık görüntü)
+    burada kalır; ajan bu kayıtlardan öğrenir (hatalı örnekler talimata eklenir, ortak desenler kurala dönüşür)."""
+
+    __tablename__ = "signal_feedback"
+    __table_args__ = (Index("ix_signal_feedback_org_verdict", "user_id", "verdict"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    lead_id = Column(Integer, ForeignKey("leads.id", ondelete="SET NULL"), nullable=True, index=True)
+    signal_id = Column(Integer, nullable=True, index=True)  # yanlışsa sinyal silinir, bu yüzden FK yok
+    verdict = Column(String(10), nullable=False)  # correct | wrong
+    reason = Column(String(300), nullable=False, default="")
+    business_name = Column(String(255), nullable=False, default="")
+    city = Column(String(100), nullable=False, default="")
+    signal_type = Column(String(40), nullable=False, default="")
+    value = Column(Text, nullable=False, default="")
+    source_url = Column(Text, nullable=True)
+    quote = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
 class LeadEnrichment(Base):
     """Bir lead için zenginleştirme işinin durumu (tekrarlı çalıştırma ve ilerleme göstergesi)."""
 
