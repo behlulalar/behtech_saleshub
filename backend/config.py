@@ -128,11 +128,15 @@ class Settings(BaseSettings):
     # NVIDIA hosted NIM (OpenAI uyumlu) — araştırma ajanı / Nemotron çağrıları (backend/agent)
     nvidia_api_key: str = ""
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
-    nvidia_model: str = "nvidia/nemotron-3-ultra-550b-a55b"
+    # 3.5 Super: asistanda Ultra ile aynı doğruluk, yarı süre; ajanda daha güvenli seçimler (docs/ai/ASISTAN-VE-AJANLAR.md §8)
+    nvidia_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
     nvidia_timeout_sec: float = 60.0
     nvidia_max_retries: int = 2
-    # Nemotron'un cevaptan önce "düşünmesi". Kapalıyken (false) cevaplar çok daha hızlı ve az jetonlu olur.
+    # Nemotron'un cevaptan önce "düşünmesi". Asistanda AÇIK kalmalı: kapalıyken araç çağırmayı atlayıp
+    # cevap uyduruyor (ölçüm: 4-7/25 yanlış). Ajanın aday seçiminde KAPALI daha iyi (78/82, hiç yanlış işletme
+    # seçmedi, 3.9 sn -> 1.5 sn).
     nvidia_enable_thinking: bool = True
+    nvidia_agent_enable_thinking: bool = False
 
     # Tavily web araması (lead zenginleştirme ajanı) ve sayfa getirme sınırları
     tavily_api_key: str = ""

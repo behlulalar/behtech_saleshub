@@ -177,6 +177,7 @@ def chat(
     db.commit()
 
     sdk = client or _make_client()
+    thinking = settings.nvidia_agent_enable_thinking  # ajan: kısa sınıflandırma işleri, düşünmeden daha iyi
     max_attempts = 1 + max(0, int(settings.nvidia_max_retries))
     started = time.perf_counter()
     last_code, last_status, last_message = "nvidia_error", None, "Bilinmeyen hata"
@@ -188,9 +189,9 @@ def chat(
             response = sdk.chat.completions.create(
                 model=requested_model,
                 messages=messages,
-                max_tokens=max_tokens + (REASONING_HEADROOM_TOKENS if settings.nvidia_enable_thinking else 0),
+                max_tokens=max_tokens + (REASONING_HEADROOM_TOKENS if thinking else 0),
                 temperature=temperature,
-                extra_body=None if settings.nvidia_enable_thinking else {"chat_template_kwargs": {"enable_thinking": False}},
+                extra_body=None if thinking else {"chat_template_kwargs": {"enable_thinking": False}},
             )
         except Exception as exc:  # noqa: BLE001 — sınıflandırıp kaydediyoruz
             code, status, message, retryable = classify_error(exc)
