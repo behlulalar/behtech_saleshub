@@ -71,12 +71,28 @@ export function formatRelativeConversationTime(
   }
 }
 
+/** Modelin yazdığı markdown işaretlerini (**kalın**, *italik*, # başlık, `kod`, ---) düz metne çevirir; ekranda yıldız görünmesin. */
+export function stripMarkdownMarks(content: string): string {
+  return (content || '')
+    .replace(/\r\n/g, '\n')
+    .replace(/```[a-z]*\n?/gi, '')
+    .replace(/\*\*([^*\n]+?)\*\*/g, '$1')
+    .replace(/__([^_\n]+?)__/g, '$1')
+    .replace(/(^|[\s(])\*([^*\n]+?)\*(?=[\s).,;:!?]|$)/gm, '$1$2')
+    .replace(/(^|[\s(])_([^_\n]+?)_(?=[\s).,;:!?]|$)/gm, '$1$2')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/`([^`\n]+)`/g, '$1')
+    .replace(/^\s*[-*_]{3,}\s*$/gm, '')
+    .replace(/\*\*/g, '')
+    .replace(/\n{3,}/g, '\n\n');
+}
+
 /** Light structure for assistant bubbles (paragraphs + simple lists). */
 export function splitAssistantContentBlocks(content: string): Array<
   | { type: 'paragraph'; text: string }
   | { type: 'list'; items: string[] }
 > {
-  const text = (content || '').replace(/\r\n/g, '\n').trim();
+  const text = stripMarkdownMarks(content).trim();
   if (!text) return [];
   const chunks = text.split(/\n{2,}/);
   const out: Array<{ type: 'paragraph'; text: string } | { type: 'list'; items: string[] }> = [];
