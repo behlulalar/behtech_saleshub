@@ -11,6 +11,15 @@ from intelligence.company_profile import get_org_profile
 from intelligence.insights import insight_to_dict, list_active_insights
 
 
+_SENTENCE_END = (".", "!", "?", "…")
+
+
+def complete_sentences(text: str) -> str:
+    """Model yanıtı token sınırında kesildiyse yarım kalan son cümleyi atar; tam cümle yoksa boş döner."""
+    cut = max(text.rfind(mark) for mark in _SENTENCE_END)
+    return text[: cut + 1].strip() if cut >= 0 else ""
+
+
 def build_daily_email_paragraph(db: Session, org_id: int, *, requested_by: int | None = None) -> str | None:
     if not settings.ai_enabled or not settings.ai_daily_email:
         return None
@@ -54,6 +63,9 @@ def build_daily_email_paragraph(db: Session, org_id: int, *, requested_by: int |
     try:
         text, usage = chat_completion(system=system, user=user)
         paragraph = (text or "").strip()
+        truncated = usage.get("finish_reason") == "length" or (bool(paragraph) and not paragraph.endswith(_SENTENCE_END))
+        if truncated:
+            paragraph = complete_sentences(paragraph)  # yarım cümle e-postaya girmesin
         if not paragraph:
             finish_run_failed(db, run, error_code="empty")
             db.commit()
@@ -61,7 +73,7 @@ def build_daily_email_paragraph(db: Session, org_id: int, *, requested_by: int |
         finish_run_success(
             db,
             run,
-            output_data={"chars": len(paragraph)},
+            output_data={"chars": len(paragraph), "truncated_trimmed": truncated},
             tokens_total=usage.get("total_tokens"),
         )
         db.commit()  # cron işinde istek-sonu commit yok: kaydedilmezse çalışma/token kullanımı kaybolur

@@ -37,6 +37,15 @@ def assert_diagnosis_openai_configured() -> None:
         )
 
 
+# Nemotron gibi "düşünen" modeller, düşünme jetonlarını da max_tokens'tan harcar; metne yer kalsın diye pay eklenir.
+_REASONING_HEADROOM_TOKENS = 1500
+
+
+def _output_budget(provider: str) -> int:
+    base = int(settings.ai_max_output_tokens)
+    return base + _REASONING_HEADROOM_TOKENS if provider == "nvidia" else base
+
+
 def chat_completion(*, system: str, user: str) -> tuple[str, dict]:
     assert_llm_configured()
     _provider, model = provider_and_model("background")
@@ -48,12 +57,13 @@ def chat_completion(*, system: str, user: str) -> tuple[str, dict]:
             {"role": "system", "content": system},
             {"role": "user", "content": user},
         ],
-        max_tokens=settings.ai_max_output_tokens,
+        max_tokens=_output_budget(_provider),
         temperature=0.7,
     )
     choice = response.choices[0].message.content or ""
     usage_obj = response.usage
     usage = {
+        "finish_reason": getattr(response.choices[0], "finish_reason", None),
         "prompt_tokens": getattr(usage_obj, "prompt_tokens", None) if usage_obj else None,
         "completion_tokens": getattr(usage_obj, "completion_tokens", None) if usage_obj else None,
         "total_tokens": getattr(usage_obj, "total_tokens", None) if usage_obj else None,
@@ -69,12 +79,13 @@ def chat_completion_messages(*, messages: list[dict]) -> tuple[str, dict]:
     response = client.chat.completions.create(
         model=model,
         messages=messages,
-        max_tokens=settings.ai_max_output_tokens,
+        max_tokens=_output_budget(_provider),
         temperature=0.5,
     )
     choice = response.choices[0].message.content or ""
     usage_obj = response.usage
     usage = {
+        "finish_reason": getattr(response.choices[0], "finish_reason", None),
         "prompt_tokens": getattr(usage_obj, "prompt_tokens", None) if usage_obj else None,
         "completion_tokens": getattr(usage_obj, "completion_tokens", None) if usage_obj else None,
         "total_tokens": getattr(usage_obj, "total_tokens", None) if usage_obj else None,
@@ -102,7 +113,7 @@ def chat_completion_messages_with_tools(
         messages=messages,
         tools=tools,
         tool_choice=tool_choice,
-        max_tokens=settings.ai_max_output_tokens,
+        max_tokens=_output_budget(_provider),
         temperature=temperature,
     )
     msg = response.choices[0].message
@@ -174,7 +185,7 @@ def stream_chat_completion_messages(
     create_kwargs: dict = {
         "model": model,
         "messages": messages,
-        "max_tokens": settings.ai_max_output_tokens,
+        "max_tokens": _output_budget(_provider),
         "temperature": 0.5,
         "stream": True,
     }
