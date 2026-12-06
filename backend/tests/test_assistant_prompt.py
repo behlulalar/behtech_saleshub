@@ -14,3 +14,7 @@ def test_prompt_keeps_the_factuality_rules():
 
 def test_prompt_warns_that_a_limited_list_is_not_a_total():
     assert "toplam gibi sunma" in SYSTEM_TOOLS
+
+
+def test_prompt_forbids_markdown_marks_in_chat_answers():
+    assert "Markdown KULLANMA" in SYSTEM_TOOLS and "düz metin" in SYSTEM_TOOLS
