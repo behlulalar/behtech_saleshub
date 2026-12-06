@@ -45,12 +45,16 @@ Bu sistem bir şirketin satış işini yürütüyor; hata payı en düşük sevi
 | Satış Asistanı (sohbet + araç çağırma) | NVIDIA (sahip arayüzden değiştirebilir) | **Nemotron 3.5 Super** (düşünme açık) | Ücretsiz; Ultra ile aynı doğruluk, yarı süre |
 | Arka plan metinleri (günlük e-posta paragrafı, lead özeti, mesaj önerisi) | NVIDIA (`AI_BACKGROUND_PROVIDER`) | `NVIDIA_MODEL` | Ücretsiz |
 | Zenginleştirme ajanı: aday seçimi | NVIDIA | `NVIDIA_MODEL` (düşünme kapalı) | Ücretsiz; düşünmeden daha güvenli ve 2,5 kat hızlı |
-| Teşhis yorumu (DE-3, DE-5.1) | OpenAI (doğrudan API) | gpt-4o-mini | Kritik iş; yapılandırılmış JSON çıktısı |
+| Teşhis yorumu (DE-3, DE-5.1) | OpenAI (doğrudan API) | gpt-4o-mini | Kritik iş; yalnızca tıklayınca. Canlıda kapalı (`AI_OPENAI_ASSISTANT_ONLY`=true) |
 | Web araması | Tavily | — | Ücretsiz plan: ayda 1.000 arama |
 
 - Sağlayıcı seçimi: `PUT /api/ai/provider` (sahip arayüzdeki seçiciden). Seçim `app_settings` tablosunda
   saklanır; NVIDIA modeli ise `.env` içindeki `NVIDIA_MODEL` ile belirlenir ve **asistan, arka plan
   metinleri ve ajanın hepsini** etkiler.
+- **OpenAI kendiliğinden devreye girmez.** OpenAI/Azure yalnızca açıkça seçilince kullanılır (arayüzdeki
+  seçici ya da `.env`'ye bilerek yazılmış `AI_PROVIDER`). Seçilen sağlayıcının anahtarı yoksa ya da ayar
+  okunamazsa OpenAI'a geçilmez: asistan "yapılandırılmamış" der, sabah e-postası yapay zekâ paragrafı
+  olmadan gider. Arka plan metinleri (sabah e-postası dahil) her zaman NVIDIA'dadır.
 - NVIDIA uç noktası OpenAI uyumludur (`https://integrate.api.nvidia.com/v1`); aynı OpenAI SDK'sı kullanılır.
 - NVIDIA cevaplarında kalan hak/limit başlığı yok. Testlerde dakikada ~10 istekte hiç 429 alınmadı.
 - Uygulamanın kendi aylık sınırı: `AI_MONTHLY_TOKEN_QUOTA` = 400.000 jeton (kuruluş başına).
@@ -157,7 +161,9 @@ Gizli değerler (`*_API_KEY`, şifreler) bu belgeye yazılmaz.
 | `AI_MONTHLY_TOKEN_QUOTA` | 400000 | 400000 | Kuruluş başına aylık jeton sınırı |
 | `AI_MAX_OUTPUT_TOKENS` | 600 | 600 | Cevap bütçesi (NVIDIA'da +1500 düşünme payı) |
 | `AI_LLM_TIMEOUT_SEC` | 25 | — | NVIDIA için en az 60 sn kullanılır |
-| `AI_BACKGROUND_PROVIDER` | nvidia | nvidia | Arka plan metinlerinin sağlayıcısı |
+| `AI_PROVIDER` | nvidia (önceden openai) | — | Asistanın sağlayıcısı (arayüz seçimi önceliklidir) |
+| `AI_BACKGROUND_PROVIDER` | nvidia | nvidia | Arka plan metinlerinin sağlayıcısı; NVIDIA yoksa OpenAI'a düşmez |
+| `AI_OPENAI_ASSISTANT_ONLY` | true | (varsayılan) | OpenAI arka plan işlerinde ve teşhis yorumunda kullanılmaz |
 | `OPENAI_CHAT_MODEL` | gpt-4o-mini | gpt-4o-mini | OpenAI modeli |
 | `NVIDIA_MODEL` | nvidia/nemotron-3.5-super-vl-120b-a12b | (varsayılan) | Asistan + arka plan + ajan |
 | `NVIDIA_ENABLE_THINKING` | true | (varsayılan) | Asistan ve arka plan metinleri; kapatma (bkz. §8) |
@@ -208,6 +214,7 @@ venv/bin/python -m ai.eval.run_assistant_eval \
 | 2026-12-07 (#27) | Boş cevapta düşünmeden yeniden deneme | Super'in günlük özet hataları 4/50 → 0/25 |
 | 2026-12-07 (#27) | Varsayılan model Ultra → **3.5 Super** | Asistan ort. 10.6 → 6.7 sn (doğruluk aynı, hata 0); ajan 8.6 → 1.5 sn |
 | 2026-12-07 (#27) | Ajanda düşünme kapalı, asistanda açık (ayrı ayarlar) | Ajan: yanlış işletme seçimi 2/26 → 0/26 |
+| 2026-12-07 | OpenAI'ın kendiliğinden devreye girmesine yol açan 4 durum kapatıldı: varsayılan `AI_PROVIDER` openai → nvidia; NVIDIA yoksa OpenAI/Azure'a sessiz geçiş kaldırıldı (asistan ve arka plan); ayar okunamayınca son seçim korunuyor; test aracının varsayılanı yalnızca NVIDIA | Ücretli API ancak sahip açıkça seçince çağrılır; sabah e-postası her zaman NVIDIA |
 
 ## 8. Model karşılaştırmaları
 
@@ -316,3 +323,4 @@ onayıyla yapılır.
 - [ ] Geri bildirim birikince: örneklerin asistan doğruluğuna etkisini ölç
 - [x] Ajan ekibi ayrıntılı tasarım taslağı (2026-12-07) — sahibin açık sorulara cevabı bekleniyor
 - [ ] Aylık AI kotası (400k) yetmezse artırma
+- [ ] Teşhis yorumu (OpenAI) canlıda kapalı: kritik iş olarak açılsın mı, sahibin kararı bekleniyor
