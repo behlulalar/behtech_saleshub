@@ -46,6 +46,30 @@ def _output_budget(provider: str) -> int:
     return base + _REASONING_HEADROOM_TOKENS if provider == "nvidia" else base
 
 
+_NO_THINKING = {"chat_template_kwargs": {"enable_thinking": False}}
+
+
+def _nvidia_extra(provider: str, *, thinking: bool | None = None) -> dict | None:
+    """NVIDIA için düşünme ayarı (extra_body). Diğer sağlayıcılara hiçbir şey eklenmez."""
+    if provider != "nvidia":
+        return None
+    on = settings.nvidia_enable_thinking if thinking is None else thinking
+    return None if on else dict(_NO_THINKING)
+
+
+def _cut_off_empty(response) -> bool:
+    """Model düşünürken jeton sınırına takılıp hiç metin/araç çağrısı yazamadı mı?"""
+    choice = response.choices[0] if response.choices else None
+    if choice is None or getattr(choice, "finish_reason", None) != "length":
+        return False
+    msg = choice.message
+    return not (msg.content or "").strip() and not getattr(msg, "tool_calls", None)
+
+
+def _add_usage(a: dict, b: dict) -> dict:
+    return {k: (a.get(k) or 0) + (b.get(k) or 0) for k in ("prompt_tokens", "completion_tokens", "total_tokens")}
+
+
 def chat_completion(*, system: str, user: str) -> tuple[str, dict]:
     assert_llm_configured()
     _provider, model = provider_and_model("background")
@@ -59,6 +83,7 @@ def chat_completion(*, system: str, user: str) -> tuple[str, dict]:
         ],
         max_tokens=_output_budget(_provider),
         temperature=0.7,
+        extra_body=_nvidia_extra(_provider),
     )
     choice = response.choices[0].message.content or ""
     usage_obj = response.usage
@@ -81,6 +106,7 @@ def chat_completion_messages(*, messages: list[dict]) -> tuple[str, dict]:
         messages=messages,
         max_tokens=_output_budget(_provider),
         temperature=0.5,
+        extra_body=_nvidia_extra(_provider),
     )
     choice = response.choices[0].message.content or ""
     usage_obj = response.usage
@@ -108,14 +134,23 @@ def chat_completion_messages_with_tools(
     assert_llm_configured()
     _provider, model = provider_and_model()
     client = _openai_client()
-    response = client.chat.completions.create(
-        model=model,
-        messages=messages,
-        tools=tools,
-        tool_choice=tool_choice,
-        max_tokens=_output_budget(_provider),
-        temperature=temperature,
-    )
+    def _call(thinking: bool | None):
+        return client.chat.completions.create(
+            model=model,
+            messages=messages,
+            tools=tools,
+            tool_choice=tool_choice,
+            max_tokens=_output_budget(_provider),
+            temperature=temperature,
+            extra_body=_nvidia_extra(_provider, thinking=thinking),
+        )
+
+    response = _call(None)
+    usage = _usage_from_response(response)
+    if _provider == "nvidia" and _cut_off_empty(response):
+        # Uzun düşünüp boş döndü (ör. 3.5 Super günlük özette): bir kez düşünmeden yeniden sor.
+        response = _call(False)
+        usage = _add_usage(usage, _usage_from_response(response))
     msg = response.choices[0].message
     tool_calls_out: list[dict] = []
     raw_calls = getattr(msg, "tool_calls", None) or []
@@ -137,7 +172,7 @@ def chat_completion_messages_with_tools(
     }
     if tool_calls_out:
         assistant_message["tool_calls"] = tool_calls_out
-    return assistant_message, _usage_from_response(response)
+    return assistant_message, usage
 
 
 def _openai_client(scope: str = "assistant"):
@@ -191,6 +226,9 @@ def stream_chat_completion_messages(
     }
     if active_provider() == "openai":
         create_kwargs["stream_options"] = {"include_usage": True}
+    extra = _nvidia_extra(_provider)
+    if extra:
+        create_kwargs["extra_body"] = extra
     stream = client.chat.completions.create(**create_kwargs)
     for chunk in stream:
         usage_obj = getattr(chunk, "usage", None)

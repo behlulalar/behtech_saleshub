@@ -186,3 +186,53 @@ def test_generic_completion_sends_the_nvidia_budget_and_reports_finish_reason(mo
     text, usage = llm_client.chat_completion(system="s", user="u")
     assert text == "Cevap." and usage["finish_reason"] == "stop"
     assert seen["max_tokens"] > settings.ai_max_output_tokens
+
+
+def _tools_client(responses, seen):
+    queue = list(responses)
+
+    def create(**kw):
+        seen.append(kw)
+        return queue.pop(0)
+
+    return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+
+
+def _resp(content, finish, tool_calls=None, tokens=10):
+    msg = SimpleNamespace(content=content, tool_calls=tool_calls)
+    usage = SimpleNamespace(prompt_tokens=tokens, completion_tokens=tokens, total_tokens=2 * tokens)
+    return SimpleNamespace(choices=[SimpleNamespace(message=msg, finish_reason=finish)], usage=usage)
+
+
+def test_nvidia_thinking_can_be_turned_off_and_openai_never_gets_the_flag(monkeypatch):
+    monkeypatch.setattr(settings, "nvidia_enable_thinking", False)
+    assert llm_client._nvidia_extra("nvidia") == {"chat_template_kwargs": {"enable_thinking": False}}
+    assert llm_client._nvidia_extra("openai") is None
+    monkeypatch.setattr(settings, "nvidia_enable_thinking", True)
+    assert llm_client._nvidia_extra("nvidia") is None
+
+
+def test_answer_cut_off_while_thinking_is_retried_once_without_thinking(monkeypatch):
+    monkeypatch.setattr(settings, "ai_enabled", True)
+    monkeypatch.setattr(settings, "nvidia_api_key", "k")
+    monkeypatch.setattr(settings, "nvidia_enable_thinking", True)
+    monkeypatch.setattr(llm_client, "provider_and_model", lambda scope="assistant": ("nvidia", "m"))
+    seen: list[dict] = []
+    client = _tools_client([_resp("", "length", tokens=1000), _resp("Bugün Alaz'ı ara.", "stop")], seen)
+    monkeypatch.setattr(llm_client, "_openai_client", lambda scope="assistant": client)
+    msg, usage = llm_client.chat_completion_messages_with_tools(messages=[{"role": "user", "content": "x"}], tools=[])
+    assert msg["content"] == "Bugün Alaz'ı ara." and len(seen) == 2
+    assert seen[0]["extra_body"] is None and seen[1]["extra_body"] == {"chat_template_kwargs": {"enable_thinking": False}}
+    assert usage["total_tokens"] == 2000 + 20  # iki çağrının jetonları da sayılır
+
+
+def test_normal_answers_and_tool_calls_are_not_retried(monkeypatch):
+    monkeypatch.setattr(settings, "ai_enabled", True)
+    monkeypatch.setattr(settings, "nvidia_api_key", "k")
+    monkeypatch.setattr(llm_client, "provider_and_model", lambda scope="assistant": ("nvidia", "m"))
+    seen: list[dict] = []
+    call = SimpleNamespace(id="1", function=SimpleNamespace(name="count_leads", arguments="{}"))
+    client = _tools_client([_resp(None, "tool_calls", tool_calls=[call])], seen)
+    monkeypatch.setattr(llm_client, "_openai_client", lambda scope="assistant": client)
+    msg, _ = llm_client.chat_completion_messages_with_tools(messages=[{"role": "user", "content": "x"}], tools=[])
+    assert msg["tool_calls"][0]["function"]["name"] == "count_leads" and len(seen) == 1
