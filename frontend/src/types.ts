@@ -1163,6 +1163,8 @@ export interface AiProviderInfo {
 
 export interface AiProvidersResponse {
   active: AiProviderInfo['id'] | null;
+  background?: AiProviderInfo['id'] | null;
+  openai_assistant_only?: boolean;
   providers: AiProviderInfo[];
 }
 
