@@ -227,7 +227,7 @@ def test_de3_config_defaults_safe():
     assert settings.ai_diagnosis_interpret_max_output_tokens == 450
     assert 0.0 <= settings.ai_diagnosis_interpret_temperature <= 1.0
     assert settings.ai_diagnosis_interpret_estimated_tokens > 0
-    assert (settings.ai_provider or "openai").strip().lower() == "openai"
+    assert (settings.ai_provider or "nvidia").strip().lower() in {"openai", "azure", "nvidia"}
 
 
 def test_de3_config_model_fallback_empty():

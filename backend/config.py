@@ -97,7 +97,7 @@ class Settings(BaseSettings):
     ai_rate_limit: str = "20/minute"
     ai_daily_email: bool = False
     ai_chat_enabled: bool = False
-    ai_provider: str = "openai"
+    ai_provider: str = "nvidia"  # OpenAI yalnızca açıkça seçilince (ücretli)
     ai_openai_assistant_only: bool = True
     """True: OpenAI/Azure yalnızca Asistan sohbetinde kullanılır; e-posta özeti, lead özeti, mesaj önerisi gibi arka plan
     özellikleri AI_BACKGROUND_PROVIDER (varsayılan nvidia) ile çalışır ve DE-3/DE-5.1 teşhis yorumları (yalnızca OpenAI) kapanır."""

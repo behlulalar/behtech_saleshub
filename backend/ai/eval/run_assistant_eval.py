@@ -161,7 +161,7 @@ def run(providers: list[str], org_id: int, out_dir: Path, only: set[str] | None 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--providers", default="openai,nvidia")
+    parser.add_argument("--providers", default="nvidia", help="ör. nvidia,openai — OpenAI ücretlidir, yalnızca açıkça yazılınca çalışır")
     parser.add_argument("--org", type=int, default=1)
     parser.add_argument("--out", default="eval-out")
     parser.add_argument("--only", default="", help="virgülle soru kimlikleri (q01,q05)")

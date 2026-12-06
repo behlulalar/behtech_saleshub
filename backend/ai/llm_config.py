@@ -4,6 +4,9 @@ from config import settings
 
 PROVIDERS = ("openai", "azure", "nvidia")
 PROVIDER_LABELS = {"openai": "OpenAI", "azure": "Azure OpenAI", "nvidia": "NVIDIA Nemotron"}
+# Kendiliğinden (yedek olarak) seçilebilecek sağlayıcılar. OpenAI/Azure ücretli: yalnızca sahip açıkça seçince
+# (arayüzdeki seçici ya da .env'de bilerek yazılmış AI_PROVIDER / AI_BACKGROUND_PROVIDER) kullanılır.
+AUTO_PROVIDERS = ("nvidia",)
 _SETTING_KEY = "ai_chat_provider"
 _CACHE_TTL_SEC = 5.0
 _cache: dict[str, object] = {"value": None, "at": 0.0}
@@ -38,8 +41,8 @@ def _stored_provider() -> str | None:
             value = row.value if row else None
         finally:
             db.close()
-    except Exception:  # noqa: BLE001 — ayar okunamazsa ortam değişkenine düşülür
-        value = None
+    except Exception:  # noqa: BLE001 — okunamazsa son bilinen seçim korunur (sessizce başka sağlayıcıya geçilmez)
+        value = _cache["value"]
     _cache["value"], _cache["at"] = value, now
     return value
 
@@ -52,27 +55,26 @@ def _first_configured(order: tuple[str, ...] = PROVIDERS) -> str:
     for name in order:
         if provider_configured(name):
             return name
-    raise RuntimeError("LLM not configured")
+    raise RuntimeError("LLM not configured (OpenAI/Azure yedek olarak kullanılmaz; açıkça seçilmeli)")
 
 
 def active_provider(scope: str = "assistant") -> str:
     """Kullanılacak sağlayıcı.
 
-    scope="assistant": sahibin seçimi → AI_PROVIDER → yapılandırılmış ilk sağlayıcı.
-    scope="background" (e-posta özeti, lead özeti, mesaj önerisi...): AI_OPENAI_ASSISTANT_ONLY açıkken OpenAI/Azure kullanılmaz;
-    AI_BACKGROUND_PROVIDER (varsayılan nvidia) seçilir. O da yoksa önceki davranışa düşer (özellik kırılmasın).
-    Yapılandırılmamış sağlayıcı hiçbir zaman seçilmez.
+    scope="assistant": sahibin seçimi → AI_PROVIDER (varsayılan nvidia) → NVIDIA.
+    scope="background" (sabah e-postası, lead özeti, mesaj önerisi...): AI_OPENAI_ASSISTANT_ONLY açıkken
+    AI_BACKGROUND_PROVIDER (varsayılan nvidia) → NVIDIA; ikisi de yoksa çalışmaz.
+    OpenAI/Azure hiçbir zaman yedek olarak seçilmez; yapılandırılmamış sağlayıcı da seçilmez.
     """
     if scope == "background" and settings.ai_openai_assistant_only:
         preferred = (settings.ai_background_provider or "").strip().lower()
         if preferred in PROVIDERS and provider_configured(preferred):
             return preferred
-        if provider_configured("nvidia"):
-            return "nvidia"
+        return _first_configured(AUTO_PROVIDERS)
     for candidate in (_stored_provider(), (settings.ai_provider or "").strip().lower()):
         if candidate in PROVIDERS and provider_configured(candidate):
             return candidate
-    return _first_configured()
+    return _first_configured(AUTO_PROVIDERS)
 
 
 def provider_model_name(name: str) -> str:
@@ -103,7 +105,7 @@ def uses_azure_openai() -> bool:
 
 
 def normalized_ai_provider() -> str:
-    return (settings.ai_provider or "openai").strip().lower()
+    return (settings.ai_provider or "nvidia").strip().lower()
 
 
 def ai_is_configured() -> bool:
