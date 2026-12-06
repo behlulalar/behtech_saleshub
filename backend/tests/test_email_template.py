@@ -42,7 +42,7 @@ def test_digest_is_detected():
 def test_digest_uses_brand_colors_logo_and_no_old_green():
     out = render_digest_html("konu", DIGEST)
     assert BRAND_500 in out
-    assert "behtech-logo-wide.png" in out
+    assert "behtech-logo-email.png" in out
     assert "#0f766e" not in out  # eski yeşil başlık
     assert "Gün sonu özeti" in out
     assert "05.12.2026" in out
@@ -96,12 +96,14 @@ def test_action_email_has_button_fallback_link_and_notes():
 
 
 def test_emails_declare_dark_mode_with_explicit_colours_and_a_readable_logo():
-    from email_template import DARK_CARD, DARK_PAGE, render_plain_email
+    from email_template import BRAND_800, DARK_CARD, DARK_PAGE, render_plain_email
 
     html_out = render_plain_email("BehTech Sales Hub - Gün sonu özeti", "BehTech Sales Hub — Gün sonu özeti (06.12.2026)\n\nYeni kayıt: 3\n")
     assert 'content="light dark"' in html_out and "prefers-color-scheme: dark" in html_out
     assert DARK_PAGE in html_out and DARK_CARD in html_out
-    assert 'class="logo-pill"' in html_out  # koyu logo yazısı koyu zeminde kaybolmasın: beyaz hap
+    # Gmail koyu modu renkleri kendi çevirir: logo beyaz zeminli (opak) görsel, başlık bandı açık panel olmalı
+    assert "behtech-logo-email.png" in html_out and "linear-gradient" not in html_out
+    assert 'class="panel"' in html_out and f"background-color:{BRAND_800}" not in html_out
     assert "[data-ogsb]" in html_out  # Outlook.com koyu mod
 
 
