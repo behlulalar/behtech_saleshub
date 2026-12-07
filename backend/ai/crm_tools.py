@@ -507,6 +507,10 @@ def get_diagnosis(db: Session, org_id: int, *, diagnosis_id: str) -> dict:
     }
 
 
+CLOSED_STATUSES = frozenset({"Olumsuz", "Müşteri"})
+"""Kapanmış durumlar: günlük özette ve bekleyen tekliflerde önerilmez."""
+
+
 def lead_has_pending_offer_signal(lead: Lead) -> bool:
     """
     Shared pending-offer predicate for get_pending_offers + get_daily_sales_brief.
@@ -518,6 +522,9 @@ def lead_has_pending_offer_signal(lead: Lead) -> bool:
 
     sold = float(lead.satis_tutari or 0) > 0
     if sold:
+        return False
+    # Kapanmış kayıt (reddetti ya da zaten müşteri) teklif yazısı dursa da bekleyen teklif değildir.
+    if (lead.durum or "") in CLOSED_STATUSES:
         return False
     if bool((lead.teklif or "").strip()):
         return True
@@ -672,6 +679,8 @@ def get_daily_sales_brief(
         except (TypeError, ValueError):
             return
         if lid_i in seen or lid_i in on_hold:
+            return
+        if (item.get("status") or "") in CLOSED_STATUSES:
             return
         seen.add(lid_i)
         priorities.append(item)
