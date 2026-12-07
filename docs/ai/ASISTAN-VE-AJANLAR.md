@@ -102,8 +102,9 @@ Kullanıcı sorusu
 | `sales_summary` | Gelir. `business_name` ile tek işletme (bulunamazsa `no_match`, birden fazlaysa `ambiguous` + adaylar). Genel toplam tek işletme cevabına karışmaz. |
 | `count_activities` | Tarih aralığında demo/mesaj/görüşme/teklif sayısı |
 | `get_sales_metrics`, `get_followup_candidates`, `get_pending_offers` | Huni metrikleri, takip adayları, bekleyen teklifler |
-| `get_daily_sales_brief` | "Bugün ne yapmalıyım?" özeti. Beklemedeki kategorilerde hiç ulaşılmamış kayıtları önermez; nedenleri Türkçe yazar. |
+| `get_daily_sales_brief` | "Bugün ne yapmalıyım?" özeti. Beklemedeki kategorilerde hiç ulaşılmamış kayıtları ve kapanmış kayıtları ("Olumsuz", "Müşteri") önermez; nedenleri Türkçe yazar. |
 | `get_diagnoses`, `get_diagnosis` | Teşhis kayıtları |
+| `list_tasks` | Görevler: açık, geciken, bugün, bu hafta, biten; işletmeye göre süzülebilir. Görünürlük görev sayfasıyla aynı: konuşan kişiye atanmış, onun açtığı ya da ekip panosundaki görevler (başkasının kişisel görevi gelmez). |
 
 ### Ad eşleştirme (`lead_match.py`)
 
@@ -216,6 +217,8 @@ venv/bin/python -m ai.eval.run_assistant_eval \
 | 2026-12-07 (#27) | Ajanda düşünme kapalı, asistanda açık (ayrı ayarlar) | Ajan: yanlış işletme seçimi 2/26 → 0/26 |
 | 2026-12-07 | OpenAI'ın kendiliğinden devreye girmesine yol açan 4 durum kapatıldı: varsayılan `AI_PROVIDER` openai → nvidia; NVIDIA yoksa OpenAI/Azure'a sessiz geçiş kaldırıldı (asistan ve arka plan); ayar okunamayınca son seçim korunuyor; test aracının varsayılanı yalnızca NVIDIA | Ücretli API ancak sahip açıkça seçince çağrılır; sabah e-postası her zaman NVIDIA |
 | 2026-12-07 | Arayüzde yer değişikliği: "Intelligence" menüsü kalktı. Sohbet, Neler aksıyor (teşhisler), Önerilen işler (aksiyonlar), Şirket özeti ve Araştırmacı (ajan) artık **Asistan** sayfasında sekme; "Yapay zekâ bağlantısı" (AI kullanımı) **Ayarlar** altında. Davranış değişmedi | Yalnızca menü ve başlıklar |
+| 2026-12-07 | Bekleyen teklif ve günlük özet: durumu "Olumsuz" ya da "Müşteri" olan kayıtlar, teklif yazısı dursa da önerilmez | Reddeden işletmeler "bekleyen teklif" diye önerilmiyor; asistan test seti henüz yeniden çalıştırılmadı |
+| 2026-12-07 | Asistana salt okunur `list_tasks` aracı; "bugün ne yapmalıyım" sorusunda kendi görevleri de söylenir | Henüz ölçülmedi; görev soruları test setine eklenecek |
 
 ## 8. Model karşılaştırmaları
 
@@ -301,6 +304,10 @@ sorumlu ajanlar. Acele yok; her kademe oturduktan sonra sıradakine geçilir.
 
 ### Kademeler
 
+Müşteri avcısının ilk ayarları (sahip kararı, 2026-12-07): Sakarya ve çevresi, yüzme kulüpleri önde, berberler
+ikinci; günde 15 aday; Places'a ayda 300 sorgu; büyüklük sınırı yok, aktif görünmeyen işletmeler elenir; özet
+mevcut 08:00 e-postasına eklenir.
+
 | Kademe | Ajan | Alanı | Durum |
 |---|---|---|---|
 | 0 | Ortak temel | Ajan gelen kutusu (onay/düzelt/reddet), kaynak kuralı, bütçe, çalışma kaydı, geri bildirimden öğrenme | Tasarlanacak |
@@ -319,10 +326,12 @@ onayıyla yapılır.
 ## 10. Açık işler
 
 - [x] 3.5 Super'e geçiş ve düşünme ayarları (2026-12-07)
-- [ ] Günlük özet, bekleyen teklifi olan "Olumsuz" lead'leri öneriyor — doğru mu, gözden geçirilecek
+- [x] Günlük özet bekleyen teklifi olan "Olumsuz" lead'leri öneriyordu — kapanmış durumlar elendi (2026-12-07)
 - [ ] `search_leads` sonuç sınırı (20) modele "toplam" gibi görünmesin
 - [ ] Geri bildirim birikince: örneklerin asistan doğruluğuna etkisini ölç
-- [x] Ajan ekibi ayrıntılı tasarım taslağı (2026-12-07) — sahibin açık sorulara cevabı bekleniyor
+- [x] Ajan ekibi ayrıntılı tasarım taslağı (2026-12-07); müşteri avcısı kararları netleşti, yalnızca ayrı AI kotası açık
 - [ ] Aylık AI kotası (400k) yetmezse artırma
 - [ ] Teşhis yorumu (OpenAI) canlıda kapalı: kritik iş olarak açılsın mı, sahibin kararı bekleniyor
-- [ ] Görevler/panolar gelince asistana salt okunur `list_tasks` aracı ve sabah e-postasına görev bölümü — bkz. [Çalışma alanı tasarımı](../tasarim/CALISMA-ALANI-VE-KISISELLESTIRME.md) §7
+- [x] Asistana salt okunur `list_tasks` aracı (2026-12-07)
+- [ ] Sabah e-postasına görev bölümü — bkz. [Çalışma alanı tasarımı](../tasarim/CALISMA-ALANI-VE-KISISELLESTIRME.md) §7
+- [ ] Asistan test setine görev soruları ("bugün hangi görevlerim var", "geciken görevler")

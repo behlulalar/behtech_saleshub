@@ -1,6 +1,7 @@
 # Ajan Ekibi — Ayrıntılı Tasarım
 
-> Durum: **Taslak v1 (2026-12-07)** — sahip onayı bekliyor. Onaylanan kararlar
+> Durum: **Taslak v1.1 (2026-12-07)** — müşteri avcısının segment, aday sayısı, Places sınırı, sabah özeti ve
+> uygunluk kararları sahiple netleşti; ayrı AI kotası sorusu açık. Onaylanan kararlar
 > [Açık sorular](#13-sahibe-açık-sorular) bölümünden çıkarılıp ilgili bölüme işlenir.
 > Üst belge: [ASISTAN-VE-AJANLAR.md](ASISTAN-VE-AJANLAR.md) (modeller, ölçümler, değişiklik günlüğü).
 
@@ -192,9 +193,9 @@ Kurallar **kodda** uygulanır, modelin iyi niyetine bırakılmaz:
 | Kaynak | Sınır | Bu ayki kullanım | Not |
 |---|---|---|---|
 | Tavily | 1.000 arama/ay (ücretsiz plan) | 67 | En dar kaynak; zenginleştirme de buradan harcıyor |
-| Google Places | Uygulamadaki sınır 1.000 sorgu/ay (`PLACES_FREE_QUOTA_MONTHLY`) | 9 | Google tarafındaki faturalama ayrıca kontrol edilmeli (bkz. §13) |
+| Google Places | Uygulamadaki sınır 1.000 sorgu/ay (`PLACES_FREE_QUOTA_MONTHLY`) | 9 | Sahip kararı: müşteri avcısına ayda **300 sorgu** |
 | NVIDIA | Aylık kota yok; dakikada istek sınırı var (belgelenmiş değeri doğrulanmadı) | — | Ajan çağrıları kısa ve düşünmesiz (1,5 sn) |
-| Uygulama AI kotası | 400.000 jeton/ay/kuruluş | 144k (asistan + arka plan) | Ajanlara ayrı havuz önerilir (bkz. §13) |
+| Uygulama AI kotası | 400.000 jeton/ay/kuruluş | 144k (asistan + arka plan) | Ajanlara ayrı havuz önerildi (bkz. §13, açık) |
 
 ### Paylaştırma (öneri)
 
@@ -226,7 +227,7 @@ Kurallar:
 | 04:00 | Müşteri avcısı (hafta içi) |
 | 05:00 | Zenginleştirme: dün onaylanan yeni lead'ler |
 | Pazar 05:00 | Pazar araştırmacısı (haftalık rapor) |
-| 08:00 | Sabah özeti e-postası (mevcut) + **ajan bölümü** |
+| 08:00 | Sabah özeti e-postası (mevcut) + **ajan bölümü** (sahip kararı: ayrı e-posta yok, mevcut e-postaya eklenir) |
 | 18:00 | Gün sonu raporu (mevcut) |
 
 Ajanlar gece çalışır: sahip uyanmadan bulgular hazır olur, NVIDIA/Tavily yoğunluğu düşüktür.
@@ -270,11 +271,17 @@ Gelen kutusunda onay bekleyen: 13 → <bağlantı>
 
 Sahip, Ajanlar sekmesinde listeyi yönetir (ör.):
 
+İlk segmentler (sahip kararı, 2026-12-07): **Sakarya ve çevresi**, **yüzme kulüpleri önde** (sahibin bu
+sektörde kendi araştırması yok, ajanın asıl katkısı burada), berberler ikinci sırada.
+
 | Sektör | Şehir | İlçe | Öncelik |
 |---|---|---|---|
-| berber | Eskişehir | Tepebaşı | yüksek |
-| dövme stüdyosu | Sakarya | — | orta |
-| spor kulübü / yüzme | Eskişehir | — | orta |
+| yüzme kulübü / yüzme okulu | Sakarya | — (tüm ilçeler) | yüksek |
+| yüzme kulübü / yüzme okulu | Kocaeli, Düzce, Bolu, Bilecik | — | orta |
+| berber | Sakarya | — (tüm ilçeler) | orta |
+| berber | Kocaeli, Düzce, Bolu, Bilecik | — | düşük |
+
+Çevre iller Sakarya'nın komşularıdır; sahip listeyi Ajanlar sekmesinden değiştirebilir.
 
 Her çalışmada sıradaki 1-2 segment taranır (döngüsel); yüksek öncelikli segmentler daha sık sırasına gelir.
 
@@ -285,8 +292,8 @@ Her çalışmada sıradaki 1-2 segment taranır (döngüsel); yüksek öncelikli
 2. Google Places metin araması (mevcut lead_discovery: ızgara, sayfa)       ← Places bütçesi
 3. Tekrar ayıkla: mevcut lead'ler (place_id, telefon, normalize ad+şehir),
    bekleyen/reddedilmiş lead talepleri, önceki agent_findings (dedupe_key)
-4. Uygunluk süz: kapalı işletme, beklemedeki kategori, sahibin kuralları
-   (ör. değerlendirme sayısı sınırı)
+4. Uygunluk süz: kapalı işletme, beklemedeki kategori, aktif görünmeyen işletme
+   (aşağıdaki "Aktif olmayanı eleme"); büyüklük sınırı yok (sahip kararı)
 5. (İsteğe bağlı) Places'ta sitesi/Instagram'ı görünmeyenler için kısa Tavily
    araması + zenginleştirme ajanının "numara seç" yöntemi       ← Tavily bütçesi
 6. Önceliklendir (kural tabanlı, açıklanabilir puan):
@@ -300,6 +307,19 @@ Model kullanımı v1'de **yok ya da en az**: adımlar 1–4 ve 6 kurallarla yap�
 (arama sonuçlarından numara seçme) ve isteğe bağlı olarak kartın tek cümlelik Türkçe özetinde kullanılır
 (özet §6/2 denetiminden geçer).
 
+### Aktif olmayanı eleme (sahip kararı)
+
+Sahip büyüklük sınırı istemedi; yalnızca "bot gibi", yaşamayan kayıtlar elenir. Bir aday şu durumlardan
+birindeyse önerilmez (eleme sebebi çalışma kaydına yazılır, sahip isterse görebilir):
+
+- Places `business_status` "OPERATIONAL" değil (geçici/kalıcı kapalı).
+- Hiç iletişim kanalı yok: telefon yok **ve** site/Instagram bulunamadı.
+- Son değerlendirmesi 12 aydan eski ya da hiç değerlendirmesi ve fotoğrafı yok.
+- Adı anahtar kelime yığını gibi ("Sakarya Berber Kuaför Saç Sakal Ucuz") ve aynı telefon başka bir kayıtta da
+  var (sahte/çoğaltılmış kayıt işareti).
+
+Ret nedenlerinden ("çok küçük", "zincir" vb.) öğrenme yine çalışır; zamanla puanlamaya yansır.
+
 ### Bulgu kartı (örnek)
 
 ```
@@ -312,7 +332,9 @@ Kanıtlar: Google Places kaydı · instagram.com/kral.erkek.kuaforu ("Kral Erkek
 
 ### Sınırlar ve kabul kriterleri
 
-- Günlük en fazla **10 aday** (sahibin bakabileceği kadar; ayarlanabilir).
+- Günlük en fazla **15 aday** (sahip kararı; ayarlanabilir). Hafta içi ~22 gün × 15 ≈ 330 aday/ay; Places'ın
+  300 sorgusu bunu karşılar (bir sorgu 20'ye kadar sonuç döndürür, tekrar ayıklamadan sonra kalanlar sayılır).
+  Tavily yalnızca sitesi/Instagram'ı Places'ta görünmeyenlere harcanır (ayda en fazla 100).
 - Gölge modda 2 hafta çalışır. Açık moda geçiş için:
   - onay oranı ≥ %50,
   - "yanlış işletme / yanlış bilgi" ret oranı ≤ %5,
@@ -358,18 +380,24 @@ Her biri kendi kademesine gelince bu belgede ayrıntılandırılır.
 - Her ajan çalışmasının günlüğü saklanır; sahip "ajan ne yaptı" sorusuna her zaman cevap bulabilir.
 - Ajanlar yalnızca kendi kuruluşunun verisini görür (tüm sorgular `organization_id` ile).
 
+### Erişim ilkesi
+
+Sahip kararı: ajanlar CRM'deki **her şeyi okuyabilir** (işletmeler, aktiviteler, teklifler, görevler, panolar,
+etiketler). **Yazma** ise yalnızca gelen kutusu üzerinden olur: ajan öneri bırakır, sahip onaylayınca kayıt
+değişir. Asistan ilk olarak görevleri okuyabiliyor (`list_tasks`, bkz. ana belge §3).
+
 ## 13. Sahibe açık sorular
 
-1. **Hedef segmentler:** Müşteri avcısının ilk taraması için hangi sektör + şehir/ilçe listesi? (Öneri:
-   Eskişehir berberler, Eskişehir spor/yüzme kulüpleri, Sakarya dövme stüdyoları.)
-2. **Günlük aday sayısı:** 10 uygun mu, yoksa haftada bir toplu 30-50 aday mı tercih edilir?
-3. **Google Places faturalama:** Uygulamadaki sınır 1.000 sorgu/ay. Google Cloud hesabında ücretsiz kullanım
-   gerçekten bu kadar mı (yoksa faturalanıyor mu)? Netleşene kadar müşteri avcısına ayda 300 sorgu öneriyorum.
-4. **Ajanlara ayrı AI kotası:** Asistanın 400k jetonluk kotası ajanlarla paylaşılsın mı, yoksa ajanlara ayrı
-   bir havuz mu (ör. 300k) açılsın?
-5. **Sabah özeti:** Ajan bölümü mevcut 08:00 e-postasına eklensin mi, ayrı bir e-posta mı olsun?
-6. **İdeal müşteri:** "Çok büyük/çok küçük" sınırı için bir fikrin var mı (ör. 20-300 Google değerlendirmesi)?
-   Yoksa ret nedenlerinden öğrenmesini mi bekleyelim?
+Cevaplananlar (2026-12-07) ilgili bölümlere işlendi: segmentler (§10), günde 15 aday (§10), Places'a ayda 300
+sorgu (§7), ajan bölümü mevcut 08:00 e-postasında (§8), büyüklük sınırı yok ama aktif olmayan elenir (§10).
+
+Açık kalan:
+
+1. **Ajanlara ayrı AI kotası.** Uygulama, kuruluş başına ayda 400.000 jetonluk kendi sınırını tutuyor (NVIDIA
+   ücretsiz; bu sınır yalnızca kaçak kullanıma karşı fren). Ajanlar aynı havuzu kullanırsa gece çalışan bir ajan
+   ayın sonuna doğru havuzu bitirip **asistanı ve sabah e-postasını durdurabilir**. Öneri: ajanlara ayrı 300k
+   havuz; biri bitince yalnızca o taraf durur. Müşteri avcısı modeli çok az kullandığı için ilk ay bu havuzun
+   küçük bir kısmı harcanır.
 
 ## 14. Uygulama adımları
 
