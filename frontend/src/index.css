@@ -796,12 +796,15 @@
   }
 }
 
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* Kaydırma çubukları hiçbir yerde görünmez; tekerlek, dokunmatik yüzey ve
+   klavyeyle kaydırma aynen çalışır (sahibin isteği, 2026-12-07). */
+* {
+  scrollbar-width: none;
 }
-::-webkit-scrollbar-thumb {
-  @apply rounded-full bg-surface-300;
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 /* ---- Public site motion ---- */
