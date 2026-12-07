@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { LogOut, Menu, User } from './ui-icons';
+import { Menu } from './ui-icons';
 import { api, saveAuth } from './api';
 import { clearAuth, getIdleTimeoutMinutes, getUsername, isAuthenticated, isRememberMe, setIdleTimeoutMinutes } from './auth';
 import { useIdleTimeout } from './hooks/useIdleTimeout';
@@ -34,8 +34,8 @@ import {
 import PageSkeleton, { AppSplash } from './components/PageSkeleton';
 import { prefetchAppPages } from './prefetch';
 import PageTransition, { transitionVariant } from './components/PageTransition';
-import LocaleToggle from './components/LocaleToggle';
-import ThemeToggle from './components/ThemeToggle';
+import SectionTabs from './components/SectionTabs';
+import { ASSISTANT_TABS, isAssistantView, isNumbersView, numbersTabs, type NumbersTab } from './navGroups';
 import { useTheme } from './theme';
 import Sidebar from './components/Sidebar';
 import StatsCards from './components/StatsCards';
@@ -895,6 +895,34 @@ function AppInner() {
             ? app.views.categoryTracking
             : app.views.categoryReadOnly;
 
+  const goToNumbersTab = (tab: NumbersTab) => {
+    if (tab === 'gelir') goToRevenue();
+    else if (tab === 'raporlar') goToReports();
+    else goToAnalytics(tab);
+  };
+
+  const groupTabs = !isOwner
+    ? null
+    : isNumbersView(activeView)
+      ? {
+          tabs: numbersTabs(isCompanyAccount).map((id) => ({
+            id,
+            label:
+              id === 'gelir'
+                ? app.sidebar.revenue
+                : id === 'raporlar'
+                  ? app.sidebar.reports
+                  : app.sidebar.analyticsItems[id],
+          })),
+          onSelect: (id: string) => goToNumbersTab(id as NumbersTab),
+        }
+      : isAssistantView(activeView)
+        ? {
+            tabs: ASSISTANT_TABS.map((id) => ({ id, label: app.sidebar.intelligenceItems[id] })),
+            onSelect: (id: string) => goToIntelligence(id as IntelligenceView),
+          }
+        : null;
+
   return (
     <>
       <SeoHead meta={getSeoMeta('app', locale)} locale={locale} />
@@ -905,7 +933,12 @@ function AppInner() {
         role={userRole}
         accountType={accountType}
         companyName={userProfile?.company_name}
+        userName={userProfile?.display_name || username}
         pendingRequestCount={pendingRequestCount}
+        todayCount={dashboard?.bugunku_gorevler}
+        theme={theme}
+        onThemeChange={setTheme}
+        onLogout={() => handleLogout()}
         mobileOpen={mobileNavOpen}
         onMobileClose={() => setMobileNavOpen(false)}
         onSelectDashboard={() => {
@@ -916,8 +949,6 @@ function AppInner() {
           setOncelikFilter('');
           setSehirFilter('');
         }}
-        onSelectRevenue={goToRevenue}
-        onSelectReports={goToReports}
         onSelectLeadDiscovery={() => setShowLeadDiscovery(true)}
         onSelectRequests={goToRequests}
         onSelectAnalytics={goToAnalytics}
@@ -950,31 +981,13 @@ function AppInner() {
               </p>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
-            <ThemeToggle theme={theme} onChange={setTheme} />
-            <LocaleToggle />
-            <button
-              type="button"
-              onClick={() => setShowAccountSettings(true)}
-              className="flex items-center gap-1.5 rounded-lg p-2 text-sm text-surface-800/60 transition hover:bg-surface-100 sm:px-2 sm:py-1"
-              title={app.header.accountSettings}
-            >
-              <User size={14} />
-              <span className="hidden max-w-[100px] truncate sm:inline md:max-w-none">{username}</span>
-              {!isOwner && <span className="hidden text-xs text-surface-800/40 md:inline">· {app.header.employee}</span>}
-              {isOwner && !isCompanyAccount && (
-                <span className="hidden text-xs text-surface-800/40 md:inline">· {app.header.individual}</span>
-              )}
-            </button>
-            <button onClick={() => handleLogout()} className="btn-secondary px-2.5 py-2 sm:px-4">
-              <LogOut size={16} />
-              <span className="hidden sm:inline">{app.header.logout}</span>
-            </button>
-          </div>
         </header>
 
-        <main className="app-content min-h-0 flex-1 overflow-hidden p-3 sm:p-4 max-lg:p-2 max-lg:min-w-0 max-lg:overflow-x-hidden">
-          <PageTransition transitionKey={activeView} variant="fade" className="h-full min-h-0 max-lg:overflow-hidden">
+        <main className="app-content flex min-h-0 flex-1 flex-col overflow-hidden p-3 sm:p-4 max-lg:p-2 max-lg:min-w-0 max-lg:overflow-x-hidden">
+          {groupTabs ? (
+            <SectionTabs tabs={groupTabs.tabs} active={activeView} onSelect={groupTabs.onSelect} label={activeLabel} />
+          ) : null}
+          <PageTransition transitionKey={activeView} variant="fade" className="min-h-0 flex-1 max-lg:overflow-hidden">
           {/* Tembel sayfalar yalnızca içerik alanında iskelet gösterir; menü ve başlık ekranda kalır */}
           <Suspense fallback={<PageSkeleton />}>
           {isDashboard ? (

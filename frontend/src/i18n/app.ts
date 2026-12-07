@@ -22,6 +22,9 @@ export interface AppCopy {
     accountSettings: string;
     expandSection: string;
     collapseSection: string;
+    newList: string;
+    collapseMenu: string;
+    expandMenu: string;
     analyticsItems: Record<AnalyticsView, string>;
     intelligenceItems: Record<IntelligenceView, string>;
   };
@@ -201,6 +204,7 @@ export interface AppCopy {
     dueToday: string;
     thisWeekTitle: string;
     detailsTitle: string;
+    openLead: string;
     noReplyAlert: string;
     noReplyHint: string;
     empty: string;
@@ -746,6 +750,9 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       accountSettings: 'Hesabım',
       expandSection: 'Bölümü aç',
       collapseSection: 'Bölümü kapat',
+      newList: 'Yeni liste',
+      collapseMenu: 'Menüyü daralt',
+      expandMenu: 'Menüyü genişlet',
       analyticsItems: {
         'satis-hunisi': 'Huni',
         'analiz-donusum': 'Dönüşüm',
@@ -1017,6 +1024,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       dueToday: 'bugün',
       thisWeekTitle: 'Bu hafta',
       detailsTitle: 'Ayrıntılar',
+      openLead: 'Aç',
       noReplyAlert: '{count} müşteri {days} gündür cevap vermiyor',
       noReplyHint: 'Bu müşterilere takip mesajı göndermeyi veya durumlarını güncellemeyi unutmayın.',
       empty: 'Henüz kayıt yok. Bir kategori oluşturup müşteri ekleyerek başlayın.',
@@ -1592,6 +1600,9 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       accountSettings: 'My account',
       expandSection: 'Expand section',
       collapseSection: 'Collapse section',
+      newList: 'New list',
+      collapseMenu: 'Collapse menu',
+      expandMenu: 'Expand menu',
       analyticsItems: {
         'satis-hunisi': 'Funnel',
         'analiz-donusum': 'Conversion',
@@ -1863,6 +1874,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       dueToday: 'today',
       thisWeekTitle: 'This week',
       detailsTitle: 'Details',
+      openLead: 'Open',
       noReplyAlert: '{count} customers with no reply for {days} days',
       noReplyHint: 'Remember to send follow-up messages or update their status.',
       empty: 'No records yet. Create a category and add customers to get started.',
