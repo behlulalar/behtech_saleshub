@@ -148,7 +148,7 @@ function SidebarCollapsibleSection({
         onClick={toggle}
         aria-expanded={open}
         aria-controls={panelId}
-        className="sidebar-section-head flex w-full items-center gap-1 rounded-lg px-3 py-2 text-left transition hover:bg-brand-50"
+        className="sidebar-section-head flex w-full items-center gap-1 rounded-lg px-3 py-2 text-left transition hover:bg-surface-900/5"
       >
         <span className="min-w-0 flex-1 truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-surface-500">
           {title}
@@ -354,7 +354,7 @@ function SidebarPanel({
                   onClick={go(onSelectRequests)}
                   badge={
                     (pendingRequestCount ?? 0) > 0 ? (
-                      <span className="nav-badge ml-auto rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      <span className="nav-badge ml-auto rounded bg-surface-900 px-1.5 py-0.5 font-mono text-[10px] font-medium text-sig">
                         {pendingRequestCount}
                       </span>
                     ) : null
@@ -467,7 +467,7 @@ function SidebarPanel({
             onClick={onToggleRail}
             title={rail ? 'Menüyü genişlet' : 'Menüyü daralt'}
             aria-label={rail ? 'Menüyü genişlet' : 'Menüyü daralt'}
-            className="rail-toggle flex w-full items-center justify-center rounded-lg py-2 text-white/80 transition hover:bg-white/10"
+            className="rail-toggle flex w-full items-center justify-center rounded-lg py-2 text-surface-500 transition hover:bg-surface-900/5 hover:text-surface-900"
           >
             {rail ? <ChevronsRight size={16} /> : <ChevronsLeft size={16} />}
           </button>
