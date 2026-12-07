@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Edit2, Plus, Save, Trash2, X } from 'lucide-react';
+import { Edit2, Plus, Save, Trash2, X } from '../ui-icons';
 import { useConfirmDialog } from '../hooks/useConfirmDialog';
 import { useLocale } from '../i18n/locale';
 import type { Tag, TagFormData } from '../types';

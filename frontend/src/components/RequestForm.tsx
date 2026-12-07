@@ -13,7 +13,7 @@ import {
   Tag,
   User,
   X,
-} from 'lucide-react';
+} from '../ui-icons';
 import type { Category, LeadRequestFormData, Tag as TagType } from '../types';
 import { EMPTY_LEAD_REQUEST, ILETISIM_KANALLARI, TAG_COLOR_CLASSES } from '../types';
 import PrioritySelect from './PrioritySelect';

@@ -4,7 +4,7 @@
  */
 
 import { useState } from 'react';
-import { Check, Loader2, X } from 'lucide-react';
+import { Check, Loader2, X } from '../../ui-icons';
 import { api } from '../../api';
 
 export type FeedbackState = { feedback: 'correct' | 'wrong' | null; correction: string };

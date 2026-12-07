@@ -16,7 +16,7 @@ import {
   UserPlus,
   Users,
   X,
-} from 'lucide-react';
+} from '../ui-icons';
 import { api, saveAuth, type AuthResponse } from '../api';
 import { registerCopy } from '../i18n/register';
 import { useLocale } from '../i18n/locale';

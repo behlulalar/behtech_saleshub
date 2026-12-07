@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Building2, Loader2, RefreshCw } from 'lucide-react';
+import { Building2, Loader2, RefreshCw } from '../../ui-icons';
 import { api } from '../../api';
 import { useLocale } from '../../i18n/locale';
 import { formatAppDateTime } from '../../utils';

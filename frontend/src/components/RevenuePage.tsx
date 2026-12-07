@@ -11,7 +11,7 @@ import {
   TrendingDown,
   TrendingUp,
   Wallet,
-} from 'lucide-react';
+} from '../ui-icons';
 import { api } from '../api';
 import type { RevenueData, RevenueMonthItem } from '../types';
 import { useLocale } from '../i18n/locale';

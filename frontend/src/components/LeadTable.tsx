@@ -1,4 +1,4 @@
-import { Compass, Edit2, ExternalLink, FileSpreadsheet, Filter, Instagram, Mail, MessageCircle, Phone, Plus, Search, Trash2, X } from 'lucide-react';
+import { Compass, Edit2, ExternalLink, FileSpreadsheet, Filter, Instagram, Mail, MessageCircle, Phone, Plus, Search, Trash2, X } from '../ui-icons';
 import { useEffect, useState, type MouseEvent } from 'react';
 import type { Lead, LeadBulkUpdateData, Tag } from '../types';
 import { DURUM_STATUSES, ONCELIK_OPTIONS } from '../types';

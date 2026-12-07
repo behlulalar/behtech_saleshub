@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Percent } from 'lucide-react';
+import { Percent } from '../ui-icons';
 import { api } from '../api';
 import MessageVariantsView from './MessageVariantsView';
 import SalesFunnel from './SalesFunnel';

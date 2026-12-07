@@ -9,7 +9,7 @@ import {
   Mail,
   ShieldCheck,
   User,
-} from 'lucide-react';
+} from '../ui-icons';
 import { api, saveAuth } from '../api';
 import { getLastUsername, getRememberPreference, setLastUsername, setRememberPreference } from '../auth';
 import { authCopy } from '../i18n/auth';

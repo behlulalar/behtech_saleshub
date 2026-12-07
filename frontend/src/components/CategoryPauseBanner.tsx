@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PauseCircle } from 'lucide-react';
+import { PauseCircle } from '../ui-icons';
 import { categoryPauseCopy } from '../categoryPause';
 import { useLocale } from '../i18n/locale';
 import type { Category } from '../types';

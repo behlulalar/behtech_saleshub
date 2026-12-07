@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { LogOut, Menu, User } from 'lucide-react';
+import { LogOut, Menu, User } from './ui-icons';
 import { api, saveAuth } from './api';
 import { clearAuth, getIdleTimeoutMinutes, getUsername, isAuthenticated, isRememberMe, setIdleTimeoutMinutes } from './auth';
 import { useIdleTimeout } from './hooks/useIdleTimeout';

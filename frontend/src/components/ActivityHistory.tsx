@@ -14,7 +14,7 @@ import {
   Send,
   UserCheck,
   X,
-} from 'lucide-react';
+} from '../ui-icons';
 import { api } from '../api';
 import type { Activity, ActivityFormData } from '../types';
 import { ACTIVITY_TYPE_OPTIONS } from '../types';

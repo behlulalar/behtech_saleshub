@@ -12,7 +12,7 @@ import {
   Plus,
   User,
   X,
-} from 'lucide-react';
+} from '../ui-icons';
 import type { Lead, UserRole } from '../types';
 import { formatCurrency, parseOfferAmount, toInstagramUrl } from '../utils';
 import LeadCommunicationPanel from './LeadCommunicationPanel';

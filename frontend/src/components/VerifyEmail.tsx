@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, Loader2, LogIn, Mail, ShieldCheck } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Loader2, LogIn, Mail, ShieldCheck } from '../ui-icons';
 import { api } from '../api';
 import { authCopy } from '../i18n/auth';
 import { useLocale } from '../i18n/locale';

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, ClipboardList, Loader2, X } from 'lucide-react';
+import { Check, ClipboardList, Loader2, X } from '../../ui-icons';
 import { api } from '../../api';
 import { useLocale } from '../../i18n/locale';
 import type { ActionProposalItem, AiStatusResponse } from '../../types';

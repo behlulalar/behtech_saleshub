@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Loader2, Play } from 'lucide-react';
+import { ChevronDown, ChevronRight, Loader2, Play } from '../../ui-icons';
 import { api } from '../../api';
 import type { EnrichBestSignal, EnrichPreview, EnrichResultItem, EnrichStatus, SignalFeedbackSummary } from '../../types';
 import LeadSignalsPanel from './LeadSignalsPanel';

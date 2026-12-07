@@ -12,7 +12,7 @@ import {
   Sparkles,
   Tags,
   Users,
-} from 'lucide-react';
+} from '../ui-icons';
 import BrandLogo from './BrandLogo';
 import { CountUp, Reveal } from './Reveal';
 import LocaleToggle from './LocaleToggle';

@@ -16,10 +16,10 @@ import {
   Star,
   Store,
   Users,
-  type LucideIcon,
-} from 'lucide-react';
+  type AppIcon,
+} from './ui-icons';
 
-export const ICON_MAP: Record<string, LucideIcon> = {
+export const ICON_MAP: Record<string, AppIcon> = {
   'pen-tool': PenTool,
   sparkles: Sparkles,
   scissors: Scissors,

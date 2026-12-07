@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Loader2, X } from 'lucide-react';
+import { Loader2, X } from '../../ui-icons';
 import { ApiHttpError, api } from '../../api';
 import { useLocale } from '../../i18n/locale';
 import { formatAppDateTime, parseApiDateTime } from '../../utils';

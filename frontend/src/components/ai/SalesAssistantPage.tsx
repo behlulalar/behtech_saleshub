@@ -13,7 +13,7 @@ import {
   PanelLeftClose,
   Search,
   SquarePen,
-} from 'lucide-react';
+} from '../../ui-icons';
 import { api } from '../../api';
 import ProviderPicker from './ProviderPicker';
 import AnswerFeedback, { type FeedbackState } from './AnswerFeedback';

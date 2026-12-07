@@ -1,4 +1,4 @@
-import { Filter } from 'lucide-react';
+import { Filter } from '../ui-icons';
 import type { FunnelStage } from '../types';
 import { useLocale } from '../i18n/locale';
 
