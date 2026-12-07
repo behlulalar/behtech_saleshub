@@ -9,14 +9,14 @@ interface Props {
 export default function TagBadges({ tags, size = 'sm' }: Props) {
   if (!tags.length) return <span className="text-surface-800/40">—</span>;
 
-  const sizeClass = size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-2.5 py-1 text-sm';
+  const sizeClass = size === 'sm' ? 'px-1.5 py-0.5 text-xs' : 'px-2 py-0.5 text-sm';
 
   return (
     <div className="flex flex-wrap gap-1">
       {tags.map((tag) => (
         <span
           key={tag.id}
-          className={`inline-flex rounded-full font-medium ${sizeClass} ${
+          className={`inline-flex rounded font-medium ${sizeClass} ${
             TAG_COLOR_CLASSES[tag.color] || TAG_COLOR_CLASSES.slate
           }`}
         >

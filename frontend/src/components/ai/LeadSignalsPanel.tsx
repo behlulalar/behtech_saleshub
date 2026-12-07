@@ -36,7 +36,7 @@ function FeedbackButtons({ s, onDone }: { s: LeadSignalItem; onDone: () => void 
           <span className="text-[11px] text-surface-800/60">Neden yanlış?</span>
           {WRONG_REASONS.map((r) => (
             <button key={r} type="button" disabled={busy} onClick={() => void send('wrong', r)}
-              className="rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700 hover:bg-red-100 disabled:opacity-50">
+              className="rounded border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700 hover:bg-red-100 disabled:opacity-50">
               {r}
             </button>
           ))}
@@ -45,12 +45,12 @@ function FeedbackButtons({ s, onDone }: { s: LeadSignalItem; onDone: () => void 
       ) : (
         <>
           <button type="button" disabled={busy} onClick={() => void send('correct')}
-            className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
             data-testid="signal-correct">
             <Check size={11} /> Doğru
           </button>
           <button type="button" disabled={busy} onClick={() => setAskReason(true)}
-            className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
             data-testid="signal-wrong">
             <X size={11} /> Yanlış
           </button>

@@ -255,7 +255,7 @@ export default function ReportsPage({
               {data.durum_dagilimi.map((item) => (
                 <li key={item.durum} className="flex items-center justify-between rounded-lg bg-surface-50 px-3 py-2 text-sm">
                   <span className="font-medium text-surface-900">{item.durum}</span>
-                  <span className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-brand-600">{item.count}</span>
+                  <span className="rounded bg-white px-2 py-0.5 text-xs font-semibold text-brand-600">{item.count}</span>
                 </li>
               ))}
             </ul>

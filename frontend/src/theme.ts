@@ -17,7 +17,7 @@ export function applyTheme(theme: ThemeMode | null) {
   const root = document.documentElement;
   root.classList.toggle('dark', theme === 'dark');
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', theme === 'dark' ? '#08081a' : '#3432c7');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#11110e' : '#FAFAF7');
 }
 
 export function useTheme(active: boolean) {

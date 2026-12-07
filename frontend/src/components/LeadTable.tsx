@@ -704,7 +704,7 @@ export default function LeadTable({
                       <span className="truncate">{lead.instagram}</span>
                     )
                   ) : null}
-                  {lead.whatsapp && <p className="truncate text-surface-800/60">{lead.whatsapp}</p>}
+                  {lead.whatsapp && <p className="truncate font-mono text-surface-800">{lead.whatsapp}</p>}
                   {!lead.instagram && !lead.whatsapp && !lead.eposta && '—'}
                   <ContactQuickActions lead={lead} stopPropagation={(e) => e.stopPropagation()} />
                 </div>

@@ -191,7 +191,7 @@ export default function AiOpsPanel({ isOwner }: Props) {
             {t.runHistoryTitle}
           </span>
           {runs.length > 0 ? (
-            <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-surface-800/60 ring-1 ring-surface-200">
+            <span className="rounded bg-white px-2 py-0.5 text-[11px] font-medium text-surface-800/60 ring-1 ring-surface-200">
               {runs.length}
             </span>
           ) : null}

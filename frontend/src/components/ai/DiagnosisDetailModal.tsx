@@ -265,12 +265,12 @@ export default function DiagnosisDetailModal({
                 ) : null}
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${lifecycleStateClass(history.state)}`}
+                    className={`rounded px-2 py-0.5 text-xs font-medium ${lifecycleStateClass(history.state)}`}
                   >
                     {lifecycleStateLabel(history.state, copy)}
                   </span>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium uppercase ${severityClass[diagnosis.severity] ?? severityClass.medium}`}
+                    className={`rounded px-2 py-0.5 text-xs font-medium uppercase ${severityClass[diagnosis.severity] ?? severityClass.medium}`}
                   >
                     {diagnosis.severity}
                   </span>
@@ -319,7 +319,7 @@ export default function DiagnosisDetailModal({
                   </h5>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${trendDirectionClass(trend.direction)}`}
+                      className={`rounded px-2 py-0.5 text-xs font-medium ${trendDirectionClass(trend.direction)}`}
                     >
                       {trendDirectionLabel(trend.direction, copy)}
                     </span>
@@ -475,7 +475,7 @@ export default function DiagnosisDetailModal({
                         className="flex items-center gap-2 rounded-lg border border-surface-100 bg-surface-50/80 px-2.5 py-2 text-xs"
                       >
                         <span
-                          className={`shrink-0 rounded-full px-2 py-0.5 font-medium uppercase ${priorityClass[row.priority] ?? priorityClass.medium}`}
+                          className={`shrink-0 rounded px-2 py-0.5 font-medium uppercase ${priorityClass[row.priority] ?? priorityClass.medium}`}
                         >
                           {row.priority}
                         </span>
@@ -522,12 +522,12 @@ export default function DiagnosisDetailModal({
                         </p>
                         <div className="mt-1 flex flex-wrap items-center gap-1.5">
                           <span
-                            className={`rounded-full px-2 py-0.5 text-xs font-medium ${lifecycleStateClass(snap.state)}`}
+                            className={`rounded px-2 py-0.5 text-xs font-medium ${lifecycleStateClass(snap.state)}`}
                           >
                             {lifecycleStateLabel(snap.state, copy)}
                           </span>
                           <span
-                            className={`rounded-full px-2 py-0.5 text-xs font-medium uppercase ${severityClass[snap.severity] ?? severityClass.medium}`}
+                            className={`rounded px-2 py-0.5 text-xs font-medium uppercase ${severityClass[snap.severity] ?? severityClass.medium}`}
                           >
                             {snap.severity}
                           </span>

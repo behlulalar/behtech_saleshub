@@ -53,20 +53,20 @@ function formatDateTime(value?: string | null) {
 function requestStatusBadge(status: string) {
   if (status === 'pending') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
+      <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
         <Clock size={12} /> Bekliyor
       </span>
     );
   }
   if (status === 'approved') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+      <span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
         <CheckCircle2 size={12} /> Onaylandı
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800">
+    <span className="inline-flex items-center gap-1 rounded bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800">
       <XCircle size={12} /> Reddedildi
     </span>
   );

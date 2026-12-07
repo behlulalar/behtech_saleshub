@@ -179,7 +179,7 @@ export default function LandingPage({ onLogin, onRegister }: Props) {
                             <p className="text-xs text-surface-800/55">İstanbul · Orta</p>
                           </div>
                         </div>
-                        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${item.color}`}>
+                        <span className={`shrink-0 rounded px-2.5 py-1 text-[11px] font-semibold ${item.color}`}>
                           {item.status}
                         </span>
                       </div>
@@ -231,7 +231,7 @@ export default function LandingPage({ onLogin, onRegister }: Props) {
               <p className="eyebrow">{t.nav.features}</p>
               <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{t.features.title}</h2>
               <p className="mt-3 text-surface-800/60">{t.features.subtitle}</p>
-              <div className="mt-6 h-0.5 w-40 bg-gradient-to-r from-black via-brand-500 to-transparent" />
+              <div className="mt-6 h-0.5 w-40 bg-surface-900" />
             </Reveal>
             <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {t.features.items.map((feature, index) => {
@@ -261,7 +261,7 @@ export default function LandingPage({ onLogin, onRegister }: Props) {
               <p className="eyebrow">{t.nav.workflow}</p>
               <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{t.workflow.title}</h2>
               <p className="mt-3 text-surface-800/60">{t.workflow.subtitle}</p>
-              <div className="mt-6 h-0.5 w-40 bg-gradient-to-r from-black via-brand-500 to-transparent" />
+              <div className="mt-6 h-0.5 w-40 bg-surface-900" />
             </Reveal>
             <div className="mt-12 grid gap-6 md:grid-cols-3">
               {t.workflow.steps.map((step, index) => (
@@ -285,16 +285,16 @@ export default function LandingPage({ onLogin, onRegister }: Props) {
               <p className="eyebrow">{t.nav.roles}</p>
               <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{t.roles.title}</h2>
               <p className="mt-3 text-surface-800/60">{t.roles.subtitle}</p>
-              <div className="mt-6 h-0.5 w-40 bg-gradient-to-r from-black via-brand-500 to-transparent" />
+              <div className="mt-6 h-0.5 w-40 bg-surface-900" />
             </Reveal>
             <div className="mt-12 grid gap-6 md:grid-cols-2">
               {[
-                { key: 'owner' as const, icon: Shield, accent: 'from-brand-900 to-brand-500' },
-                { key: 'employee' as const, icon: Users, accent: 'from-brand-800 to-brand-400' },
+                { key: 'owner' as const, icon: Shield, accent: 'bg-surface-900 text-white' },
+                { key: 'employee' as const, icon: Users, accent: 'bg-sig text-sig-ink' },
               ].map(({ key, icon: Icon, accent }, i) => (
                 <Reveal key={key} delay={i * 120} className="h-full">
                 <div className="card h-full overflow-hidden">
-                  <div className={`bg-gradient-to-r ${accent} px-6 py-5 text-white`}>
+                  <div className={`${accent} px-6 py-5`}>
                     <Icon size={24} className="mb-2 opacity-90" />
                     <h3 className="text-xl font-semibold">{t.roles[key].title}</h3>
                   </div>
@@ -319,7 +319,7 @@ export default function LandingPage({ onLogin, onRegister }: Props) {
               <p className="eyebrow">{t.nav.faq}</p>
               <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{t.faq.title}</h2>
               <p className="mt-3 text-surface-800/60">{t.faq.subtitle}</p>
-              <div className="mt-6 h-0.5 w-40 bg-gradient-to-r from-black via-brand-500 to-transparent" />
+              <div className="mt-6 h-0.5 w-40 bg-surface-900" />
             </Reveal>
             <div className="mt-10 space-y-3">
               {t.faq.items.map((item, index) => {
@@ -421,7 +421,7 @@ export default function LandingPage({ onLogin, onRegister }: Props) {
               href="https://behtechlabs.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-5 inline-flex items-center gap-2 rounded-full border border-surface-200 px-4 py-2 text-sm font-semibold text-brand-500 transition hover:border-brand-500/40 hover:bg-brand-50"
+              className="mt-5 inline-flex items-center gap-2 rounded border border-surface-200 px-4 py-2 text-sm font-semibold text-brand-500 transition hover:border-brand-500/40 hover:bg-brand-50"
             >
               <Globe size={15} />
               behtechlabs.com

@@ -53,7 +53,7 @@ function PriorityLeadRow({
   return (
     <li className="flex items-center gap-2 rounded-lg border border-surface-100 bg-surface-50/80 px-2.5 py-2 text-xs">
       <span
-        className={`shrink-0 rounded-full px-2 py-0.5 font-medium uppercase ${priorityClass[row.priority] ?? priorityClass.medium}`}
+        className={`shrink-0 rounded px-2 py-0.5 font-medium uppercase ${priorityClass[row.priority] ?? priorityClass.medium}`}
       >
         {row.priority}
       </span>
@@ -147,7 +147,7 @@ function InterpretationBody({
                     {idx + 1}. {action.title}
                   </span>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${aiPriorityBadgeClass(action.priority)}`}
+                    className={`rounded px-2 py-0.5 text-xs font-medium ${aiPriorityBadgeClass(action.priority)}`}
                   >
                     {aiPriorityLabel(action.priority, priorityLabels)}
                   </span>
@@ -511,14 +511,14 @@ export default function SalesDiagnosesCard({ onEditLead, onDe4ActionChanged }: P
               <li key={d.diagnosis_id} className="px-4 py-3 sm:px-5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium uppercase ${severityClass[d.severity] ?? severityClass.medium}`}
+                    className={`rounded px-2 py-0.5 text-xs font-medium uppercase ${severityClass[d.severity] ?? severityClass.medium}`}
                   >
                     {d.severity}
                   </span>
                   <span className="text-xs text-surface-500">{d.type}</span>
                   {summary ? (
                     <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${lifecycleStateClass(summary.state)}`}
+                      className={`rounded px-2 py-0.5 text-xs font-medium ${lifecycleStateClass(summary.state)}`}
                     >
                       {lifecycleStateLabel(summary.state, cardCopy)}
                     </span>

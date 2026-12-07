@@ -77,7 +77,7 @@ export default function VerifyEmail({ token, onSuccess, onBackToLogin }: Props) 
       benefits={benefits}
     >
       <div className="motion-fade-up rounded-2xl border border-surface-200/80 bg-white/90 p-6 text-center shadow-xl shadow-brand-500/5 backdrop-blur-sm sm:p-8">
-        <div className="mb-5 inline-flex items-center rounded-full border border-brand-200/80 bg-brand-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-brand-600">
+        <div className="mb-5 inline-flex items-center rounded border border-brand-200/80 bg-brand-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-brand-600">
           {t.badge}
         </div>
 

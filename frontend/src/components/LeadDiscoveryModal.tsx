@@ -203,7 +203,7 @@ export default function LeadDiscoveryModal({ categories, defaultCategoryId, onCl
               </h2>
               <p className="mt-1 text-sm text-surface-800/60">{requestMode ? t.subtitleEmployee : t.subtitle}</p>
               {usage ? (
-                <p className="mt-2 inline-flex rounded-full bg-surface-100 px-2.5 py-1 text-xs font-medium text-surface-800/70">
+                <p className="mt-2 inline-flex rounded bg-surface-100 px-2.5 py-1 text-xs font-medium text-surface-800/70">
                   {usageLabel}
                   {usage.warning ? ` · ${t.usageWarning}` : ''}
                 </p>
@@ -316,16 +316,16 @@ export default function LeadDiscoveryModal({ categories, defaultCategoryId, onCl
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="truncate text-sm font-medium text-surface-900">{item.business_name}</p>
                           {item.already_in_crm ? (
-                            <span className="rounded-full bg-surface-100 px-2 py-0.5 text-[10px] font-semibold text-surface-700">
+                            <span className="rounded bg-surface-100 px-2 py-0.5 text-[10px] font-semibold text-surface-700">
                               {t.alreadyAdded}
                             </span>
                           ) : item.already_requested ? (
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                            <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
                               {t.alreadyRequested}
                             </span>
                           ) : null}
                           {item.low_digital_presence ? (
-                            <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-700">
+                            <span className="rounded bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-700">
                               {t.lowDigital}
                             </span>
                           ) : null}
