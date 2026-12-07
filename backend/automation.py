@@ -118,6 +118,30 @@ def format_activity_lines(db: Session, user_id: int, day, label: str) -> list[st
     ]
 
 
+def format_todo_lines(db: Session, user_id: int, limit: int = 10) -> list[str]:
+    """Kişinin yapılacaklar listesi: gecikmiş + bugün tarihli açık görevler (Görevler / Bugün ekranı)."""
+    from tasks import open_tasks_for
+
+    today = local_today()
+    try:
+        rows = open_tasks_for(db, user_id, user_id, today)
+    except Exception:  # noqa: BLE001 — görev bölümü bozulsa da sabah e-postası gitsin
+        db.rollback()
+        return []
+    if not rows:
+        return []
+    overdue = sum(1 for t in rows if t.due_date < today)
+    head = f"Yapılacakların ({len(rows)}" + (f", {overdue} gecikmiş" if overdue else "") + "):"
+    out = ["", head]
+    for t in rows[:limit]:
+        when = "bugün" if t.due_date == today else f"{(today - t.due_date).days} gün gecikti"
+        clock = f" {t.due_time}" if t.due_time else ""
+        out.append(f"  • {t.title} — {when}{clock}")
+    if len(rows) > limit:
+        out.append(f"  • … ve {len(rows) - limit} görev daha")
+    return out
+
+
 def _optional_ai_paragraph(db: Session, user_id: int) -> str:
     try:
         from ai.capabilities.daily_email_paragraph import build_daily_email_paragraph
@@ -169,6 +193,8 @@ def build_morning_digest_text(db: Session, user_id: int, include_revenue: bool =
         lines.append(f"Bugünkü görevler ({len(today_tasks)}):")
         for item in today_tasks[:8]:
             lines.append(f"  • {item['isletme_adi']} — {item.get('type_label', 'Görev')}")
+
+    lines.extend(format_todo_lines(db, user_id))
 
     if not lines:
         return None

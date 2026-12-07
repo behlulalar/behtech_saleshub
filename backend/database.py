@@ -3,6 +3,7 @@ from datetime import datetime
 from sqlalchemy import (
     Boolean,
     Column,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -679,6 +680,38 @@ class LeadEnrichment(Base):
     last_error = Column(String(80), nullable=True)
     started_at = Column(DateTime, nullable=True)
     finished_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+
+class Task(Base):
+    """Kişisel/ekip görevi (yapılacak). İsteğe bağlı olarak bir lead'e bağlanır; silinmez, arşivlenir.
+
+    Görünürlük: oluşturan ve atanan kişi görür (kişisel). Panolar (K2) gelince board/column alanları eklenecek.
+    """
+
+    __tablename__ = "tasks"
+    __table_args__ = (
+        Index("ix_tasks_org_assignee_open", "organization_id", "assignee_user_id", "completed_at"),
+        Index("ix_tasks_org_due", "organization_id", "due_date"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    organization_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    assignee_user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    lead_id = Column(Integer, ForeignKey("leads.id", ondelete="SET NULL"), nullable=True, index=True)
+    title = Column(String(255), nullable=False)
+    description = Column(Text, default="", nullable=False)
+    due_date = Column(Date, nullable=True)
+    due_time = Column(String(5), default="", nullable=False)  # "HH:MM" ya da boş
+    priority = Column(String(10), default="orta", nullable=False)  # dusuk|orta|yuksek
+    recurrence = Column(String(12), default="none", nullable=False)  # none|daily|weekdays|weekly|monthly
+    source = Column(String(20), default="manual", nullable=False)  # manual|assistant|agent|lead_quick_task
+    recurred_from_id = Column(Integer, ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True)
+    completed_at = Column(DateTime, nullable=True)
+    archived_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
