@@ -156,6 +156,26 @@ def test_daily_brief_skips_untouched_leads_in_paused_categories(db, monkeypatch)
     assert "reason_code" not in brief["priorities"][0]
 
 
+def test_closed_leads_are_not_pending_offers():
+    assert crm_tools.lead_has_pending_offer_signal(Lead(durum="Teklif Verildi", teklif="", satis_tutari=0))
+    assert not crm_tools.lead_has_pending_offer_signal(Lead(durum="Olumsuz", teklif="1.500 TL/ay", satis_tutari=0))
+    assert not crm_tools.lead_has_pending_offer_signal(Lead(durum="Müşteri", teklif="1.500 TL/ay", satis_tutari=0))
+
+
+def test_daily_brief_never_suggests_closed_leads(db, monkeypatch):
+    candidates = [
+        {"lead_id": 7, "business_name": "Ret Eden Berber", "status": "Olumsuz", "idle_days": 50, "score": 9},
+        {"lead_id": 8, "business_name": "Açık Berber", "status": "Cevap Yok", "idle_days": 12, "score": 5},
+    ]
+    offers = [{"lead_id": 9, "business_name": "Eski Müşteri", "status": "Müşteri", "offer_age_days": 30}]
+    monkeypatch.setattr(crm_tools, "get_followup_candidates", lambda *a, **k: {"candidates": candidates, "count": 2})
+    monkeypatch.setattr(crm_tools, "get_pending_offers", lambda *a, **k: {"offers": offers, "count": 1})
+    monkeypatch.setattr(crm_tools, "get_diagnoses", lambda *a, **k: {"diagnoses": [], "count": 0})
+    monkeypatch.setattr(crm_tools, "get_sales_metrics", lambda *a, **k: {})
+    names = [p["business_name"] for p in crm_tools.get_daily_sales_brief(db, 1)["priorities"]]
+    assert names == ["Açık Berber"]
+
+
 # --- cevap temizleme -------------------------------------------------------------------------------------
 
 def test_markdown_is_stripped_to_plain_text():

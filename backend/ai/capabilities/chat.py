@@ -147,6 +147,7 @@ def run_sales_chat(
             messages=messages,
             run=run,
             entity_ctx=entity_ctx,
+            viewer_user_id=user.id,
         )
         reply = (reply or "").strip()
         if not reply:

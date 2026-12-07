@@ -113,6 +113,7 @@ def iter_sales_chat_events(
             messages=messages,
             run=run,
             entity_ctx=entity_ctx,
+            viewer_user_id=user.id,
         ):
             if event.get("type") == "_internal_done":
                 reply = (event.get("reply") or "").strip()

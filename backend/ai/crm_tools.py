@@ -507,6 +507,10 @@ def get_diagnosis(db: Session, org_id: int, *, diagnosis_id: str) -> dict:
     }
 
 
+CLOSED_STATUSES = frozenset({"Olumsuz", "Müşteri"})
+"""Kapanmış durumlar: günlük özette ve bekleyen tekliflerde önerilmez."""
+
+
 def lead_has_pending_offer_signal(lead: Lead) -> bool:
     """
     Shared pending-offer predicate for get_pending_offers + get_daily_sales_brief.
@@ -518,6 +522,9 @@ def lead_has_pending_offer_signal(lead: Lead) -> bool:
 
     sold = float(lead.satis_tutari or 0) > 0
     if sold:
+        return False
+    # Kapanmış kayıt (reddetti ya da zaten müşteri) teklif yazısı dursa da bekleyen teklif değildir.
+    if (lead.durum or "") in CLOSED_STATUSES:
         return False
     if bool((lead.teklif or "").strip()):
         return True
@@ -673,6 +680,8 @@ def get_daily_sales_brief(
             return
         if lid_i in seen or lid_i in on_hold:
             return
+        if (item.get("status") or "") in CLOSED_STATUSES:
+            return
         seen.add(lid_i)
         priorities.append(item)
 
@@ -771,6 +780,84 @@ def get_daily_sales_brief(
             "Beklemedeki kategorilerde henüz ulaşılmamış kayıtlar listeye alınmadı.",
         ],
     }
+
+
+_TASK_VIEWS = ("open", "overdue", "today", "week", "done")
+
+
+def list_tasks(
+    db: Session,
+    org_id: int,
+    *,
+    viewer_user_id: int | None = None,
+    view: str = "open",
+    lead_id: int | None = None,
+    limit: int = 15,
+) -> dict:
+    """READ-ONLY görev listesi. Görünürlük görev sayfasıyla aynı: konuşan kişiye atanmış, onun açtığı
+    ya da ekip panosundaki görevler (başkasının kişisel görevi asistana gelmez)."""
+    from datetime import timedelta
+
+    from sqlalchemy import or_
+
+    from app_timezone import local_today
+    from database import Board, Task, User
+
+    view = str(view or "open").strip().lower()
+    if view not in _TASK_VIEWS:
+        raise CrmToolError(f"invalid_view: {', '.join(_TASK_VIEWS)}")
+    limit = _clamp_limit(limit, default=15, hi=25)
+    viewer = int(viewer_user_id or org_id)
+    team_boards = (
+        db.query(Board.id)
+        .filter(Board.organization_id == org_id, Board.kind == "team", Board.archived_at.is_(None))
+        .scalar_subquery()
+    )
+    q = db.query(Task).filter(
+        Task.organization_id == org_id,
+        Task.archived_at.is_(None),
+        or_(Task.assignee_user_id == viewer, Task.created_by_user_id == viewer, Task.board_id.in_(team_boards)),
+    )
+    if lead_id is not None:
+        q = q.filter(Task.lead_id == int(lead_id))
+    today = local_today()
+    if view == "done":
+        q = q.filter(Task.completed_at.isnot(None)).order_by(Task.completed_at.desc())
+    else:
+        q = q.filter(Task.completed_at.is_(None))
+        if view == "overdue":
+            q = q.filter(Task.due_date.isnot(None), Task.due_date < today)
+        elif view == "today":
+            q = q.filter(Task.due_date.isnot(None), Task.due_date <= today)
+        elif view == "week":
+            q = q.filter(Task.due_date.isnot(None), Task.due_date <= today + timedelta(days=7))
+        q = q.order_by(Task.due_date.is_(None), Task.due_date.asc(), Task.due_time.asc(), Task.id.asc())
+    total = q.count()
+    rows = q.limit(limit).all()
+
+    lead_ids = {t.lead_id for t in rows if t.lead_id}
+    user_ids = {t.assignee_user_id for t in rows}
+    leads = {i: n for i, n in db.query(Lead.id, Lead.isletme_adi).filter(Lead.id.in_(lead_ids))} if lead_ids else {}
+    people = (
+        {u.id: (u.display_name or u.username) for u in db.query(User).filter(User.id.in_(user_ids))} if user_ids else {}
+    )
+    items = []
+    for t in rows:
+        items.append(
+            {
+                "task_id": t.id,
+                "title": t.title,
+                "due_date": t.due_date.isoformat() if t.due_date else None,
+                "due_time": t.due_time or None,
+                "overdue_days": (today - t.due_date).days if (t.due_date and t.due_date < today and not t.completed_at) else 0,
+                "priority": {"dusuk": "düşük", "orta": "orta", "yuksek": "yüksek"}.get(t.priority, t.priority),
+                "repeats": t.recurrence if t.recurrence != "none" else None,
+                "business_name": leads.get(t.lead_id) if t.lead_id else None,
+                "assignee": "sen" if t.assignee_user_id == viewer else people.get(t.assignee_user_id, ""),
+                "done": bool(t.completed_at),
+            }
+        )
+    return {"view": view, "tasks": items, "count": len(items), "total": total, "today": today.isoformat()}
 
 
 # OpenAI function-calling schemas (no organization_id parameter).
@@ -1003,10 +1090,30 @@ CRM_TOOL_DEFINITIONS: list[dict[str, Any]] = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "list_tasks",
+            "description": (
+                "List the user's to-dos (görevler/yapılacaklar): open, overdue, due today, this week or done. "
+                "Use for 'bugün hangi görevlerim var', 'geciken işler', 'X işletmesiyle ilgili görevler'. Read-only."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "view": {"type": "string", "enum": list(_TASK_VIEWS)},
+                    "lead_id": {"type": "integer", "description": "Only tasks linked to this business (from search_leads)"},
+                    "limit": {"type": "integer"},
+                },
+            },
+        },
+    },
 ]
 
 
-def execute_crm_tool(db: Session, org_id: int, tool_name: str, args: dict | None) -> dict:
+def execute_crm_tool(
+    db: Session, org_id: int, tool_name: str, args: dict | None, *, viewer_user_id: int | None = None
+) -> dict:
     """Dispatch CRM tool; org_id from auth context only."""
     args = args or {}
     # Hard-block model attempts to pass org identifiers.
@@ -1106,6 +1213,15 @@ def execute_crm_tool(db: Session, org_id: int, tool_name: str, args: dict | None
                 date_from=args.get("date_from"),
                 date_to=args.get("date_to"),
                 group_by=str(args.get("group_by") or "type"),
+            )
+        elif tool_name == "list_tasks":
+            result = list_tasks(
+                db,
+                org_id,
+                viewer_user_id=viewer_user_id,
+                view=str(args.get("view") or "open"),
+                lead_id=int(args["lead_id"]) if args.get("lead_id") is not None else None,
+                limit=args.get("limit", 15),
             )
         else:
             return {"ok": False, "tool": tool_name, "error": "unknown_tool"}
