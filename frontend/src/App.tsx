@@ -77,6 +77,7 @@ const LeadImportModal = lazy(() => import('./components/LeadImportModal'));
 const LeadDiscoveryModal = lazy(() => import('./components/LeadDiscoveryModal'));
 const RequestsPage = lazy(() => import('./components/RequestsPage'));
 const ReportsPage = lazy(() => import('./components/ReportsPage'));
+const TasksPage = lazy(() => import('./components/tasks/TasksPage'));
 const RevenuePage = lazy(() => import('./components/RevenuePage'));
 
 import { getPublicRoute, navigateTo, type PublicRoute } from './utils/navigation';
@@ -464,7 +465,7 @@ function AppInner() {
   useEffect(() => {
     if (!authenticated || userRole !== 'employee') return;
     if (categories.length === 0) return;
-    if (activeView === 'talepler') return;
+    if (activeView === 'talepler' || activeView === 'gorevler') return;
     if (!activeView || activeView === 'dashboard' || !isCategoryView(activeView, categories)) {
       setActiveView(categories[0].id);
     }
@@ -741,6 +742,10 @@ function AppInner() {
     setSehirFilter('');
   };
 
+  const goToTasks = () => {
+    setActiveView('gorevler');
+  };
+
   const goToRequests = () => {
     setActiveView('talepler');
     setSearch('');
@@ -859,13 +864,16 @@ function AppInner() {
   }
 
   const isDashboard = activeView === 'dashboard';
+  const isTasks = activeView === 'gorevler';
   const isRevenue = activeView === 'gelir';
   const isRequests = activeView === 'talepler';
   const isReports = activeView === 'raporlar';
   const analyticsView = isAnalyticsView(activeView) ? activeView : null;
   const intelligenceView = isIntelligenceView(activeView) ? activeView : null;
   const activeCategory = categories.find((category) => category.id === activeView) ?? null;
-  const activeLabel = isDashboard
+  const activeLabel = isTasks
+    ? app.views.tasks.title
+    : isDashboard
     ? app.views.dashboard.title
     : isRevenue
       ? app.views.revenue.title
@@ -879,7 +887,9 @@ function AppInner() {
           ? app.views.analytics[analyticsView].title
           : categories.find((c) => c.id === activeView)?.label || (isOwner ? app.views.selectCategory : app.views.customers);
 
-  const activeDescription = isDashboard
+  const activeDescription = isTasks
+    ? app.views.tasks.description
+    : isDashboard
     ? app.views.dashboard.description
     : isRevenue
       ? app.views.revenue.description
@@ -951,6 +961,7 @@ function AppInner() {
         }}
         onSelectLeadDiscovery={() => setShowLeadDiscovery(true)}
         onSelectRequests={goToRequests}
+        onSelectTasks={goToTasks}
         onSelectAnalytics={goToAnalytics}
         onSelectIntelligence={goToIntelligence}
         onSelect={goToCategory}
@@ -1002,8 +1013,13 @@ function AppInner() {
               onAddCategory={() => setShowCategoryManager(true)}
               onEditLead={handleEditFromDashboard}
               onAddTask={handleAddTask}
+              onSeeAllTasks={goToTasks}
               userName={userProfile?.display_name || username}
             />
+            </div>
+          ) : isTasks ? (
+            <div className="mobile-scroll-pane h-full lg:overflow-y-auto">
+              <TasksPage onOpenLead={handleEditFromDashboard} />
             </div>
           ) : intelligenceView ? (
             intelligenceView === 'intel-assistant' ? (
