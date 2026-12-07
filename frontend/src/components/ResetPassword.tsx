@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Lock, Save } from 'lucide-react';
+import { Lock, Save } from '../ui-icons';
 import BrandLogo from './BrandLogo';
 import { api } from '../api';
 

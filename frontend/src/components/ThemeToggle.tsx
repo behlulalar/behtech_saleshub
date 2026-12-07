@@ -1,4 +1,4 @@
-import { Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from '../ui-icons';
 import type { ThemeMode } from '../theme';
 import { useLocale } from '../i18n/locale';
 

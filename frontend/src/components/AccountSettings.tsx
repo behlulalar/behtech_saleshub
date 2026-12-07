@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Eye, EyeOff, Save, Settings, Trash2, X } from 'lucide-react';
+import { Eye, EyeOff, Save, Settings, Trash2, X } from '../ui-icons';
 import ConfirmDialog from './ConfirmDialog';
 import { useLocale } from '../i18n/locale';
 import type { DeleteAccountData, UpdateProfileData, UserProfile } from '../types';

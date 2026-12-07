@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Cpu } from 'lucide-react';
+import { Cpu } from '../../ui-icons';
 import { api } from '../../api';
 import type { AiProvidersResponse } from '../../types';
 

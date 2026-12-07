@@ -10,7 +10,7 @@ import {
   TrendingUp,
   UserPlus,
   Users,
-} from 'lucide-react';
+} from '../ui-icons';
 import { api } from '../api';
 import { useLocale } from '../i18n/locale';
 import type { AccountType, ReportData, ReportPeriod } from '../types';

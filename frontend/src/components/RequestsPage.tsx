@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, Clock, Inbox, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, Inbox, XCircle } from '../ui-icons';
 import type { LeadRequest, Tag, UserRole } from '../types';
 import { useLocale } from '../i18n/locale';
 import PriorityBadge from './PriorityBadge';

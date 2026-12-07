@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Compass, Loader2, MapPin, Search, X } from 'lucide-react';
+import { Compass, Loader2, MapPin, Search, X } from '../ui-icons';
 import { api } from '../api';
 import type { Category, LeadDiscoveryResult, PlacesUsage } from '../types';
 import { useLocale } from '../i18n/locale';

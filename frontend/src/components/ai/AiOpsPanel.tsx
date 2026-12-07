@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, Cpu, History, Loader2, MessageSquareText } from 'lucide-react';
+import { ChevronDown, ChevronUp, Cpu, History, Loader2, MessageSquareText } from '../../ui-icons';
 import { api } from '../../api';
 import { useLocale } from '../../i18n/locale';
 import type { AiRunDetail, AiStatusResponse } from '../../types';

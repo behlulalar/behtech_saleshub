@@ -11,7 +11,7 @@ import {
   User,
   X,
   XCircle,
-} from 'lucide-react';
+} from '../ui-icons';
 import type { LeadRequest, Tag, UserRole } from '../types';
 import { toInstagramUrl } from '../utils';
 import PriorityBadge from './PriorityBadge';

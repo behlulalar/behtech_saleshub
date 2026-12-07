@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Activity, ChevronRight, Loader2, RefreshCw, Sparkles, Stethoscope } from 'lucide-react';
+import { Activity, ChevronRight, Loader2, RefreshCw, Sparkles, Stethoscope } from '../../ui-icons';
 import { ApiHttpError, api } from '../../api';
 import { useLocale } from '../../i18n/locale';
 import { formatAppDateTime } from '../../utils';

@@ -9,7 +9,7 @@ import {
   Phone,
   Save,
   Trash2,
-} from 'lucide-react';
+} from '../ui-icons';
 import type { CustomMessageTemplate, Lead, UserRole } from '../types';
 import { api } from '../api';
 import { useLocale } from '../i18n/locale';

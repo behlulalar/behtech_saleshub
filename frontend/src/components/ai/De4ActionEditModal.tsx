@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2 } from '../../ui-icons';
 import { api } from '../../api';
 import { useLocale } from '../../i18n/locale';
 import type { AiActionItem } from '../../types';

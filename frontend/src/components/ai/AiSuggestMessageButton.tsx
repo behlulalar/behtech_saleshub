@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Loader2, Sparkles } from 'lucide-react';
+import { Loader2, Sparkles } from '../../ui-icons';
 import { api } from '../../api';
 import { useLocale } from '../../i18n/locale';
 import type { MessageTemplateId } from '../../messageTemplates';

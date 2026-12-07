@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Calendar, Clock, Save, X } from 'lucide-react';
+import { Calendar, Clock, Save, X } from '../ui-icons';
 import { api } from '../api';
 import type { Category, Lead, LeadFormData } from '../types';
 import { EMPTY_LEAD } from '../types';

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Archive, Download, FileText, Pencil, RefreshCw, Trash2, Upload, X } from 'lucide-react';
+import { Archive, Download, FileText, Pencil, RefreshCw, Trash2, Upload, X } from '../ui-icons';
 import { api } from '../api';
 import type { LeadAttachment } from '../types';
 

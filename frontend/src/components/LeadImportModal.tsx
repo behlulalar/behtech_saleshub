@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Download, FileSpreadsheet, History, Trash2, Upload, X } from 'lucide-react';
+import { Download, FileSpreadsheet, History, Trash2, Upload, X } from '../ui-icons';
 import { api } from '../api';
 import type { Category, LeadImportBatch, LeadImportResult } from '../types';
 import { useLocale } from '../i18n/locale';

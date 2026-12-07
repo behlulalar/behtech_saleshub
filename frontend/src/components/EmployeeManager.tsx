@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Eye, EyeOff, Plus, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { Eye, EyeOff, Plus, Trash2, UserPlus, Users, X } from '../ui-icons';
 import type { Employee, EmployeeFormData } from '../types';
 import { EMPTY_EMPLOYEE } from '../types';
 import { getEmailDomain, isPersonalEmail, passwordIsStrong, passwordsMatch } from '../utils/validation';

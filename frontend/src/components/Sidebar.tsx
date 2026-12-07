@@ -28,7 +28,7 @@ import {
   Users,
   Zap,
   X,
-} from 'lucide-react';
+} from '../ui-icons';
 import BrandLogo from './BrandLogo';
 import { useLocale } from '../i18n/locale';
 import type { AnalyticsView, AccountType, Category, IntelligenceView, UserRole } from '../types';

@@ -1,4 +1,4 @@
-import { BarChart3, CheckCircle, Send, Users } from 'lucide-react';
+import { BarChart3, CheckCircle, Send, Users } from '../ui-icons';
 import type { Stats } from '../types';
 import { ONCELIK_OPTIONS } from '../types';
 import { useLocale } from '../i18n/locale';

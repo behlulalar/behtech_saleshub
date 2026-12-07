@@ -7,7 +7,7 @@ import {
   Clock,
   FileText,
   Instagram,
-  LucideIcon,
+  AppIcon,
   Mail,
   MessageCircle,
   Phone,
@@ -15,7 +15,7 @@ import {
   Tag,
   User,
   X,
-} from 'lucide-react';
+} from '../ui-icons';
 import type { Lead, LeadFormData, Tag as TagType } from '../types';
 import { EMPTY_LEAD, ILETISIM_KANALLARI, TAG_COLOR_CLASSES } from '../types';
 import { LOST_REASON_COPY, OLUMSUZ_SEBEPLER } from '../lostReasons';
@@ -466,7 +466,7 @@ function Field({
   children,
 }: {
   label: string;
-  icon?: LucideIcon;
+  icon?: AppIcon;
   children: React.ReactNode;
 }) {
   return (

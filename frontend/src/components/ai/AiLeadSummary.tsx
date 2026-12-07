@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, Loader2, Sparkles } from 'lucide-react';
+import { ChevronDown, ChevronUp, Loader2, Sparkles } from '../../ui-icons';
 import { api } from '../../api';
 import { useLocale } from '../../i18n/locale';
 import type { AiStatusResponse } from '../../types';

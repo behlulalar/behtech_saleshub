@@ -1,10 +1,10 @@
 import { useEffect, type ReactNode } from 'react';
-import { ArrowLeft, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, type AppIcon } from '../ui-icons';
 import BrandLogo from './BrandLogo';
 import LocaleToggle from './LocaleToggle';
 
 export interface AuthBenefit {
-  icon: LucideIcon;
+  icon: AppIcon;
   title: string;
   description: string;
 }

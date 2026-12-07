@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Loader2, Plug, XCircle } from 'lucide-react';
+import { CheckCircle2, Loader2, Plug, XCircle } from '../../ui-icons';
 import { api } from '../../api';
 import { useLocale } from '../../i18n/locale';
 import type { NvidiaTestResult, NvidiaUsage } from '../../types';

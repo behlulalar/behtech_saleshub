@@ -9,12 +9,12 @@ import {
   ChevronUp,
   ClipboardList,
   Edit2,
-  LucideIcon,
+  AppIcon,
   MessageSquareWarning,
   Plus,
   TrendingUp,
   Users,
-} from 'lucide-react';
+} from '../ui-icons';
 import { useState } from 'react';
 import type { TaskType } from './QuickTaskForm';
 import type { DashboardData, DashboardItem, DashboardTaskItem, ReminderItem, AutomationNotification } from '../types';
@@ -339,7 +339,7 @@ function TaskList({
   editTitle,
 }: {
   title: string;
-  icon: LucideIcon;
+  icon: AppIcon;
   items: DashboardTaskItem[];
   emptyText: string;
   showDays?: boolean;
@@ -427,7 +427,7 @@ function ReminderList({
   editTitle,
 }: {
   title: string;
-  icon: LucideIcon;
+  icon: AppIcon;
   items: ReminderItem[];
   thresholdDays: number;
   onSelect: (categoryId: string) => void;
@@ -520,7 +520,7 @@ function LeadList({
   editTitle,
 }: {
   title: string;
-  icon: LucideIcon;
+  icon: AppIcon;
   items: DashboardItem[];
   emptyText: string;
   onSelect: (categoryId: string) => void;

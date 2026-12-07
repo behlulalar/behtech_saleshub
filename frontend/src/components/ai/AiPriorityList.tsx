@@ -7,7 +7,7 @@ import {
   Loader2,
   RefreshCw,
   Sparkles,
-} from 'lucide-react';
+} from '../../ui-icons';
 import { api } from '../../api';
 import { useLocale } from '../../i18n/locale';
 import type { PriorityRecommendation } from '../../types';

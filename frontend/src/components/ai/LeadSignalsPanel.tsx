@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, ExternalLink, Loader2, Radar, X } from 'lucide-react';
+import { Check, ExternalLink, Loader2, Radar, X } from '../../ui-icons';
 import { api } from '../../api';
 import type { LeadSignalItem, LeadSignalsResponse } from '../../types';
 import { ConfidenceChip, isHttpUrl, signalTypeLabel } from './signalUi';
