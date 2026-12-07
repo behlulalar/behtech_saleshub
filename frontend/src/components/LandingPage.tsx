@@ -171,9 +171,6 @@ export default function LandingPage({ onLogin, onRegister }: Props) {
                         className={`flex items-center justify-between gap-3 py-3 ${index > 0 ? 'border-t border-surface-100' : ''}`}
                       >
                         <div className="flex min-w-0 items-center gap-3">
-                          <div className="lead-avatar !h-9 !w-9 !text-xs">
-                            {item.label.split(' ').slice(0, 2).map((w) => w[0]).join('')}
-                          </div>
                           <div className="min-w-0">
                             <p className="truncate text-sm font-semibold">{item.label}</p>
                             <p className="text-xs text-surface-800/55">İstanbul · Orta</p>
