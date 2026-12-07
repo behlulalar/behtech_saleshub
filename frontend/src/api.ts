@@ -1,5 +1,5 @@
 import type { EnrichPreview, AiProvidersResponse, ActionProposalItem, Activity, ActivityFormData, AiActionExecuteResponse, AiActionItem, AiActionListResponse, AiChatRequest, AiChatResponse, AiRunCreateRequest, AiRunCreateResponse, AiRunDetail, AiRunListResponse, AiStatusResponse, AssistantConversation, AssistantConversationDetailResponse, AssistantFeedbackResponse, AssistantConversationListResponse, CompanyProfile, CustomMessageTemplate, AnalyticsData, Category, CategoryFormData, DashboardData, DeleteAccountData, DailyContactAnalytics, DiagnosisHistoryInterpretRequest, DiagnosisHistoryInterpretResponse, DiagnosisHistoryResponse, DiagnosisInterpretRequest, DiagnosisInterpretResponse, DiagnosisListResponse, DiagnosisSyncResponse, Employee, EmployeeFormData, FunnelData, Lead, LeadAttachment, LeadBulkUpdateData, LeadDiscoveryImportResult, LeadDiscoveryRequestResult, LeadDiscoveryResponse, LeadFormData, LeadImportBatch, LeadImportResult, LeadRequest, LeadRequestFormData, EnrichResultItem, EnrichRunRequest, EnrichRunResponse, EnrichStatus, LeadSignalsResponse,
-  SignalFeedbackSummary, MessageActivityMeta, MessageVariantStats, NvidiaTestResult, NvidiaUsage, PaginatedLeads, PlacesUsage, PrioritiesResponse, ReportData, ReportPeriod, RevenueData, Stats, SuggestMessageRequest, SuggestMessageResponse, SummarizeLeadRequest, SummarizeLeadResponse, Tag, TagFormData, UpdateProfileData, UserProfile } from './types';
+  SignalFeedbackSummary, TaskCreateData, TaskItem, TasksTodayResponse, TaskUpdateData, MessageActivityMeta, MessageVariantStats, NvidiaTestResult, NvidiaUsage, PaginatedLeads, PlacesUsage, PrioritiesResponse, ReportData, ReportPeriod, RevenueData, Stats, SuggestMessageRequest, SuggestMessageResponse, SummarizeLeadRequest, SummarizeLeadResponse, Tag, TagFormData, UpdateProfileData, UserProfile } from './types';
 import { clearSessionExpired, getToken, isRememberMe, setIdleTimeoutMinutes, setRememberPreference, setToken } from './auth';
 
 const API_BASE = '/api';
@@ -883,6 +883,24 @@ export const api = {
       `/ai/conversations/${encodeURIComponent(String(conversationId))}`,
       { method: 'DELETE' },
     ),
+
+  // --- Görevler ---
+  listTasks: (params: { view?: 'open' | 'done' | 'all'; lead_id?: number; limit?: number } = {}) => {
+    const q = new URLSearchParams();
+    if (params.view) q.set('view', params.view);
+    if (params.lead_id != null) q.set('lead_id', String(params.lead_id));
+    if (params.limit != null) q.set('limit', String(params.limit));
+    const qs = q.toString();
+    return request<TaskItem[]>(`/tasks${qs ? `?${qs}` : ''}`);
+  },
+  getTasksToday: () => request<TasksTodayResponse>('/tasks/today'),
+  createTask: (body: TaskCreateData) => request<TaskItem>('/tasks', { method: 'POST', body: JSON.stringify(body) }),
+  updateTask: (id: number, body: TaskUpdateData) =>
+    request<TaskItem>(`/tasks/${encodeURIComponent(String(id))}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  completeTask: (id: number) =>
+    request<{ task: TaskItem; next_task: TaskItem | null }>(`/tasks/${encodeURIComponent(String(id))}/complete`, { method: 'POST' }),
+  reopenTask: (id: number) => request<TaskItem>(`/tasks/${encodeURIComponent(String(id))}/reopen`, { method: 'POST' }),
+  archiveTask: (id: number) => request<void>(`/tasks/${encodeURIComponent(String(id))}`, { method: 'DELETE' }),
 
   setAssistantFeedback: (
     conversationId: number,
