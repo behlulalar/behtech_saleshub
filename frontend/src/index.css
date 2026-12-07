@@ -176,13 +176,10 @@
     padding: 0.25rem 0;
   }
 
-  .dark .app-sidebar .sidebar-logo {
-    border-radius: 6px;
-    background-color: #ffffff;
-  }
-
+  /* Koyu temada logo beyaz kutuda durmasın: renkleri ters çevir, siyah zemini karıştırarak yok et */
   .dark .app-sidebar .sidebar-logo img {
-    padding: 0.25rem 0.5rem;
+    filter: invert(1) hue-rotate(180deg) brightness(1.05);
+    mix-blend-mode: screen;
   }
 
   /* ---- Dar ikon menü (rail) ---- */
@@ -460,8 +457,29 @@
 
   .brand-icon-box {
     @apply flex items-center justify-center rounded-lg;
-    background-color: rgb(var(--surface-900));
+    background-color: rgb(22 22 15);
     color: rgb(var(--sig));
+  }
+
+  /* Mürekkep rozet: açık temada koyu kutu + limon yazı, koyu temada limon kutu + koyu yazı.
+     (surface-900 koyu temada açık renge döndüğü için doğrudan kullanılmaz.) */
+  .ink-chip {
+    background-color: rgb(22 22 15);
+    color: rgb(var(--sig));
+  }
+
+  /* Koyu temada zeytin zemin açık limona döner; üstündeki beyaz yazı koyu mürekkebe geçsin */
+  .dark .bg-brand-500.text-white,
+  .dark .bg-brand-600.text-white,
+  .dark .bg-brand-500 .text-white,
+  .dark .brand-icon-box .text-white {
+    color: rgb(var(--sig-ink));
+  }
+
+  .dark .ink-chip,
+  .dark .brand-icon-box {
+    background-color: rgb(var(--sig));
+    color: rgb(var(--sig-ink));
   }
 
   .motion-fade-up {

@@ -385,7 +385,7 @@ export default function DiagnosisDetailModal({
                   type="button"
                   disabled={historyAiLoading || historyAiAvailability !== 'available'}
                   onClick={() => void runHistoryAi()}
-                  className="mt-3 inline-flex items-center gap-2 rounded-lg bg-surface-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-surface-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="mt-3 inline-flex items-center gap-2 rounded-lg bg-surface-900 px-3 py-1.5 text-xs font-medium text-surface-50 hover:bg-surface-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {historyAiLoading ? (
                     <Loader2 size={14} className="animate-spin" aria-hidden />

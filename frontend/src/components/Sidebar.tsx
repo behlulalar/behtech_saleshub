@@ -179,7 +179,7 @@ function CountBadge({ value, strong = false }: { value?: number; strong?: boolea
   return (
     <span
       className={`nav-badge ml-auto rounded px-1.5 py-0.5 font-mono text-[10px] font-medium ${
-        strong ? 'bg-surface-900 text-sig' : 'text-surface-500'
+        strong ? 'ink-chip' : 'text-surface-500'
       }`}
     >
       {value}
@@ -375,7 +375,7 @@ function SidebarPanel({
             className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left transition hover:bg-surface-900/5"
             title={app.sidebar.accountSettings}
           >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-surface-900 font-mono text-[11px] font-medium text-sig">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded font-mono text-[11px] font-medium ink-chip">
               {initials}
             </span>
             <span className="rail-hide min-w-0">
