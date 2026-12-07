@@ -3,9 +3,11 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { Plus } from '../../ui-icons';
 import { api } from '../../api';
 import { useLocale } from '../../i18n/locale';
-import type { TaskItem } from '../../types';
+import type { BoardSummary, TaskItem } from '../../types';
+import BoardView from './BoardView';
 import TaskQuickAdd from './TaskQuickAdd';
 import TaskRow from './TaskRow';
 import { dayDiff, localISO } from './taskDates';
@@ -23,7 +25,7 @@ function groupOf(task: TaskItem, today: string): GroupKey {
   return 'later';
 }
 
-export default function TasksPage({ onOpenLead, onChanged }: { onOpenLead?: (leadId: number) => void; onChanged?: () => void }) {
+function ListView({ onOpenLead, onChanged }: { onOpenLead?: (leadId: number) => void; onChanged?: () => void }) {
   const { app } = useLocale();
   const t = app.tasks;
   const [view, setView] = useState<'open' | 'done'>('open');
@@ -157,6 +159,178 @@ export default function TasksPage({ onOpenLead, onChanged }: { onOpenLead?: (lea
           )}
         </div>
       </aside>
+    </div>
+  );
+}
+
+const VIEW_KEY = 'saleshub.tasks.view';
+
+function NewBoardForm({
+  canCreateTeam,
+  onCreated,
+  onCancel,
+}: {
+  canCreateTeam: boolean;
+  onCreated: (board: BoardSummary) => void;
+  onCancel: () => void;
+}) {
+  const { app } = useLocale();
+  const t = app.tasks;
+  const [name, setName] = useState('');
+  const [kind, setKind] = useState<'personal' | 'team'>('personal');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  const submit = async () => {
+    if (!name.trim() || busy) return;
+    setBusy(true);
+    setErr('');
+    try {
+      onCreated(await api.createBoard({ name: name.trim(), kind }));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : t.failed);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mb-5 space-y-3 rounded-xl border border-surface-200 bg-surface-50 p-4" data-testid="new-board-form">
+      <input
+        value={name}
+        autoFocus
+        onChange={(e) => setName(e.target.value.slice(0, 120))}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') void submit();
+          if (e.key === 'Escape') onCancel();
+        }}
+        placeholder={t.boardNamePlaceholder}
+        className="input-field"
+      />
+      {canCreateTeam ? (
+        <div className="flex flex-wrap gap-2">
+          {(['personal', 'team'] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setKind(k)}
+              aria-pressed={kind === k}
+              className={`rounded-lg border px-3 py-2 text-left text-sm transition ${
+                kind === k ? 'border-surface-900 bg-white text-surface-900 dark:bg-surface-100' : 'border-surface-200 text-surface-800/65 hover:border-surface-400'
+              }`}
+            >
+              <span className="block font-medium">{k === 'team' ? t.teamBoard : t.personalBoard}</span>
+              <span className="block text-xs text-surface-800/55">{k === 'team' ? t.teamHint : t.personalHint}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={() => void submit()} disabled={!name.trim() || busy} className="btn-primary px-3 py-1.5 text-sm">
+          {t.createBoard}
+        </button>
+        <button type="button" onClick={onCancel} className="btn-secondary px-3 py-1.5 text-sm">
+          {t.cancel}
+        </button>
+        {err ? <span className="text-xs text-red-700">{err}</span> : null}
+      </div>
+    </div>
+  );
+}
+
+export default function TasksPage({
+  onOpenLead,
+  onChanged,
+  canCreateTeamBoard = false,
+}: {
+  onOpenLead?: (leadId: number) => void;
+  onChanged?: () => void;
+  canCreateTeamBoard?: boolean;
+}) {
+  const { app } = useLocale();
+  const t = app.tasks;
+  const [boards, setBoards] = useState<BoardSummary[]>([]);
+  const [view, setView] = useState<string>(() => localStorage.getItem(VIEW_KEY) || 'list');
+  const [creating, setCreating] = useState(false);
+
+  const loadBoards = useCallback(async () => {
+    try {
+      setBoards(await api.listBoards());
+    } catch {
+      setBoards([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadBoards();
+  }, [loadBoards]);
+
+  const select = (next: string) => {
+    setView(next);
+    localStorage.setItem(VIEW_KEY, next);
+  };
+
+  const boardId = view.startsWith('board-') ? Number(view.slice(6)) : null;
+  const activeBoard = boardId != null ? boards.find((b) => b.id === boardId) : undefined;
+  // Kayıtlı pano artık yoksa (arşivlendi / erişim gitti) listeye dön
+  const showBoard = boardId != null && activeBoard != null;
+
+  const tab = (id: string, label: string, hint?: string) => (
+    <button
+      key={id}
+      type="button"
+      onClick={() => select(id)}
+      className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium ${
+        (id === 'list' ? !showBoard : view === id) ? 'border-surface-900 text-surface-900' : 'border-transparent text-surface-800/55 hover:text-surface-900'
+      }`}
+    >
+      {label}
+      {hint ? <span className="ml-1.5 font-mono text-[10px] text-surface-500">{hint}</span> : null}
+    </button>
+  );
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="mb-5 flex items-center gap-1 overflow-x-auto border-b border-surface-200">
+        {tab('list', t.listView)}
+        {boards.map((b) => tab(`board-${b.id}`, b.name, b.kind === 'team' ? t.teamBoard : undefined))}
+        <button
+          type="button"
+          onClick={() => setCreating(true)}
+          className="ml-1 inline-flex shrink-0 items-center gap-1 px-2 py-2 text-sm text-surface-800/55 hover:text-surface-900"
+        >
+          <Plus size={14} />
+          {t.newBoard}
+        </button>
+      </div>
+
+      {creating ? (
+        <NewBoardForm
+          canCreateTeam={canCreateTeamBoard}
+          onCancel={() => setCreating(false)}
+          onCreated={(board) => {
+            setCreating(false);
+            setBoards((prev) => [...prev, board]);
+            select(`board-${board.id}`);
+          }}
+        />
+      ) : null}
+
+      <div className="min-h-0 flex-1">
+        {showBoard ? (
+          <BoardView
+            key={boardId}
+            boardId={boardId!}
+            onOpenLead={onOpenLead}
+            onRenamed={() => void loadBoards()}
+            onArchived={() => {
+              select('list');
+              void loadBoards();
+            }}
+          />
+        ) : (
+          <ListView onOpenLead={onOpenLead} onChanged={onChanged} />
+        )}
+      </div>
     </div>
   );
 }

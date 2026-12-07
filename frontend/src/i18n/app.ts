@@ -228,6 +228,27 @@ export interface AppCopy {
     linkedTitle: string;
     highPriority: string;
     openTotal: string;
+    listView: string;
+    newBoard: string;
+    boardNamePlaceholder: string;
+    personalBoard: string;
+    teamBoard: string;
+    personalHint: string;
+    teamHint: string;
+    createBoard: string;
+    addCard: string;
+    addCardPlaceholder: string;
+    addColumn: string;
+    columnNamePlaceholder: string;
+    rename: string;
+    deleteColumn: string;
+    deleteColumnBlocked: string;
+    archiveBoard: string;
+    archiveBoardConfirm: string;
+    assignee: string;
+    column: string;
+    noCards: string;
+    moveFailed: string;
   };
   dashboard: {
     loading: string;
@@ -1102,6 +1123,27 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       linkedTitle: 'Müşteriye bağlı',
       highPriority: 'Yüksek öncelik',
       openTotal: 'Açık görev',
+      listView: 'Liste',
+      newBoard: 'Yeni pano',
+      boardNamePlaceholder: 'Pano adı (ör. Satış süreci, X müşterisi kurulumu)',
+      personalBoard: 'Kişisel',
+      teamBoard: 'Ekip',
+      personalHint: 'Yalnızca sen görürsün',
+      teamHint: 'Ekipteki herkes görür ve kart ekler',
+      createBoard: 'Pano oluştur',
+      addCard: 'Kart ekle',
+      addCardPlaceholder: 'Kart başlığı, Enter',
+      addColumn: 'Sütun ekle',
+      columnNamePlaceholder: 'Sütun adı',
+      rename: 'Yeniden adlandır',
+      deleteColumn: 'Sütunu sil',
+      deleteColumnBlocked: 'Sütunda kart var; önce kartları taşı.',
+      archiveBoard: 'Panoyu arşivle',
+      archiveBoardConfirm: 'Pano arşivlensin mi? Kartlar kaybolmaz, Liste görünümünde kalır.',
+      assignee: 'Atanan',
+      column: 'Sütun',
+      noCards: 'Kart yok',
+      moveFailed: 'Kart taşınamadı, tekrar dene.',
     },
     dashboard: {
       loading: 'Yükleniyor...',
@@ -2006,6 +2048,27 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       linkedTitle: 'Linked to customers',
       highPriority: 'High priority',
       openTotal: 'Open tasks',
+      listView: 'List',
+      newBoard: 'New board',
+      boardNamePlaceholder: 'Board name (e.g. Sales pipeline, Client X setup)',
+      personalBoard: 'Personal',
+      teamBoard: 'Team',
+      personalHint: 'Only you can see it',
+      teamHint: 'Everyone on the team sees it and adds cards',
+      createBoard: 'Create board',
+      addCard: 'Add card',
+      addCardPlaceholder: 'Card title, Enter',
+      addColumn: 'Add column',
+      columnNamePlaceholder: 'Column name',
+      rename: 'Rename',
+      deleteColumn: 'Delete column',
+      deleteColumnBlocked: 'This column has cards; move them first.',
+      archiveBoard: 'Archive board',
+      archiveBoardConfirm: 'Archive this board? Cards are kept and stay in the List view.',
+      assignee: 'Assignee',
+      column: 'Column',
+      noCards: 'No cards',
+      moveFailed: 'Could not move the card, try again.',
     },
     dashboard: {
       loading: 'Loading...',

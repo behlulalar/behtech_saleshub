@@ -685,10 +685,35 @@ class LeadEnrichment(Base):
 
 
 
+class Board(Base):
+    """Görev panosu (Trello tarzı). personal: yalnızca sahibi görür; team: kuruluştaki herkes görür."""
+
+    __tablename__ = "boards"
+
+    id = Column(Integer, primary_key=True, index=True)
+    organization_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    owner_user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(120), nullable=False)
+    kind = Column(String(10), nullable=False, default="personal")  # personal|team
+    position = Column(Integer, nullable=False, default=0)
+    archived_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class BoardColumn(Base):
+    __tablename__ = "board_columns"
+
+    id = Column(Integer, primary_key=True, index=True)
+    board_id = Column(Integer, ForeignKey("boards.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(80), nullable=False)
+    position = Column(Integer, nullable=False, default=0)
+    is_done_column = Column(Boolean, nullable=False, default=False)
+
+
 class Task(Base):
     """Kişisel/ekip görevi (yapılacak). İsteğe bağlı olarak bir lead'e bağlanır; silinmez, arşivlenir.
 
-    Görünürlük: oluşturan ve atanan kişi görür (kişisel). Panolar (K2) gelince board/column alanları eklenecek.
+    Görünürlük: oluşturan ve atanan kişi görür; ekip panosundaki görevi kuruluştaki herkes görür.
     """
 
     __tablename__ = "tasks"
@@ -710,6 +735,9 @@ class Task(Base):
     recurrence = Column(String(12), default="none", nullable=False)  # none|daily|weekdays|weekly|monthly
     source = Column(String(20), default="manual", nullable=False)  # manual|assistant|agent|lead_quick_task
     recurred_from_id = Column(Integer, ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True)
+    board_id = Column(Integer, ForeignKey("boards.id", ondelete="SET NULL"), nullable=True, index=True)
+    column_id = Column(Integer, ForeignKey("board_columns.id", ondelete="SET NULL"), nullable=True, index=True)
+    position = Column(Integer, nullable=False, default=0)
     completed_at = Column(DateTime, nullable=True)
     archived_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)

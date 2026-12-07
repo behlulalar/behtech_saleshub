@@ -487,6 +487,22 @@ def run_migrations(db: Session) -> None:
             db.execute(text("ALTER TABLE assistant_conversations ADD COLUMN active_entity_json TEXT"))
             db.commit()
 
+    # Çalışma alanı K2 — görevin panodaki yeri (yalnızca ek sütunlar; mevcut görevler panosuz kalır).
+    inspector = inspect(db.bind)
+    if "tasks" in inspector.get_table_names():
+        cols = {c["name"] for c in inspector.get_columns("tasks")}
+        for name, ddl in (
+            ("board_id", "INTEGER REFERENCES boards(id) ON DELETE SET NULL"),
+            ("column_id", "INTEGER REFERENCES board_columns(id) ON DELETE SET NULL"),
+            ("position", "INTEGER NOT NULL DEFAULT 0"),
+        ):
+            if name not in cols:
+                db.execute(text(f"ALTER TABLE tasks ADD COLUMN {name} {ddl}"))
+        db.commit()
+        for name in ("board_id", "column_id"):
+            db.execute(text(f"CREATE INDEX IF NOT EXISTS ix_tasks_{name} ON tasks ({name})"))
+        db.commit()
+
 
 def seed_user_defaults(db: Session, user_id: int, account_type: str = ACCOUNT_TYPE_COMPANY) -> None:
     categories = (

@@ -1,5 +1,5 @@
 import type { EnrichPreview, AiProvidersResponse, ActionProposalItem, Activity, ActivityFormData, AiActionExecuteResponse, AiActionItem, AiActionListResponse, AiChatRequest, AiChatResponse, AiRunCreateRequest, AiRunCreateResponse, AiRunDetail, AiRunListResponse, AiStatusResponse, AssistantConversation, AssistantConversationDetailResponse, AssistantFeedbackResponse, AssistantConversationListResponse, CompanyProfile, CustomMessageTemplate, AnalyticsData, Category, CategoryFormData, DashboardData, DeleteAccountData, DailyContactAnalytics, DiagnosisHistoryInterpretRequest, DiagnosisHistoryInterpretResponse, DiagnosisHistoryResponse, DiagnosisInterpretRequest, DiagnosisInterpretResponse, DiagnosisListResponse, DiagnosisSyncResponse, Employee, EmployeeFormData, FunnelData, Lead, LeadAttachment, LeadBulkUpdateData, LeadDiscoveryImportResult, LeadDiscoveryRequestResult, LeadDiscoveryResponse, LeadFormData, LeadImportBatch, LeadImportResult, LeadRequest, LeadRequestFormData, EnrichResultItem, EnrichRunRequest, EnrichRunResponse, EnrichStatus, LeadSignalsResponse,
-  SignalFeedbackSummary, TaskCreateData, TaskItem, TasksTodayResponse, TaskUpdateData, MessageActivityMeta, MessageVariantStats, NvidiaTestResult, NvidiaUsage, PaginatedLeads, PlacesUsage, PrioritiesResponse, ReportData, ReportPeriod, RevenueData, Stats, SuggestMessageRequest, SuggestMessageResponse, SummarizeLeadRequest, SummarizeLeadResponse, Tag, TagFormData, UpdateProfileData, UserProfile } from './types';
+  SignalFeedbackSummary, BoardColumnItem, BoardDetail, BoardSummary, TaskCreateData, TaskItem, TasksTodayResponse, TaskUpdateData, MessageActivityMeta, MessageVariantStats, NvidiaTestResult, NvidiaUsage, PaginatedLeads, PlacesUsage, PrioritiesResponse, ReportData, ReportPeriod, RevenueData, Stats, SuggestMessageRequest, SuggestMessageResponse, SummarizeLeadRequest, SummarizeLeadResponse, Tag, TagFormData, UpdateProfileData, UserProfile } from './types';
 import { clearSessionExpired, getToken, isRememberMe, setIdleTimeoutMinutes, setRememberPreference, setToken } from './auth';
 
 const API_BASE = '/api';
@@ -901,6 +901,26 @@ export const api = {
     request<{ task: TaskItem; next_task: TaskItem | null }>(`/tasks/${encodeURIComponent(String(id))}/complete`, { method: 'POST' }),
   reopenTask: (id: number) => request<TaskItem>(`/tasks/${encodeURIComponent(String(id))}/reopen`, { method: 'POST' }),
   archiveTask: (id: number) => request<void>(`/tasks/${encodeURIComponent(String(id))}`, { method: 'DELETE' }),
+  moveTask: (id: number, columnId: number, position: number) =>
+    request<{ task: TaskItem; next_task: TaskItem | null }>(`/tasks/${encodeURIComponent(String(id))}/move`, {
+      method: 'POST',
+      body: JSON.stringify({ column_id: columnId, position }),
+    }),
+
+  // --- Panolar ---
+  listBoards: () => request<BoardSummary[]>('/boards'),
+  createBoard: (body: { name: string; kind: 'personal' | 'team' }) =>
+    request<BoardSummary>('/boards', { method: 'POST', body: JSON.stringify(body) }),
+  getBoard: (id: number) => request<BoardDetail>(`/boards/${encodeURIComponent(String(id))}`),
+  updateBoard: (id: number, body: { name?: string; position?: number }) =>
+    request<BoardSummary>(`/boards/${encodeURIComponent(String(id))}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  archiveBoard: (id: number) => request<void>(`/boards/${encodeURIComponent(String(id))}`, { method: 'DELETE' }),
+  addBoardColumn: (boardId: number, body: { name: string; is_done_column?: boolean }) =>
+    request<BoardColumnItem>(`/boards/${encodeURIComponent(String(boardId))}/columns`, { method: 'POST', body: JSON.stringify(body) }),
+  updateBoardColumn: (columnId: number, body: { name?: string; position?: number; is_done_column?: boolean }) =>
+    request<BoardColumnItem>(`/boards/columns/${encodeURIComponent(String(columnId))}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteBoardColumn: (columnId: number) =>
+    request<void>(`/boards/columns/${encodeURIComponent(String(columnId))}`, { method: 'DELETE' }),
 
   setAssistantFeedback: (
     conversationId: number,

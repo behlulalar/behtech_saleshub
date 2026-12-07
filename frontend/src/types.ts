@@ -1557,6 +1557,9 @@ export interface TaskItem {
   created_by_user_id: number;
   lead_id: number | null;
   lead_name: string | null;
+  board_id: number | null;
+  column_id: number | null;
+  position: number;
   completed: boolean;
   completed_at: string | null;
   created_at: string;
@@ -1572,11 +1575,40 @@ export interface TaskCreateData {
   recurrence?: TaskRecurrence;
   assignee_user_id?: number;
   lead_id?: number;
+  board_id?: number;
+  column_id?: number;
 }
 
 export interface TaskUpdateData extends Partial<TaskCreateData> {
   clear_due_date?: boolean;
   clear_lead?: boolean;
+  clear_board?: boolean;
+}
+
+export interface BoardColumnItem {
+  id: number;
+  name: string;
+  position: number;
+  is_done_column: boolean;
+}
+
+export interface BoardSummary {
+  id: number;
+  name: string;
+  kind: 'personal' | 'team';
+  owner_user_id: number;
+  can_manage: boolean;
+  columns: BoardColumnItem[];
+}
+
+export interface BoardMember {
+  id: number;
+  name: string;
+}
+
+export interface BoardDetail extends BoardSummary {
+  tasks: TaskItem[];
+  members: BoardMember[];
 }
 
 export interface TasksTodayResponse {
