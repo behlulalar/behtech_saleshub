@@ -71,9 +71,10 @@ export default {
         orange: muted(22, 48),
       },
       fontFamily: {
-        sans: ['Geist', '-apple-system', 'system-ui', 'sans-serif'],
-        mono: ['"Geist Mono"', 'ui-monospace', 'Menlo', 'monospace'],
-        serif: ['"IBM Plex Serif"', 'Georgia', 'serif'],
+        sans: ['"Host Grotesk"', '-apple-system', 'system-ui', 'sans-serif'],
+        mono: ['"Spline Sans Mono"', 'ui-monospace', 'Menlo', 'monospace'],
+        // Başlıklar da Host Grotesk: serifli başlıklar elendi (font laboratuvarı, 2026-12-07)
+        display: ['"Host Grotesk"', '-apple-system', 'system-ui', 'sans-serif'],
       },
       borderRadius: {
         sm: '3px',
