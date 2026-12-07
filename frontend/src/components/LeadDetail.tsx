@@ -20,6 +20,7 @@ import AiLeadSummary from './ai/AiLeadSummary';
 import LeadSignalsPanel from './ai/LeadSignalsPanel';
 import ActivityHistory from './ActivityHistory';
 import LeadAttachments from './LeadAttachments';
+import LeadTasks from './tasks/LeadTasks';
 import PriorityBadge from './PriorityBadge';
 import StatusBadge from './StatusBadge';
 import TagBadges from './TagBadges';
@@ -70,7 +71,7 @@ export default function LeadDetail({
   onAddPayment,
   readOnly = false,
 }: Props) {
-  const [tab, setTab] = useState<'bilgiler' | 'aktiviteler' | 'dosyalar'>('bilgiler');
+  const [tab, setTab] = useState<'bilgiler' | 'gorevler' | 'aktiviteler' | 'dosyalar'>('bilgiler');
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentSaving, setPaymentSaving] = useState(false);
   const [paymentError, setPaymentError] = useState('');
@@ -133,6 +134,15 @@ export default function LeadDetail({
               }`}
             >
               Detaylar
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('gorevler')}
+              className={`border-b-2 px-3 py-2 text-sm font-medium ${
+                tab === 'gorevler' ? 'border-brand-500 text-brand-500' : 'border-transparent text-surface-800/60'
+              }`}
+            >
+              Görevler
             </button>
             <button
               type="button"
@@ -326,6 +336,8 @@ export default function LeadDetail({
                 </p>
               </section>
             </div>
+          ) : tab === 'gorevler' ? (
+            <LeadTasks leadId={lead.id} />
           ) : tab === 'aktiviteler' ? (
             <ActivityHistory leadId={lead.id} readOnly={readOnly} />
           ) : (
