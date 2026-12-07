@@ -56,55 +56,107 @@ export default function TasksPage({ onOpenLead, onChanged }: { onOpenLead?: (lea
     groups.set(key, [...(groups.get(key) ?? []), task]);
   });
 
+  const openTasks = view === 'open' ? tasks ?? [] : [];
+  const recurring = openTasks.filter((task) => task.recurrence !== 'none');
+  const summary: { label: string; value: number; target?: GroupKey; tone?: string }[] = [
+    { label: t.openTotal, value: openTasks.length },
+    { label: t.overdue, value: groups.get('overdue')?.length ?? 0, target: 'overdue', tone: 'text-red-700' },
+    { label: t.today, value: groups.get('today')?.length ?? 0, target: 'today' },
+    { label: t.thisWeek, value: (groups.get('tomorrow')?.length ?? 0) + (groups.get('thisWeek')?.length ?? 0), target: 'tomorrow' },
+    { label: t.noDateGroup, value: groups.get('noDateGroup')?.length ?? 0, target: 'noDateGroup' },
+    { label: t.highPriority, value: openTasks.filter((task) => task.priority === 'yuksek').length },
+    { label: t.linkedTitle, value: openTasks.filter((task) => task.lead_id).length },
+  ];
+  const jump = (key?: GroupKey) => {
+    if (!key) return;
+    document.getElementById(`task-group-${key}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 pb-10" data-testid="tasks-page">
-      <div className="flex items-center gap-1 border-b border-surface-200">
-        {(['open', 'done'] as const).map((v) => (
-          <button
-            key={v}
-            type="button"
-            onClick={() => setView(v)}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${
-              view === v ? 'border-surface-900 text-surface-900' : 'border-transparent text-surface-800/55 hover:text-surface-900'
-            }`}
-          >
-            {v === 'open' ? t.open : t.done}
-          </button>
-        ))}
+    <div className="grid w-full gap-6 pb-10 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-10" data-testid="tasks-page">
+      <div className="min-w-0 space-y-6">
+        <div className="flex items-center gap-1 border-b border-surface-200">
+          {(['open', 'done'] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => setView(v)}
+              className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${
+                view === v ? 'border-surface-900 text-surface-900' : 'border-transparent text-surface-800/55 hover:text-surface-900'
+              }`}
+            >
+              {v === 'open' ? t.open : t.done}
+            </button>
+          ))}
+        </div>
+
+        {view === 'open' ? <TaskQuickAdd onCreated={changed} autoFocus /> : null}
+
+        {error ? <p className="text-sm text-red-700">{error}</p> : null}
+        {tasks === null && !error ? <p className="py-6 text-sm text-surface-800/50">…</p> : null}
+
+        {tasks && tasks.length === 0 ? (
+          <p className="py-6 text-sm text-surface-800/60">{view === 'open' ? t.empty : t.emptyDone}</p>
+        ) : null}
+
+        {tasks && view === 'done' && tasks.length > 0 ? (
+          <ul>
+            {tasks.map((task) => (
+              <TaskRow key={task.id} task={task} onChanged={changed} onOpenLead={onOpenLead} />
+            ))}
+          </ul>
+        ) : null}
+
+        {tasks && view === 'open'
+          ? ORDER.filter((key) => groups.has(key)).map((key) => (
+              <section key={key} id={`task-group-${key}`} className="scroll-mt-4">
+                <div className="flex items-baseline gap-2 border-b border-surface-900 pb-1.5">
+                  <h3 className={`eyebrow ${key === 'overdue' ? 'text-red-700' : ''}`}>{t[key]}</h3>
+                  <span className="ml-auto font-mono text-xs text-surface-500">{groups.get(key)!.length}</span>
+                </div>
+                <ul>
+                  {groups.get(key)!.map((task) => (
+                    <TaskRow key={task.id} task={task} onChanged={changed} onOpenLead={onOpenLead} />
+                  ))}
+                </ul>
+              </section>
+            ))
+          : null}
       </div>
 
-      {view === 'open' ? <TaskQuickAdd onCreated={changed} autoFocus /> : null}
-
-      {error ? <p className="text-sm text-red-700">{error}</p> : null}
-      {tasks === null && !error ? <p className="py-6 text-sm text-surface-800/50">…</p> : null}
-
-      {tasks && tasks.length === 0 ? (
-        <p className="py-6 text-sm text-surface-800/60">{view === 'open' ? t.empty : t.emptyDone}</p>
-      ) : null}
-
-      {tasks && view === 'done' && tasks.length > 0 ? (
-        <ul>
-          {tasks.map((task) => (
-            <TaskRow key={task.id} task={task} onChanged={changed} onOpenLead={onOpenLead} />
+      <aside className="space-y-6 lg:sticky lg:top-0 lg:self-start">
+        <div className="border-t border-surface-900 pt-1.5">
+          <h3 className="eyebrow">{t.summaryTitle}</h3>
+          {summary.map((row) => (
+            <button
+              key={row.label}
+              type="button"
+              onClick={() => jump(row.target)}
+              disabled={!row.target || !row.value || view !== 'open'}
+              className="flex w-full items-baseline justify-between border-b border-dashed border-surface-300 py-2 text-left text-sm text-surface-800/75 enabled:hover:text-surface-900"
+            >
+              {row.label}
+              <span className={`kpi-number text-lg ${row.value && row.tone ? row.tone : ''}`}>{view === 'open' ? row.value : '–'}</span>
+            </button>
           ))}
-        </ul>
-      ) : null}
+        </div>
 
-      {tasks && view === 'open'
-        ? ORDER.filter((key) => groups.has(key)).map((key) => (
-            <section key={key}>
-              <div className="flex items-baseline gap-2 border-b border-surface-900 pb-1.5">
-                <h3 className={`eyebrow ${key === 'overdue' ? 'text-red-700' : ''}`}>{t[key]}</h3>
-                <span className="ml-auto font-mono text-xs text-surface-500">{groups.get(key)!.length}</span>
-              </div>
-              <ul>
-                {groups.get(key)!.map((task) => (
-                  <TaskRow key={task.id} task={task} onChanged={changed} onOpenLead={onOpenLead} />
-                ))}
-              </ul>
-            </section>
-          ))
-        : null}
+        <div className="border-t border-surface-900 pt-1.5">
+          <h3 className="eyebrow">{t.recurringTitle}</h3>
+          {recurring.length === 0 ? (
+            <p className="py-2 text-sm text-surface-800/55">{t.recurringEmpty}</p>
+          ) : (
+            <ul>
+              {recurring.map((task) => (
+                <li key={task.id} className="flex items-baseline justify-between gap-3 border-b border-dashed border-surface-300 py-2 text-sm">
+                  <span className="truncate text-surface-900">{task.title}</span>
+                  <span className="shrink-0 font-mono text-[11px] text-surface-500">{t.recurrences[task.recurrence]}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </aside>
     </div>
   );
 }
