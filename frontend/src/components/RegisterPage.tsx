@@ -310,7 +310,7 @@ export default function RegisterPage({ onSuccess, onBack, onHome }: Props) {
 
           <div className="mx-auto w-full max-w-3xl flex-1">
             <div className="text-center">
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-600">
+              <div className="mb-4 inline-flex items-center gap-2 rounded border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-600">
                 <UserPlus size={14} />
                 {t.typeStep.badge}
               </div>
@@ -387,7 +387,7 @@ export default function RegisterPage({ onSuccess, onBack, onHome }: Props) {
               {t.changeAccountType}
             </button>
             <BrandLogo className="h-10" showTagline />
-            <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-600">
+            <div className="mt-6 inline-flex items-center gap-2 rounded border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-600">
               {accountType === 'individual' ? <User size={14} /> : <Building2 size={14} />}
               {accountCopy?.badge}
             </div>
@@ -448,7 +448,7 @@ export default function RegisterPage({ onSuccess, onBack, onHome }: Props) {
 
             <div className="rounded-2xl border border-surface-200/80 bg-white/90 p-6 shadow-xl shadow-brand-500/5 backdrop-blur-sm sm:p-8">
               <div className="mb-8">
-                <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-600">
+                <div className="mb-4 inline-flex items-center gap-2 rounded border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-600">
                   <UserPlus size={14} />
                   {accountCopy?.registerBadge}
                 </div>

@@ -97,7 +97,7 @@ export default function TagManager({ tags, onSave, onDelete, onClose }: Props) {
                   >
                     <div className="flex items-center gap-2">
                       <span
-                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                        className={`rounded px-2 py-0.5 text-xs font-medium ${
                           TAG_COLOR_CLASSES[tag.color] || TAG_COLOR_CLASSES.slate
                         }`}
                       >
@@ -187,7 +187,7 @@ export default function TagManager({ tags, onSave, onDelete, onClose }: Props) {
               <p className="mt-2 text-xs text-surface-800/50">
                 Önizleme:{' '}
                 <span
-                  className={`rounded-full px-2 py-0.5 font-medium ${
+                  className={`rounded px-2 py-0.5 font-medium ${
                     TAG_COLOR_CLASSES[form.color] || TAG_COLOR_CLASSES.slate
                   }`}
                 >

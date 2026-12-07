@@ -356,7 +356,7 @@ function TaskList({
       <div className="flex items-center gap-2 border-b border-surface-200 px-3 py-2.5 lg:px-4 lg:py-3">
         <Icon size={16} className="text-brand-500" />
         <h3 className="eyebrow">{title}</h3>
-        <span className="rounded-full bg-surface-100 px-2 py-0.5 text-xs text-surface-800/60">
+        <span className="rounded bg-surface-100 px-2 py-0.5 text-xs text-surface-800/60">
           {items.length}
         </span>
         {onAdd && (
@@ -456,7 +456,7 @@ function ReminderList({
         >
           <Icon size={16} className="shrink-0 text-orange-600" />
           <h3 className="min-w-0 flex-1 text-xs font-semibold text-orange-900 lg:text-sm">{title}</h3>
-          <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-medium tabular-nums text-orange-700">
+          <span className="rounded bg-orange-100 px-2 py-0.5 text-xs font-medium tabular-nums text-orange-700">
             {items.length}
           </span>
           <span className="hidden text-xs text-orange-700/70 sm:inline">
@@ -532,7 +532,7 @@ function LeadList({
       <div className="flex items-center gap-2 border-b border-surface-200 px-3 py-2.5 lg:px-4 lg:py-3">
         <Icon size={16} className="text-brand-500" />
         <h3 className="eyebrow">{title}</h3>
-        <span className="ml-auto rounded-full bg-surface-100 px-2 py-0.5 text-xs text-surface-800/60">
+        <span className="ml-auto rounded bg-surface-100 px-2 py-0.5 text-xs text-surface-800/60">
           {items.length}
         </span>
       </div>
@@ -610,7 +610,7 @@ function AutomationList({
         >
           <Bell size={16} className="shrink-0 text-brand-500" />
           <h3 className="eyebrow min-w-0 flex-1">{title}</h3>
-          <span className="rounded-full bg-white px-2 py-0.5 text-xs font-medium tabular-nums text-surface-800/60">
+          <span className="rounded bg-white px-2 py-0.5 text-xs font-medium tabular-nums text-surface-800/60">
             {items.length}
           </span>
           <span className="shrink-0 text-surface-800/40" aria-hidden>

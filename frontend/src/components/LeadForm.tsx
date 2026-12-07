@@ -244,7 +244,7 @@ export default function LeadForm({ lead, tags, onSave, onClose }: Props) {
                       key={tag.id}
                       type="button"
                       onClick={() => toggleTag(tag.id)}
-                      className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${
+                      className={`rounded px-3 py-1.5 text-sm font-medium transition ${
                         selected
                           ? TAG_COLOR_CLASSES[tag.color] || TAG_COLOR_CLASSES.slate
                           : 'border border-surface-200 bg-white text-surface-800/60 hover:bg-surface-50'

@@ -130,7 +130,7 @@ export default function Login({ onLogin, initialView = 'login', onViewChange, on
     >
       <AuthCard>
         <div className="mb-8">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-600">
+          <div className="mb-4 inline-flex items-center gap-2 rounded border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-600">
             <LogIn size={14} />
             {t.login.badge}
           </div>
@@ -279,7 +279,7 @@ function ForgotForm({ onBack }: { onBack: () => void }) {
     >
       <AuthCard>
         <div className="mb-8">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-600">
+          <div className="mb-4 inline-flex items-center gap-2 rounded border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-600">
             <Mail size={14} />
             {t.forgot.badge}
           </div>

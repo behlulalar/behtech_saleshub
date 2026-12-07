@@ -350,7 +350,7 @@ export default function LeadCommunicationPanel({
               <button
                 type="button"
                 onClick={() => selectTemplate(null)}
-                className="rounded-full border border-dashed border-surface-300 px-2.5 py-1 text-xs text-surface-800/60 hover:bg-surface-50"
+                className="rounded border border-dashed border-surface-300 px-2.5 py-1 text-xs text-surface-800/60 hover:bg-surface-50"
               >
                 + {c.templateNewDraft}
               </button>
@@ -374,7 +374,7 @@ export default function LeadCommunicationPanel({
               key={name}
               type="button"
               onClick={() => insertVariable(name)}
-              className="rounded-full border border-brand-200 bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-800 hover:bg-brand-100"
+              className="rounded border border-brand-200 bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-800 hover:bg-brand-100"
             >
               {`{${name}}`}
             </button>
@@ -442,7 +442,7 @@ export default function LeadCommunicationPanel({
             {c.readyMessages}
           </p>
           {regionLabel ? (
-            <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-[11px] font-semibold text-brand-800">
+            <span className="rounded bg-brand-100 px-2.5 py-0.5 text-[11px] font-semibold text-brand-800">
               {regionLabel}
             </span>
           ) : null}

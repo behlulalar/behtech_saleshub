@@ -639,7 +639,7 @@ export default function SalesAssistantPage() {
                       type="button"
                       disabled={sending}
                       onClick={() => void sendMessage(s)}
-                      className="max-w-full rounded-full border border-surface-200 bg-white px-3.5 py-2 text-left text-sm text-surface-800/75 transition hover:border-brand-300 hover:bg-brand-50/60 hover:text-surface-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 sm:text-center"
+                      className="max-w-full rounded border border-surface-200 bg-white px-3.5 py-2 text-left text-sm text-surface-800/75 transition hover:border-brand-300 hover:bg-brand-50/60 hover:text-surface-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 sm:text-center"
                     >
                       {s}
                     </button>
@@ -729,7 +729,7 @@ export default function SalesAssistantPage() {
                     type="button"
                     disabled={sending || historyLoading}
                     onClick={() => void sendMessage(s)}
-                    className="shrink-0 rounded-full border border-surface-200 bg-surface-50 px-3 py-1.5 text-xs text-surface-800/70 transition hover:border-brand-300 hover:bg-brand-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50"
+                    className="shrink-0 rounded border border-surface-200 bg-surface-50 px-3 py-1.5 text-xs text-surface-800/70 transition hover:border-brand-300 hover:bg-brand-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50"
                   >
                     {s}
                   </button>

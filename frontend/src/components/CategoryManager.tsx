@@ -103,7 +103,7 @@ export default function CategoryManager({ categories, onSave, onDelete, onClose 
                         <p className="text-sm font-medium">
                           {cat.label}
                           {cat.paused ? (
-                            <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                            <span className="ml-2 rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
                               {pauseCopy.chip}
                             </span>
                           ) : null}

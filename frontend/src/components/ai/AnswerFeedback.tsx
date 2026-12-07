@@ -69,7 +69,7 @@ export default function AnswerFeedback({
     }
   };
 
-  const pill = 'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium transition disabled:opacity-50';
+  const pill = 'inline-flex items-center gap-1 rounded border px-2.5 py-0.5 text-xs font-medium transition disabled:opacity-50';
   const link = 'text-xs text-surface-800/50 hover:text-surface-800 hover:underline disabled:opacity-50';
 
   if (editing) {

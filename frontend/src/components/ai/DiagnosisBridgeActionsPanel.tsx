@@ -205,7 +205,7 @@ export default function DiagnosisBridgeActionsPanel({
                           ) : null}
                           <div className="mt-2 flex flex-wrap items-center gap-2">
                             <span
-                              className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusBadgeClass(item.status)}`}
+                              className={`rounded px-2 py-0.5 text-xs font-medium ${statusBadgeClass(item.status)}`}
                             >
                               {statusLabel(item.status, labels)}
                             </span>

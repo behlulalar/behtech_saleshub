@@ -37,7 +37,7 @@ const CONFIDENCE_STYLE: Record<SignalConfidence, { label: string; className: str
 export function ConfidenceChip({ confidence }: { confidence: SignalConfidence }) {
   const s = CONFIDENCE_STYLE[confidence] ?? CONFIDENCE_STYLE.inferred;
   return (
-    <span className={`inline-block shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${s.className}`} title={s.hint}>
+    <span className={`inline-block shrink-0 rounded px-2 py-0.5 text-[11px] font-semibold ${s.className}`} title={s.hint}>
       {s.label}
     </span>
   );

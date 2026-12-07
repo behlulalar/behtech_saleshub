@@ -81,11 +81,11 @@ function AttachmentRow({
               <>
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="truncate text-sm font-semibold text-surface-900">{attachment.label}</p>
-                  <span className="rounded-full bg-surface-100 px-2 py-0.5 text-[10px] font-medium text-surface-600">
+                  <span className="rounded bg-surface-100 px-2 py-0.5 text-[10px] font-medium text-surface-600">
                     v{attachment.version_number}
                   </span>
                   {attachment.is_archived && (
-                    <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700">
+                    <span className="rounded bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700">
                       Arşiv
                     </span>
                   )}

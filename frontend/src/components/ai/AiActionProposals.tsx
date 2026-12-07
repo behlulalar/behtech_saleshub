@@ -92,7 +92,7 @@ export default function AiActionProposals({ isOwner, onOpenLead, refreshToken = 
             <p className="mt-1 text-xs leading-relaxed text-surface-800/60 sm:text-sm">{t.proposalsHint}</p>
           </div>
           {items.length > 0 ? (
-            <span className="ml-auto rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-amber-900 shadow-sm">
+            <span className="ml-auto rounded bg-white px-2.5 py-0.5 text-xs font-medium text-amber-900 shadow-sm">
               {items.length}
             </span>
           ) : null}

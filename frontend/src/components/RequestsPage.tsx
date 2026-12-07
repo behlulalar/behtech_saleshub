@@ -112,7 +112,7 @@ export default function RequestsPage({
                           <StatusBadge durum={request.durum} size="xs" />
                           <PriorityBadge oncelik={request.oncelik || 'orta'} size="xs" />
                           <span
-                            className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
+                            className={`inline-flex rounded px-2 py-0.5 text-xs font-medium ${
                               request.status === 'pending'
                                 ? 'bg-amber-100 text-amber-800'
                                 : request.status === 'approved'
@@ -186,7 +186,7 @@ export default function RequestsPage({
                       </td>
                       <td className="hidden px-4 py-3 lg:table-cell">
                         <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
+                          className={`inline-flex rounded px-2 py-0.5 text-xs font-medium ${
                             request.status === 'pending'
                               ? 'bg-amber-100 text-amber-800'
                               : request.status === 'approved'
