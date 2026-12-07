@@ -14,7 +14,7 @@ import automation
 import dashboard
 import tasks
 from auth import verify_token
-from database import Base, Lead, Task, User, get_db
+from database import Base, Board, BoardColumn, Lead, Task, User, get_db
 from main import app
 from tasks import next_due_date
 
@@ -24,7 +24,7 @@ TODAY = date(2026, 12, 9)  # Çarşamba
 @pytest.fixture()
 def db(monkeypatch):
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-    Base.metadata.create_all(engine, tables=[User.__table__, Lead.__table__, Task.__table__])
+    Base.metadata.create_all(engine, tables=[User.__table__, Lead.__table__, Board.__table__, BoardColumn.__table__, Task.__table__])
     s = sessionmaker(bind=engine)()
     s.add_all([
         User(id=1, username="owner", email="o@x.test", password_hash="x", role="owner"),
@@ -175,3 +175,84 @@ def test_morning_email_lists_overdue_and_today_tasks(as_user, db):
     assert lines[2] == "  • Faturayı kes — 3 gün gecikti"
     assert lines[3] == "  • Alaz'ı ara — bugün 10:00"
     assert automation.format_todo_lines(db, 2) == []
+
+
+# --- Panolar (K2) ---------------------------------------------------------------------------------
+
+
+def _board(c, name="Satış", kind="personal"):
+    r = c.post("/api/boards", json={"name": name, "kind": kind})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_board_has_default_columns_and_personal_privacy(as_user):
+    b = _board(as_user(2), "Benim işler")
+    assert [c["name"] for c in b["columns"]] == ["Yapılacak", "Yapılıyor", "Bitti"]
+    assert [c["is_done_column"] for c in b["columns"]] == [False, False, True]
+    assert as_user(3).get(f"/api/boards/{b['id']}").status_code == 404
+    assert as_user(1).get("/api/boards").json() == []  # sahip bile kişisel panoyu görmez
+    assert as_user(9).get(f"/api/boards/{b['id']}").status_code == 404
+
+
+def test_team_board_only_owner_creates_everyone_sees_and_adds(as_user):
+    assert as_user(2).post("/api/boards", json={"name": "Ekip", "kind": "team"}).status_code == 403
+    b = _board(as_user(1), "Ekip", "team")
+    detail = as_user(3).get(f"/api/boards/{b['id']}").json()
+    assert detail["can_manage"] is False and {m["id"] for m in detail["members"]} == {1, 2, 3}
+    r = as_user(3).post("/api/tasks", json={"title": "Afişi bas", "board_id": b["id"], "assignee_user_id": 2})
+    assert r.status_code == 201 and r.json()["column_id"] == b["columns"][0]["id"]
+    tid = r.json()["id"]
+    # Ekip panosundaki kart ekipteki herkese görünür, başka kuruluşa değil
+    assert as_user(1).get(f"/api/tasks/{tid}").status_code == 200
+    assert as_user(9).get(f"/api/tasks/{tid}").status_code == 404
+    assert as_user(3).post(f"/api/boards/{b['id']}/columns", json={"name": "Bekliyor"}).status_code == 403
+
+
+def test_move_to_done_column_completes_and_back_reopens(as_user, db):
+    c = as_user(1)
+    b = _board(c)
+    todo, doing, done = (col["id"] for col in b["columns"])
+    t1 = c.post("/api/tasks", json={"title": "A", "board_id": b["id"]}).json()["id"]
+    t2 = c.post("/api/tasks", json={"title": "B", "board_id": b["id"]}).json()["id"]
+    t3 = c.post("/api/tasks", json={"title": "C", "board_id": b["id"], "column_id": doing}).json()["id"]
+    # Sıra: B'yi Yapılıyor'un başına taşı
+    r = c.post(f"/api/tasks/{t2}/move", json={"column_id": doing, "position": 0}).json()
+    assert r["task"]["column_id"] == doing and r["task"]["completed"] is False
+    order = [t["title"] for t in sorted(c.get(f"/api/boards/{b['id']}").json()["tasks"], key=lambda t: (t["column_id"], t["position"])) if t["column_id"] == doing]
+    assert order == ["B", "C"]
+    assert c.post(f"/api/tasks/{t1}/move", json={"column_id": done, "position": 0}).json()["task"]["completed"] is True
+    back = c.post(f"/api/tasks/{t1}/move", json={"column_id": todo, "position": 0}).json()["task"]
+    assert back["completed"] is False and back["column_id"] == todo
+    assert t3
+
+
+def test_checkbox_complete_moves_card_and_recurring_copy_stays_on_board(as_user):
+    c = as_user(1)
+    b = _board(c)
+    todo, _doing, done = (col["id"] for col in b["columns"])
+    tid = c.post("/api/tasks", json={"title": "Günlük kontrol", "board_id": b["id"], "recurrence": "daily", "due_date": "2026-12-09"}).json()["id"]
+    r = c.post(f"/api/tasks/{tid}/complete").json()
+    assert r["task"]["column_id"] == done
+    assert r["next_task"]["board_id"] == b["id"] and r["next_task"]["column_id"] == todo
+    assert c.post(f"/api/tasks/{tid}/reopen").json()["column_id"] == todo
+
+
+def test_column_rules_and_board_archive_keeps_tasks(as_user):
+    c = as_user(1)
+    b = _board(c)
+    todo, doing, done = (col["id"] for col in b["columns"])
+    new = c.post(f"/api/boards/{b['id']}/columns", json={"name": "Onay bekliyor"}).json()
+    names = [col["name"] for col in c.get(f"/api/boards/{b['id']}").json()["columns"]]
+    assert names == ["Yapılacak", "Yapılıyor", "Onay bekliyor", "Bitti"]  # açık sütun "Bitti"nin önüne
+    tid = c.post("/api/tasks", json={"title": "X", "column_id": doing}).json()["id"]
+    assert c.delete(f"/api/boards/columns/{doing}").status_code == 400  # dolu sütun silinmez
+    assert c.delete(f"/api/boards/columns/{new['id']}").status_code == 204
+    assert c.patch(f"/api/boards/columns/{todo}", json={"name": "Sırada"}).json()["name"] == "Sırada"
+    other = _board(c, "Başka")
+    assert c.post("/api/tasks", json={"title": "Y", "board_id": b["id"], "column_id": other["columns"][0]["id"]}).status_code == 400
+    assert c.delete(f"/api/boards/{b['id']}").status_code == 204
+    task = c.get(f"/api/tasks/{tid}").json()
+    assert task["board_id"] is None and task["column_id"] is None
+    assert [x["name"] for x in c.get("/api/boards").json()] == ["Başka"]
+    assert done

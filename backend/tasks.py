@@ -1,7 +1,7 @@
 """Görevler (yapılacaklar) ve "Bugün" görünümü — çalışma alanı tasarımı K1.
 
 Kurallar (bkz. docs/tasarim/CALISMA-ALANI-VE-KISISELLESTIRME.md):
-- Görev kuruluşa aittir; yalnızca oluşturan ve atanan kişi görür (kişisel).
+- Görev kuruluşa aittir; oluşturan ve atanan kişi görür. Ekip panosundaki görevi kuruluştaki herkes görür (K2).
 - Atanan kişi aynı kuruluştan olmalı; bağlanan lead aynı kuruluşun olmalı.
 - Silme yok, arşiv var. Tekrarlayan görev tamamlanınca bir sonraki kopya açılır.
 """
@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app_timezone import local_today
 from auth import verify_token
-from database import Lead, Task, User, get_db
+from database import Board, BoardColumn, Lead, Task, User, get_db
 from roles import get_org_id
 
 router = APIRouter()
@@ -77,6 +77,8 @@ class _TaskFields(BaseModel):
     recurrence: Optional[Recurrence] = None
     assignee_user_id: Optional[int] = None
     lead_id: Optional[int] = None
+    board_id: Optional[int] = None
+    column_id: Optional[int] = None
 
     @field_validator("due_time")
     @classmethod
@@ -105,6 +107,7 @@ class TaskUpdate(_TaskFields):
     title: Optional[str] = Field(None, min_length=1, max_length=255)
     clear_due_date: bool = False
     clear_lead: bool = False
+    clear_board: bool = False
 
     @field_validator("title")
     @classmethod
@@ -130,10 +133,18 @@ class TaskOut(BaseModel):
     created_by_user_id: int
     lead_id: Optional[int]
     lead_name: Optional[str] = None
+    board_id: Optional[int] = None
+    column_id: Optional[int] = None
+    position: int = 0
     completed: bool
     completed_at: Optional[datetime]
     created_at: datetime
     updated_at: datetime
+
+
+class MoveIn(BaseModel):
+    column_id: int
+    position: int = Field(0, ge=0)
 
 
 class CompleteOut(BaseModel):
@@ -144,12 +155,86 @@ class CompleteOut(BaseModel):
 # --- Yardımcılar ----------------------------------------------------------------------------------
 
 
-def _visible(query, user: User):
-    return query.filter(
-        Task.organization_id == get_org_id(user),
-        Task.archived_at.is_(None),
-        or_(Task.assignee_user_id == user.id, Task.created_by_user_id == user.id),
+def team_board_ids(db_or_query_session, org_id: int):
+    """Kuruluşun (arşivlenmemiş) ekip panolarının id'leri — alt sorgu."""
+    return (
+        db_or_query_session.query(Board.id)
+        .filter(Board.organization_id == org_id, Board.kind == "team", Board.archived_at.is_(None))
+        .scalar_subquery()
     )
+
+
+def _visible(query, user: User):
+    org_id = get_org_id(user)
+    return query.filter(
+        Task.organization_id == org_id,
+        Task.archived_at.is_(None),
+        or_(
+            Task.assignee_user_id == user.id,
+            Task.created_by_user_id == user.id,
+            Task.board_id.in_(team_board_ids(query.session, org_id)),
+        ),
+    )
+
+
+def visible_board(db: Session, user: User, board_id: int) -> Board:
+    org_id = get_org_id(user)
+    board = (
+        db.query(Board)
+        .filter(Board.id == board_id, Board.organization_id == org_id, Board.archived_at.is_(None))
+        .first()
+    )
+    if not board or (board.kind != "team" and board.owner_user_id != user.id):
+        raise HTTPException(status_code=404, detail="Pano bulunamadı")
+    return board
+
+
+def board_columns(db: Session, board_id: int) -> list[BoardColumn]:
+    return db.query(BoardColumn).filter(BoardColumn.board_id == board_id).order_by(BoardColumn.position, BoardColumn.id).all()
+
+
+def _resolve_place(db: Session, user: User, board_id: int | None, column_id: int | None) -> tuple[int | None, int | None]:
+    """Görevin panodaki yeri: pano görünür olmalı, sütun o panonun olmalı; sütun verilmezse ilk sütun."""
+    if column_id is not None and board_id is None:
+        col = db.query(BoardColumn).filter(BoardColumn.id == column_id).first()
+        if not col:
+            raise HTTPException(status_code=400, detail="Sütun bulunamadı")
+        board_id = col.board_id
+    if board_id is None:
+        return None, None
+    visible_board(db, user, board_id)
+    cols = board_columns(db, board_id)
+    if not cols:
+        raise HTTPException(status_code=400, detail="Panoda sütun yok")
+    if column_id is None:
+        return board_id, cols[0].id
+    if column_id not in {c.id for c in cols}:
+        raise HTTPException(status_code=400, detail="Sütun bu panoya ait değil")
+    return board_id, column_id
+
+
+def _end_position(db: Session, column_id: int | None) -> int:
+    if column_id is None:
+        return 0
+    last = db.query(Task.position).filter(Task.column_id == column_id, Task.archived_at.is_(None)).order_by(Task.position.desc()).first()
+    return (last[0] + 1) if last else 0
+
+
+def _sync_column_with_state(db: Session, task: Task) -> None:
+    """Panodaki görev tamamlanınca "bitti" sütununa, yeniden açılınca ilk açık sütuna geçer."""
+    if task.board_id is None:
+        return
+    cols = board_columns(db, task.board_id)
+    current = next((c for c in cols if c.id == task.column_id), None)
+    if task.completed_at is not None and not (current and current.is_done_column):
+        target = next((c for c in cols if c.is_done_column), None)
+    elif task.completed_at is None and (current is None or current.is_done_column):
+        target = next((c for c in cols if not c.is_done_column), None)
+    else:
+        return
+    if target is not None:
+        task.column_id = target.id
+        task.position = _end_position(db, target.id)
 
 
 def _get_or_404(db: Session, user: User, task_id: int) -> Task:
@@ -191,6 +276,9 @@ def task_to_out(task: Task, lead_names: dict[int, str] | None = None) -> TaskOut
         created_by_user_id=task.created_by_user_id,
         lead_id=task.lead_id,
         lead_name=(lead_names or {}).get(task.lead_id) if task.lead_id else None,
+        board_id=task.board_id,
+        column_id=task.column_id,
+        position=task.position or 0,
         completed=task.completed_at is not None,
         completed_at=task.completed_at,
         created_at=task.created_at,
@@ -285,6 +373,7 @@ def create_task(body: TaskCreate, db: Session = Depends(get_db), user: User = De
         _check_assignee(db, org_id, assignee)
     if body.lead_id is not None:
         _check_lead(db, org_id, body.lead_id)
+    board_id, column_id = _resolve_place(db, user, body.board_id, body.column_id)
     open_count = (
         db.query(Task)
         .filter(Task.assignee_user_id == assignee, Task.completed_at.is_(None), Task.archived_at.is_(None))
@@ -304,7 +393,12 @@ def create_task(body: TaskCreate, db: Session = Depends(get_db), user: User = De
         priority=body.priority or "orta",
         recurrence=body.recurrence or "none",
         source="manual",
+        board_id=board_id,
+        column_id=column_id,
+        position=_end_position(db, column_id),
     )
+    if column_id is not None and db.get(BoardColumn, column_id).is_done_column:
+        task.completed_at = datetime.utcnow()
     db.add(task)
     db.commit()
     db.refresh(task)
@@ -328,6 +422,12 @@ def update_task(task_id: int, body: TaskUpdate, db: Session = Depends(get_db), u
     elif body.lead_id is not None:
         _check_lead(db, org_id, body.lead_id)
         task.lead_id = body.lead_id
+    if body.clear_board:
+        task.board_id, task.column_id, task.position = None, None, 0
+    elif body.board_id is not None or body.column_id is not None:
+        task.board_id, task.column_id = _resolve_place(db, user, body.board_id, body.column_id)
+        task.position = _end_position(db, task.column_id)
+        _apply_column_state(db, task)
     if body.clear_due_date:
         task.due_date = None
         task.due_time = ""
@@ -342,29 +442,50 @@ def update_task(task_id: int, body: TaskUpdate, db: Session = Depends(get_db), u
     return _outs(db, [task])[0]
 
 
-@router.post("/{task_id}/complete", response_model=CompleteOut)
-def complete_task(task_id: int, db: Session = Depends(get_db), user: User = Depends(verify_token)):
-    task = _get_or_404(db, user, task_id)
-    if task.completed_at is not None:  # iki kez tıklama: ikinci kopya açılmaz
-        return CompleteOut(task=_outs(db, [task])[0])
+def _complete(db: Session, task: Task) -> Task | None:
+    """Görevi tamamlar; tekrarlıysa sonraki kopyayı (aynı panoda, ilk açık sütunda) ekler ve döner."""
+    if task.completed_at is not None:
+        return None
     task.completed_at = datetime.utcnow()
-    nxt = None
-    if task.recurrence != "none":
-        nxt = Task(
-            organization_id=task.organization_id,
-            created_by_user_id=task.created_by_user_id,
-            assignee_user_id=task.assignee_user_id,
-            lead_id=task.lead_id,
-            title=task.title,
-            description=task.description,
-            due_date=next_due_date(task.due_date, task.recurrence, local_today()),
-            due_time=task.due_time,
-            priority=task.priority,
-            recurrence=task.recurrence,
-            source=task.source,
-            recurred_from_id=task.id,
-        )
-        db.add(nxt)
+    _sync_column_with_state(db, task)
+    if task.recurrence == "none":
+        return None
+    nxt = Task(
+        organization_id=task.organization_id,
+        created_by_user_id=task.created_by_user_id,
+        assignee_user_id=task.assignee_user_id,
+        lead_id=task.lead_id,
+        title=task.title,
+        description=task.description,
+        due_date=next_due_date(task.due_date, task.recurrence, local_today()),
+        due_time=task.due_time,
+        priority=task.priority,
+        recurrence=task.recurrence,
+        source=task.source,
+        recurred_from_id=task.id,
+        board_id=task.board_id,
+    )
+    if task.board_id is not None:
+        first_open = next((c for c in board_columns(db, task.board_id) if not c.is_done_column), None)
+        nxt.column_id = first_open.id if first_open else None
+        nxt.position = _end_position(db, nxt.column_id)
+    db.add(nxt)
+    return nxt
+
+
+def _apply_column_state(db: Session, task: Task) -> Task | None:
+    """Sütun değişince tamamlanma durumu sütuna uyar ("bitti" sütunu = tamamlandı)."""
+    col = db.get(BoardColumn, task.column_id) if task.column_id else None
+    if col is None:
+        return None
+    if col.is_done_column and task.completed_at is None:
+        return _complete(db, task)
+    if not col.is_done_column and task.completed_at is not None:
+        task.completed_at = None
+    return None
+
+
+def _respond_complete(db: Session, task: Task, nxt: Task | None) -> CompleteOut:
     db.commit()
     db.refresh(task)
     if nxt is not None:
@@ -373,13 +494,40 @@ def complete_task(task_id: int, db: Session = Depends(get_db), user: User = Depe
     return CompleteOut(task=outs[0], next_task=outs[1] if nxt else None)
 
 
+@router.post("/{task_id}/complete", response_model=CompleteOut)
+def complete_task(task_id: int, db: Session = Depends(get_db), user: User = Depends(verify_token)):
+    task = _get_or_404(db, user, task_id)
+    return _respond_complete(db, task, _complete(db, task))
+
+
 @router.post("/{task_id}/reopen", response_model=TaskOut)
 def reopen_task(task_id: int, db: Session = Depends(get_db), user: User = Depends(verify_token)):
     task = _get_or_404(db, user, task_id)
     task.completed_at = None
+    _sync_column_with_state(db, task)
     db.commit()
     db.refresh(task)
     return _outs(db, [task])[0]
+
+
+@router.post("/{task_id}/move", response_model=CompleteOut)
+def move_task(task_id: int, body: MoveIn, db: Session = Depends(get_db), user: User = Depends(verify_token)):
+    """Kartı bir sütuna (aynı ya da başka panoya) ve sıraya taşır; "bitti" sütunu tamamlar."""
+    task = _get_or_404(db, user, task_id)
+    board_id, column_id = _resolve_place(db, user, None, body.column_id)
+    siblings = (
+        db.query(Task)
+        .filter(Task.column_id == column_id, Task.archived_at.is_(None), Task.id != task.id)
+        .order_by(Task.position, Task.id)
+        .all()
+    )
+    index = min(body.position, len(siblings))
+    siblings.insert(index, task)
+    for pos, row in enumerate(siblings):
+        row.position = pos
+    task.board_id, task.column_id = board_id, column_id
+    nxt = _apply_column_state(db, task)
+    return _respond_complete(db, task, nxt)
 
 
 @router.delete("/{task_id}", status_code=204)

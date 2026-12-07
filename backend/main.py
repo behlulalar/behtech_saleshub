@@ -34,6 +34,7 @@ from agent.enrich_router import router as agent_enrich_router
 from intelligence.router import router as intelligence_router
 from message_templates import router as message_templates_router
 from tasks import router as tasks_router
+from boards import router as boards_router
 from intelligence.business_events import LEAD_CREATED, OFFER_SENT, TASK_COMPLETED, emit_business_event, emit_stage_change_if_needed
 from logging_config import log_event, setup_logging
 from app_timezone import local_today
@@ -195,6 +196,7 @@ app.include_router(agent_enrich_router, prefix="/api/agent", tags=["agent"])
 app.include_router(intelligence_router, prefix="/api/intelligence", tags=["intelligence"])
 app.include_router(message_templates_router, prefix="/api/message-templates", tags=["message-templates"])
 app.include_router(tasks_router, prefix="/api/tasks", tags=["tasks"])
+app.include_router(boards_router, prefix="/api/boards", tags=["boards"])
 
 VALID_ICONS = {
     "pen-tool", "sparkles", "scissors", "building-2", "store", "heart",
