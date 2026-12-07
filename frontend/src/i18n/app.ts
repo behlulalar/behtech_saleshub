@@ -222,6 +222,12 @@ export interface AppCopy {
     failed: string;
     leadFollowups: string;
     seeAll: string;
+    summaryTitle: string;
+    recurringTitle: string;
+    recurringEmpty: string;
+    linkedTitle: string;
+    highPriority: string;
+    openTotal: string;
   };
   dashboard: {
     loading: string;
@@ -1090,6 +1096,12 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       failed: 'İşlem yapılamadı, tekrar dene.',
       leadFollowups: 'Müşteri takipleri',
       seeAll: 'Tüm görevler',
+      summaryTitle: 'Özet',
+      recurringTitle: 'Tekrarlayan işler',
+      recurringEmpty: 'Tekrarlayan görev yok. Bir görevi açıp “Tekrar” seçebilirsin.',
+      linkedTitle: 'Müşteriye bağlı',
+      highPriority: 'Yüksek öncelik',
+      openTotal: 'Açık görev',
     },
     dashboard: {
       loading: 'Yükleniyor...',
@@ -1988,6 +2000,12 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       failed: 'Something went wrong, try again.',
       leadFollowups: 'Customer follow-ups',
       seeAll: 'All tasks',
+      summaryTitle: 'Overview',
+      recurringTitle: 'Repeating work',
+      recurringEmpty: 'No repeating tasks. Open a task and pick “Repeat”.',
+      linkedTitle: 'Linked to customers',
+      highPriority: 'High priority',
+      openTotal: 'Open tasks',
     },
     dashboard: {
       loading: 'Loading...',
