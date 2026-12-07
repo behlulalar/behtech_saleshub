@@ -10,7 +10,7 @@ import VerifyEmail from './components/VerifyEmail';
 import CategoryManager from './components/CategoryManager';
 import TagManager from './components/TagManager';
 import CategoryPauseBanner from './components/CategoryPauseBanner';
-import Dashboard from './components/Dashboard';
+import Dashboard, { nextUpCount } from './components/Dashboard';
 import LeadDetail from './components/LeadDetail';
 import LeadForm from './components/LeadForm';
 import LeadTable from './components/LeadTable';
@@ -935,7 +935,7 @@ function AppInner() {
         companyName={userProfile?.company_name}
         userName={userProfile?.display_name || username}
         pendingRequestCount={pendingRequestCount}
-        todayCount={dashboard?.bugunku_gorevler}
+        todayCount={nextUpCount(dashboard)}
         theme={theme}
         onThemeChange={setTheme}
         onLogout={() => handleLogout()}
@@ -1002,6 +1002,7 @@ function AppInner() {
               onAddCategory={() => setShowCategoryManager(true)}
               onEditLead={handleEditFromDashboard}
               onAddTask={handleAddTask}
+              userName={userProfile?.display_name || username}
             />
             </div>
           ) : intelligenceView ? (

@@ -1,6 +1,4 @@
 import {
-  AlertTriangle,
-  BarChart3,
   Calendar,
   CalendarClock,
   CheckCircle,
@@ -13,9 +11,8 @@ import {
   MessageSquareWarning,
   Plus,
   TrendingUp,
-  Users,
 } from '../ui-icons';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { TaskType } from './QuickTaskForm';
 import type { DashboardData, DashboardItem, DashboardTaskItem, ReminderItem, AutomationNotification } from '../types';
 import { useLocale } from '../i18n/locale';
@@ -32,6 +29,41 @@ interface Props {
   hasCategories?: boolean;
   onEditLead: (leadId: number) => void;
   onAddTask: (type?: TaskType, date?: string) => void;
+  userName?: string | null;
+}
+
+/** Şablondaki {anahtar} yerlerine kalın değer koyar: "En acili {name}" → En acili <b>Fatih</b> */
+function fill(template: string, vars: Record<string, string | number>): ReactNode[] {
+  return template.split(/(\{\w+\})/).map((part, index) => {
+    const key = part.match(/^\{(\w+)\}$/)?.[1];
+    if (key && key in vars) {
+      return (
+        <b key={index} className="font-semibold text-surface-900">
+          {vars[key]}
+        </b>
+      );
+    }
+    return part;
+  });
+}
+
+interface NextUpItem {
+  key: string;
+  id: number;
+  name: string;
+  category: string;
+  reason: string;
+  when: string;
+  late: boolean;
+}
+
+/** Menüdeki "Bugün" sayısı: sıradaki işler listesindeki ayrı işletme sayısıyla aynı. */
+export function nextUpCount(data: DashboardData | null): number {
+  if (!data) return 0;
+  const ids = new Set<number>();
+  (data.cevap_bekleyen_liste ?? []).forEach((item) => ids.add(item.id));
+  (data.bugunku_gorevler_liste ?? []).forEach((item) => ids.add(item.id));
+  return ids.size;
 }
 
 const typeColors: Record<string, string> = {
@@ -53,7 +85,9 @@ export default function Dashboard({
   hasCategories = false,
   onEditLead,
   onAddTask,
+  userName,
 }: Props) {
+  const [showAllNext, setShowAllNext] = useState(false);
   const { app, locale } = useLocale();
   const d = app.dashboard;
   const c = app.common;
@@ -113,48 +147,135 @@ export default function Dashboard({
   };
 
   const isEmpty = safeData.toplam_kayit === 0;
-  const summaryCards = [
-    { label: d.totalLeads, value: safeData.toplam_kayit, icon: Users, color: 'text-brand-500 bg-brand-50' },
-    { label: d.activeFollowUp, value: safeData.aktif_takip, icon: BarChart3, color: 'text-amber-600 bg-amber-50' },
-    { label: d.todayTasks, value: safeData.bugunku_gorevler, icon: ClipboardList, color: 'text-rose-600 bg-rose-50' },
-    { label: d.awaitingReply, value: safeData.cevap_bekleyen_sayisi, icon: MessageSquareWarning, color: 'text-orange-600 bg-orange-50' },
-    { label: d.addedThisWeek, value: safeData.bu_hafta_eklenen, icon: TrendingUp, color: 'text-emerald-600 bg-emerald-50' },
+
+  // Sıradaki işler: önce en uzun süredir sessiz olanlar, sonra bugünün planlı işleri
+  const nextUp: NextUpItem[] = [];
+  const seen = new Set<number>();
+  [...safeData.cevap_bekleyen_liste]
+    .sort((a, b) => b.days_waiting - a.days_waiting)
+    .forEach((item) => {
+      if (seen.has(item.id)) return;
+      seen.add(item.id);
+      nextUp.push({
+        key: `r-${item.id}`,
+        id: item.id,
+        name: item.isletme_adi,
+        category: item.category_label,
+        reason: item.detail || d.awaitingCustomers,
+        when: d.silentFor.replace('{days}', String(item.days_waiting)),
+        late: true,
+      });
+    });
+  safeData.bugunku_gorevler_liste.forEach((item, index) => {
+    if (seen.has(item.id)) return;
+    seen.add(item.id);
+    nextUp.push({
+      key: `t-${item.id}-${index}`,
+      id: item.id,
+      name: item.isletme_adi,
+      category: item.category_label,
+      reason: [item.type_label, item.detail].filter(Boolean).join(' · '),
+      when: d.dueToday,
+      late: false,
+    });
+  });
+  const visibleNext = showAllNext ? nextUp : nextUp.slice(0, 5);
+
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? d.greetingMorning : hour < 18 ? d.greetingDay : d.greetingEvening;
+  const firstName = (userName || '').trim().split(/\s+/)[0];
+  const mostUrgent = [...safeData.cevap_bekleyen_liste].sort((a, b) => b.days_waiting - a.days_waiting)[0];
+
+  const weekLines = [
+    { label: d.totalLeads, value: safeData.toplam_kayit },
+    { label: d.activeFollowUp, value: safeData.aktif_takip },
+    { label: d.addedThisWeek, value: safeData.bu_hafta_eklenen },
+    { label: d.awaitingReply, value: safeData.cevap_bekleyen_sayisi },
   ];
 
   return (
     <div className="min-w-0 space-y-6 max-lg:space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <p className="eyebrow">{new Date().toLocaleDateString(locale === 'tr' ? 'tr-TR' : 'en-US', { day: 'numeric', month: 'long', weekday: 'long' })}</p>
-        <button onClick={() => onAddTask('gorusme', today)} className="btn-primary w-full justify-center sm:w-auto">
-          <Plus size={16} />
-          {c.addTask}
-        </button>
-      </div>
+      <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-10">
+        <div className="min-w-0">
+          <p className="eyebrow">
+            {new Date().toLocaleDateString(locale === 'tr' ? 'tr-TR' : 'en-US', { day: 'numeric', month: 'long', weekday: 'long' })}
+          </p>
+          <h2 className="mt-2 text-3xl font-bold leading-[1.05] tracking-[-0.04em] text-surface-900 lg:text-[40px]">
+            {firstName ? `${greeting} ${firstName}.` : `${greeting}.`}
+          </h2>
+          <p className="mt-3 max-w-2xl text-base leading-relaxed text-surface-800/75 lg:text-lg">
+            {nextUp.length > 0
+              ? fill(d.sentenceTasks, { count: nextUp.length })
+              : d.sentenceNoTasks}{' '}
+            {mostUrgent
+              ? fill(d.sentenceUrgent, { name: mostUrgent.isletme_adi, days: mostUrgent.days_waiting })
+              : null}
+          </p>
 
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-5 lg:gap-6">
-        {summaryCards.map((card) => (
-          <div key={card.label} className="border-t-2 border-brand-500/70 pt-3">
-            <p className="text-[11px] text-surface-800/60 lg:text-xs">{card.label}</p>
-            <p className="kpi-number mt-1 text-2xl font-bold leading-none lg:text-4xl">{card.value}</p>
-          </div>
-        ))}
-      </div>
-
-      {safeData.cevap_bekleyen_sayisi > 0 && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-orange-200 bg-orange-50 px-3 py-3 lg:gap-3 lg:px-4 lg:py-4">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-600 lg:h-10 lg:w-10">
-            <AlertTriangle size={18} />
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-orange-900 lg:text-base">
-              {d.noReplyAlert
-                .replace('{count}', String(safeData.cevap_bekleyen_sayisi))
-                .replace('{days}', String(safeData.cevap_bekleyen_gun))}
-            </p>
-            <p className="mt-1 text-xs text-orange-800/80 lg:text-sm">{d.noReplyHint}</p>
+          <div className="mt-6">
+            <div className="flex items-baseline gap-2 border-b border-surface-900 pb-1.5">
+              <h3 className="eyebrow">{d.nextUpTitle}</h3>
+              <span className="ml-auto font-mono text-xs text-surface-500">{nextUp.length}</span>
+            </div>
+            {nextUp.length === 0 ? (
+              <p className="py-5 text-sm text-surface-800/60">{d.nextUpEmpty}</p>
+            ) : (
+              <ul>
+                {visibleNext.map((item, index) => (
+                  <li key={item.key} className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-center gap-3 border-b border-surface-200 py-3">
+                    <span className="font-mono text-xs text-surface-500">{String(index + 1).padStart(2, '0')}</span>
+                    <div className="min-w-0">
+                      <p className="truncate text-[15px] font-semibold text-surface-900">{item.name}</p>
+                      <p className="truncate text-[13px] text-surface-800/65">
+                        {item.reason}
+                        {item.category ? ` · ${item.category}` : ''}
+                        {' · '}
+                        <span className={`font-mono text-xs ${item.late ? 'text-red-700' : 'text-surface-500'}`}>{item.when}</span>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onEditLead(item.id)}
+                      className={index === 0 ? 'btn-primary px-3 py-1.5 text-sm' : 'btn-secondary px-3 py-1.5 text-sm'}
+                    >
+                      {d.openLead}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {nextUp.length > 5 ? (
+              <button
+                type="button"
+                onClick={() => setShowAllNext((v) => !v)}
+                className="py-3 text-sm text-surface-800/70 hover:text-surface-900"
+              >
+                {showAllNext ? d.nextUpLess : `${d.nextUpMore.replace('{count}', String(nextUp.length - 5))} →`}
+              </button>
+            ) : null}
           </div>
         </div>
-      )}
+
+        <aside className="space-y-5">
+          <div className="border-t border-surface-900 pt-1.5">
+            <h3 className="eyebrow">{d.thisWeekTitle}</h3>
+            {weekLines.map((line) => (
+              <div key={line.label} className="flex items-baseline justify-between border-b border-dashed border-surface-300 py-2 text-sm text-surface-800/75">
+                {line.label}
+                <span className="kpi-number text-lg">{line.value}</span>
+              </div>
+            ))}
+          </div>
+          <button onClick={() => onAddTask('gorusme', today)} className="btn-secondary w-full justify-center">
+            <Plus size={16} />
+            {c.addTask}
+          </button>
+        </aside>
+      </section>
+
+      <div className="flex items-baseline gap-2 border-b border-surface-200 pb-1.5 pt-2">
+        <h3 className="eyebrow">{d.detailsTitle}</h3>
+      </div>
 
       {isEmpty && (
         <div className="card flex flex-col items-center justify-center gap-3 px-4 py-6 text-center sm:flex-row sm:justify-between sm:text-left">
