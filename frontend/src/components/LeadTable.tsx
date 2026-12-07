@@ -648,13 +648,6 @@ export default function LeadTable({
         ) : (
           leads.map((lead) => {
             const instagramUrl = lead.instagram ? toInstagramUrl(lead.instagram) : null;
-            const initials = lead.isletme_adi
-              .split(/\s+/)
-              .filter(Boolean)
-              .slice(0, 2)
-              .map((word) => word[0])
-              .join('')
-              .toLocaleUpperCase('tr-TR');
 
             return (
               <div
@@ -666,7 +659,6 @@ export default function LeadTable({
               >
                 {selectable ? <div>{selectBox(lead)}</div> : null}
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="lead-avatar">{initials}</div>
                   <div className="min-w-0">
                     <p className="truncate text-[15px] font-semibold text-surface-900" title={lead.isletme_adi}>
                       {lead.isletme_adi}
