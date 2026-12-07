@@ -1,6 +1,6 @@
 # Çalışma Alanı ve Kişiselleştirme — Tasarım Belgesi
 
-> Durum: K1 (görevler + Bugün) arka uç ve arayüzüyle canlıda. Sıradaki: K2 panolar. Son güncelleme: 2026-12-07
+> Durum: K1 (görevler + Bugün) ve K2 (panolar) canlıda. Sıradaki: K3 durum akışı. Son güncelleme: 2026-12-07
 > İlgili: [docs/ai/ASISTAN-VE-AJANLAR.md](../ai/ASISTAN-VE-AJANLAR.md), [docs/ai/AJAN-EKIBI-TASARIM.md](../ai/AJAN-EKIBI-TASARIM.md)
 
 ## 1. Amaç
@@ -152,6 +152,26 @@ bir süre kullanılıp bir sonrakine geçilir.
 - Hızlı ekleme: yaz + Enter; tarih kısayolları Bugün / Yarın / Tarihsiz / tarih seç.
 - Satır: yuvarlak tamamla kutusu (yüksek öncelikte kırmızı), başlığa tıklayınca satır içi düzenleme
   (not, tarih, saat, öncelik, tekrar, kaldır). Kod: `frontend/src/components/tasks/`.
+
+### K2 panolar — yapılanlar (2026-12-07)
+
+- Tablolar `boards`, `board_columns`; `tasks` tablosuna `board_id`, `column_id`, `position` eklendi
+  (`migrate_auth.run_migrations`, yalnızca ek sütun; mevcut görevler panosuz kalır).
+- Kurallar (kodda): kişisel pano yalnızca sahibine görünür (şirket sahibi dahil kimse göremez); ekip panosunu
+  yalnızca şirket sahibi açar ve sütunlarını yönetir, kuruluştaki herkes görür, kart ekler, taşır ve atar.
+  Ekip panosundaki kart kuruluştaki herkese görünür.
+- "Bitti" sütunu = tamamlandı: karta bırakmak tamamlar, geri çekmek yeniden açar; listede tamamlanan kart
+  panoda "Bitti"ye geçer. Tekrarlayan kartın sonraki kopyası aynı panonun ilk açık sütununa gelir.
+- Pano silinmez, arşivlenir; kartları panosuz görev olarak Liste'de kalır. Sütun yalnızca boşsa silinir;
+  yeni açık sütun "Bitti"nin önüne eklenir. Bitti sütununda son 30 kart gösterilir.
+- Uç noktalar (`backend/boards.py`, önek `/api/boards`): liste, oluştur (varsayılan sütunlar Yapılacak /
+  Yapılıyor / Bitti), detay (kartlar + üyeler), yeniden adlandır, arşivle, sütun ekle/değiştir/sil;
+  `POST /api/tasks/{id}/move` (sütun + sıra).
+- Arayüz: Görevler sayfasında sekmeler (Liste · panolar · + Yeni pano). Pano ekranı ekrana yayılır; kartlar
+  sürükle-bırak ile taşınır (bırakılacak yer çizgiyle gösterilir), karta tıklayınca pencere açılır (tarih,
+  öncelik, tekrar, atanan, sütun). Dokunmatik ekranda sürükleme yerine penceredeki "Sütun" seçimi kullanılır.
+  Görevler sayfası Liste görünümünde de ekrana yayılır (sağda özet ve tekrarlayan işler).
+- Testler: `backend/tests/test_tasks.py` (14 test; 5'i pano).
 
 ## 9. Riskler ve önlemler
 
