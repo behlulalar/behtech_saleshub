@@ -1,6 +1,6 @@
 # Çalışma Alanı ve Kişiselleştirme — Tasarım Belgesi
 
-> Durum: K1 arka ucu yapıldı (arayüz, yeni görsel dil main'e girince). Son güncelleme: 2026-12-07
+> Durum: K1 (görevler + Bugün) arka uç ve arayüzüyle canlıda. Sıradaki: K2 panolar. Son güncelleme: 2026-12-07
 > İlgili: [docs/ai/ASISTAN-VE-AJANLAR.md](../ai/ASISTAN-VE-AJANLAR.md), [docs/ai/AJAN-EKIBI-TASARIM.md](../ai/AJAN-EKIBI-TASARIM.md)
 
 ## 1. Amaç
@@ -142,6 +142,16 @@ bir süre kullanılıp bir sonrakine geçilir.
   Varsayılan kararlar (§11 cevaplanana kadar): kişisel görevi sahip görmez, atama ekip içinde serbest,
   tekrarlama K1'de var, bildirim yalnızca sabah e-postası.
 - Testler: `backend/tests/test_tasks.py` (9 test).
+
+### K1 arayüzü — yapılanlar (2026-12-07)
+
+- Menüde **Görevler** (herkese açık; personel de kullanır). Açık / Tamamlanan sekmeleri; açık görevler
+  Gecikmiş · Bugün · Yarın · Önümüzdeki 7 gün · Daha sonra · Tarihsiz gruplarında.
+- **Bugün** ekranında "Yapılacaklarım": gecikmiş + bugünkü görevler, hızlı ekleme; üstteki cümle görevleri de sayar.
+- **Müşteri detayında** Görevler sekmesi: o müşteriye bağlı görevler ve hızlı ekleme.
+- Hızlı ekleme: yaz + Enter; tarih kısayolları Bugün / Yarın / Tarihsiz / tarih seç.
+- Satır: yuvarlak tamamla kutusu (yüksek öncelikte kırmızı), başlığa tıklayınca satır içi düzenleme
+  (not, tarih, saat, öncelik, tekrar, kaldır). Kod: `frontend/src/components/tasks/`.
 
 ## 9. Riskler ve önlemler
 

@@ -17,6 +17,7 @@ import type { TaskType } from './QuickTaskForm';
 import type { DashboardData, DashboardItem, DashboardTaskItem, ReminderItem, AutomationNotification } from '../types';
 import { useLocale } from '../i18n/locale';
 import StatusBadge from './StatusBadge';
+import TodayTasks from './tasks/TodayTasks';
 import { readDashboardSectionOpen, writeDashboardSectionOpen } from '../utils/dashboardSectionPrefs';
 
 interface Props {
@@ -29,6 +30,7 @@ interface Props {
   hasCategories?: boolean;
   onEditLead: (leadId: number) => void;
   onAddTask: (type?: TaskType, date?: string) => void;
+  onSeeAllTasks?: () => void;
   userName?: string | null;
 }
 
@@ -85,9 +87,11 @@ export default function Dashboard({
   hasCategories = false,
   onEditLead,
   onAddTask,
+  onSeeAllTasks,
   userName,
 }: Props) {
   const [showAllNext, setShowAllNext] = useState(false);
+  const [todoCount, setTodoCount] = useState(0);
   const { app, locale } = useLocale();
   const d = app.dashboard;
   const c = app.common;
@@ -204,8 +208,8 @@ export default function Dashboard({
             {firstName ? `${greeting} ${firstName}.` : `${greeting}.`}
           </h2>
           <p className="mt-3 max-w-2xl text-base leading-relaxed text-surface-800/75 lg:text-lg">
-            {nextUp.length > 0
-              ? fill(d.sentenceTasks, { count: nextUp.length })
+            {nextUp.length + todoCount > 0
+              ? fill(d.sentenceTasks, { count: nextUp.length + todoCount })
               : d.sentenceNoTasks}{' '}
             {mostUrgent
               ? fill(d.sentenceUrgent, { name: mostUrgent.isletme_adi, days: mostUrgent.days_waiting })
@@ -254,6 +258,8 @@ export default function Dashboard({
               </button>
             ) : null}
           </div>
+
+          <TodayTasks onOpenLead={onEditLead} onSeeAll={onSeeAllTasks} onCount={setTodoCount} />
         </div>
 
         <aside className="space-y-5">

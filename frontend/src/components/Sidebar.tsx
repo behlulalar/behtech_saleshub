@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   Plus,
   Calendar,
+  CheckCircle,
   BarChart3,
   ChevronDown,
   ChevronsLeft,
@@ -160,6 +161,7 @@ interface Props {
   onSelectDashboard: () => void;
   onSelectLeadDiscovery?: () => void;
   onSelectRequests: () => void;
+  onSelectTasks?: () => void;
   onSelectAnalytics: (view: AnalyticsView) => void;
   onSelectIntelligence: (view: IntelligenceView) => void;
   onSelect: (id: string) => void;
@@ -203,6 +205,7 @@ function SidebarPanel({
   onSelectDashboard,
   onSelectLeadDiscovery,
   onSelectRequests,
+  onSelectTasks,
   onSelectAnalytics,
   onSelectIntelligence,
   onSelect,
@@ -278,6 +281,14 @@ function SidebarPanel({
             onClick={go(onSelectRequests)}
           />
         )}
+        {onSelectTasks ? (
+          <NavItem
+            active={active === 'gorevler'}
+            icon={<CheckCircle size={iconSize} />}
+            label={app.sidebar.tasks}
+            onClick={go(onSelectTasks)}
+          />
+        ) : null}
 
         <SidebarCollapsibleSection
           sectionId="categories"

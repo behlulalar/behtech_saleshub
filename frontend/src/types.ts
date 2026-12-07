@@ -1539,3 +1539,51 @@ export interface CustomMessageTemplate {
   body: string;
   updated_at: string;
 }
+
+// --- Görevler (çalışma alanı K1) ---
+export type TaskPriority = 'dusuk' | 'orta' | 'yuksek';
+export type TaskRecurrence = 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly';
+
+export interface TaskItem {
+  id: number;
+  title: string;
+  description: string;
+  due_date: string | null;
+  due_time: string;
+  priority: TaskPriority;
+  recurrence: TaskRecurrence;
+  source: string;
+  assignee_user_id: number;
+  created_by_user_id: number;
+  lead_id: number | null;
+  lead_name: string | null;
+  completed: boolean;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TaskCreateData {
+  title: string;
+  description?: string;
+  due_date?: string | null;
+  due_time?: string;
+  priority?: TaskPriority;
+  recurrence?: TaskRecurrence;
+  assignee_user_id?: number;
+  lead_id?: number;
+}
+
+export interface TaskUpdateData extends Partial<TaskCreateData> {
+  clear_due_date?: boolean;
+  clear_lead?: boolean;
+}
+
+export interface TasksTodayResponse {
+  date: string;
+  overdue: TaskItem[];
+  today: TaskItem[];
+  tomorrow: TaskItem[];
+  lead_followups_today: DashboardTaskItem[];
+  lead_followups_tomorrow: DashboardTaskItem[];
+}

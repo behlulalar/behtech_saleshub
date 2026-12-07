@@ -4,6 +4,7 @@ import type { LandingLocale } from './landing';
 export interface AppCopy {
   sidebar: {
     dashboard: string;
+    tasks: string;
     revenue: string;
     requests: string;
     myRequests: string;
@@ -77,6 +78,7 @@ export interface AppCopy {
   };
   views: {
     dashboard: { title: string; description: string };
+    tasks: { title: string; description: string };
     revenue: { title: string; description: string };
     reports: { title: string; description: string };
     requests: { title: string; description: string };
@@ -177,6 +179,49 @@ export interface AppCopy {
     bulkApply: string;
     bulkClear: string;
     bulkFailed: string;
+  };
+  tasks: {
+    myTasks: string;
+    allTasks: string;
+    addPlaceholder: string;
+    add: string;
+    dueToday: string;
+    dueTomorrow: string;
+    noDate: string;
+    pickDate: string;
+    overdue: string;
+    today: string;
+    tomorrow: string;
+    thisWeek: string;
+    later: string;
+    noDateGroup: string;
+    open: string;
+    done: string;
+    empty: string;
+    emptyToday: string;
+    emptyDone: string;
+    emptyLead: string;
+    lateDays: string;
+    title: string;
+    notes: string;
+    notesPlaceholder: string;
+    date: string;
+    time: string;
+    priority: string;
+    priorities: Record<'dusuk' | 'orta' | 'yuksek', string>;
+    repeat: string;
+    recurrences: Record<'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly', string>;
+    lead: string;
+    save: string;
+    cancel: string;
+    remove: string;
+    removeConfirm: string;
+    markDone: string;
+    markOpen: string;
+    nextCreated: string;
+    failed: string;
+    leadFollowups: string;
+    seeAll: string;
   };
   dashboard: {
     loading: string;
@@ -732,6 +777,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
   tr: {
     sidebar: {
       dashboard: 'Bugün',
+      tasks: 'Görevler',
       revenue: 'Gelir',
       requests: 'Talepler',
       myRequests: 'Taleplerim',
@@ -826,6 +872,10 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       dashboard: {
         title: 'Bugün',
         description: 'Sıradaki işlerin ve haftanın rakamları',
+      },
+      tasks: {
+        title: 'Görevler',
+        description: 'Kendi yapılacakların; tekrarlayan işler ve müşteriye bağlı görevler',
       },
       revenue: {
         title: 'Rakamlar',
@@ -997,6 +1047,49 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       bulkApply: 'Uygula',
       bulkClear: 'Seçimi temizle',
       bulkFailed: 'Toplu güncelleme yapılamadı.',
+    },
+    tasks: {
+      myTasks: 'Yapılacaklarım',
+      allTasks: 'Tüm görevler',
+      addPlaceholder: 'Yeni görev yaz, Enter’a bas',
+      add: 'Ekle',
+      dueToday: 'Bugün',
+      dueTomorrow: 'Yarın',
+      noDate: 'Tarihsiz',
+      pickDate: 'Tarih seç',
+      overdue: 'Gecikmiş',
+      today: 'Bugün',
+      tomorrow: 'Yarın',
+      thisWeek: 'Önümüzdeki 7 gün',
+      later: 'Daha sonra',
+      noDateGroup: 'Tarihsiz',
+      open: 'Açık',
+      done: 'Tamamlanan',
+      empty: 'Açık görevin yok. Yukarıya yazıp Enter’a basarak ekleyebilirsin.',
+      emptyToday: 'Bugün için görev yok.',
+      emptyDone: 'Henüz tamamlanan görev yok.',
+      emptyLead: 'Bu müşteriyle ilgili görev yok.',
+      lateDays: '{days} gün gecikti',
+      title: 'Başlık',
+      notes: 'Not',
+      notesPlaceholder: 'Ayrıntı ekle (isteğe bağlı)',
+      date: 'Tarih',
+      time: 'Saat',
+      priority: 'Öncelik',
+      priorities: { dusuk: 'Düşük', orta: 'Orta', yuksek: 'Yüksek' },
+      repeat: 'Tekrar',
+      recurrences: { none: 'Tekrar yok', daily: 'Her gün', weekdays: 'Hafta içi her gün', weekly: 'Her hafta', monthly: 'Her ay' },
+      lead: 'Müşteri',
+      save: 'Kaydet',
+      cancel: 'Vazgeç',
+      remove: 'Kaldır',
+      removeConfirm: 'Bu görev kaldırılsın mı?',
+      markDone: 'Tamamlandı olarak işaretle',
+      markOpen: 'Yeniden aç',
+      nextCreated: 'Sonraki tekrar: {date}',
+      failed: 'İşlem yapılamadı, tekrar dene.',
+      leadFollowups: 'Müşteri takipleri',
+      seeAll: 'Tüm görevler',
     },
     dashboard: {
       loading: 'Yükleniyor...',
@@ -1582,6 +1675,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
   en: {
     sidebar: {
       dashboard: 'Today',
+      tasks: 'Tasks',
       revenue: 'Revenue',
       requests: 'Requests',
       myRequests: 'My Requests',
@@ -1676,6 +1770,10 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       dashboard: {
         title: 'Today',
         description: 'What to do next and this week in numbers',
+      },
+      tasks: {
+        title: 'Tasks',
+        description: 'Your own to-dos, repeating work and customer-linked tasks',
       },
       revenue: {
         title: 'Numbers',
@@ -1847,6 +1945,49 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       bulkApply: 'Apply',
       bulkClear: 'Clear selection',
       bulkFailed: 'Bulk update failed.',
+    },
+    tasks: {
+      myTasks: 'My to-dos',
+      allTasks: 'All tasks',
+      addPlaceholder: 'Type a new task, press Enter',
+      add: 'Add',
+      dueToday: 'Today',
+      dueTomorrow: 'Tomorrow',
+      noDate: 'No date',
+      pickDate: 'Pick a date',
+      overdue: 'Overdue',
+      today: 'Today',
+      tomorrow: 'Tomorrow',
+      thisWeek: 'Next 7 days',
+      later: 'Later',
+      noDateGroup: 'No date',
+      open: 'Open',
+      done: 'Done',
+      empty: 'No open tasks. Type above and press Enter to add one.',
+      emptyToday: 'Nothing due today.',
+      emptyDone: 'No completed tasks yet.',
+      emptyLead: 'No tasks for this customer.',
+      lateDays: '{days} days late',
+      title: 'Title',
+      notes: 'Notes',
+      notesPlaceholder: 'Add details (optional)',
+      date: 'Date',
+      time: 'Time',
+      priority: 'Priority',
+      priorities: { dusuk: 'Low', orta: 'Medium', yuksek: 'High' },
+      repeat: 'Repeat',
+      recurrences: { none: 'Does not repeat', daily: 'Every day', weekdays: 'Every weekday', weekly: 'Every week', monthly: 'Every month' },
+      lead: 'Customer',
+      save: 'Save',
+      cancel: 'Cancel',
+      remove: 'Remove',
+      removeConfirm: 'Remove this task?',
+      markDone: 'Mark as done',
+      markOpen: 'Reopen',
+      nextCreated: 'Next repeat: {date}',
+      failed: 'Something went wrong, try again.',
+      leadFollowups: 'Customer follow-ups',
+      seeAll: 'All tasks',
     },
     dashboard: {
       loading: 'Loading...',
