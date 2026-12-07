@@ -33,6 +33,7 @@ TOOL_STATUS_LABELS = {
     "count_leads": "Lead'ler sayılıyor…",
     "sales_summary": "Gelir hesaplanıyor…",
     "count_activities": "Aktiviteler sayılıyor…",
+    "list_tasks": "Görevlere bakılıyor…",
 }
 
 SYSTEM_TOOLS = """Sen BehTech Sales Hub satış asistanısın. Yalnızca READ-ONLY CRM araçlarını kullanırsın.
@@ -58,6 +59,9 @@ Hangi araç:
 - Ne kadar kazandık / gelir / ciro → sales_summary; tek işletme için business_name ver, dönem için year/month.
 - Geçen ay / bu hafta kaç demo, mesaj, teklif, görüşme → count_activities (tarih aralığını bugüne göre hesapla).
 - Tek işletmenin teklifi → search_leads → get_lead_offer. "Neden kapanmadı?" → get_lead + get_lead_activities.
+- Görevler / yapılacaklar ("bugün ne işim var", "geciken görevler", "X ile ilgili görev") → list_tasks
+  (view: today = bugün ve gecikenler, overdue, week, open, done). "Bugün ne yapmalıyım" sorusunda satış özetine
+  ek olarak list_tasks view=today çağır ve kendi görevlerini de söyle.
 - Risk / sorun → get_diagnoses (± get_diagnosis). Genel satış metrikleri → get_sales_metrics.
 - "Bugün ne yapmalıyım", "neye odaklanmalıyım", "satışa en yakın fırsatlar" → önce get_daily_sales_brief.
   Cevap: 3-5 işletme, her biri için kısa sebep (kaç gündür sessiz, bekleyen teklif, teşhis) ve öneri; sonra 1-2 cümle genel durum.
@@ -188,6 +192,7 @@ def _execute_bound_tool(
     name: str,
     args: dict,
     entity_ctx: dict[str, Any] | None,
+    viewer_user_id: int | None = None,
 ) -> tuple[str, dict, dict]:
     """Sanitize/rewrite args, execute tool, optionally refresh active entity."""
     from ai.entity_continuity import (
@@ -206,7 +211,7 @@ def _execute_bound_tool(
         bind_for_tools=bind,
         user_message=user_message,
     )
-    result = execute_crm_tool(db, org_id, name2, args2)
+    result = execute_crm_tool(db, org_id, name2, args2, viewer_user_id=viewer_user_id)
     if entity_ctx is not None:
         refreshed = entity_from_tool_result(db, org_id, tool_name=name2, result=result)
         if refreshed is not None:
@@ -222,6 +227,7 @@ def run_tool_loop(
     messages: list[dict],
     run: AiRun | None = None,
     entity_ctx: dict[str, Any] | None = None,
+    viewer_user_id: int | None = None,
 ) -> tuple[str, dict, list[dict]]:
     """Returns (reply, usage_totals, tool_trace)."""
     from ai.entity_continuity import is_pending_offers_portfolio_intent
@@ -271,7 +277,7 @@ def run_tool_loop(
             args = _parse_tool_args(str(fn.get("arguments") or "{}"))
             started = time.perf_counter()
             name2, _args2, result = _execute_bound_tool(
-                db, org_id, name=name, args=args, entity_ctx=entity_ctx
+                db, org_id, name=name, args=args, entity_ctx=entity_ctx, viewer_user_id=viewer_user_id
             )
             tools_called.add(name2)
             duration_ms = int((time.perf_counter() - started) * 1000)
@@ -322,6 +328,7 @@ def iter_tool_aware_chat_events(
     messages: list[dict],
     run: AiRun,
     entity_ctx: dict[str, Any] | None = None,
+    viewer_user_id: int | None = None,
 ) -> Iterator[dict[str, Any]]:
     """Yield tool_start / tool_done / delta events; ends with _internal_done."""
     from ai.entity_continuity import is_pending_offers_portfolio_intent
@@ -374,7 +381,7 @@ def iter_tool_aware_chat_events(
             }
             started = time.perf_counter()
             name2, _args2, result = _execute_bound_tool(
-                db, org_id, name=name, args=args, entity_ctx=entity_ctx
+                db, org_id, name=name, args=args, entity_ctx=entity_ctx, viewer_user_id=viewer_user_id
             )
             tools_called.add(name2)
             duration_ms = int((time.perf_counter() - started) * 1000)
