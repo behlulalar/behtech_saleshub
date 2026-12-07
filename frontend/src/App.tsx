@@ -1019,7 +1019,7 @@ function AppInner() {
             </div>
           ) : isTasks ? (
             <div className="mobile-scroll-pane h-full lg:overflow-y-auto">
-              <TasksPage onOpenLead={handleEditFromDashboard} />
+              <TasksPage onOpenLead={handleEditFromDashboard} canCreateTeamBoard={isOwner && isCompanyAccount} />
             </div>
           ) : intelligenceView ? (
             intelligenceView === 'intel-assistant' ? (
