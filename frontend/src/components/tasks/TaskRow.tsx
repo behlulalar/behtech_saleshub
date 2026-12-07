@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { Check, Loader2, RefreshCw, Trash2 } from '../../ui-icons';
 import { api } from '../../api';
 import { useLocale } from '../../i18n/locale';
-import type { TaskItem, TaskPriority, TaskRecurrence } from '../../types';
+import type { BoardColumnItem, BoardMember, TaskItem, TaskPriority, TaskRecurrence } from '../../types';
 import { dayDiff, localISO, shortDate } from './taskDates';
 
 const PRIORITIES: TaskPriority[] = ['dusuk', 'orta', 'yuksek'];
@@ -18,17 +18,33 @@ export default function TaskRow({
   onChanged,
   onOpenLead,
   hideLead = false,
+  initialEditing = false,
+  members,
+  columns,
+  onCloseEditor,
 }: {
   task: TaskItem;
   /** Görev değişti (tamamlandı, düzenlendi, kaldırıldı); liste yeniden yüklenir. */
   onChanged: () => void;
   onOpenLead?: (leadId: number) => void;
   hideLead?: boolean;
+  /** Pano kartından açılınca düzenleyici açık başlar. */
+  initialEditing?: boolean;
+  /** Ekip panosunda atanabilecek kişiler. */
+  members?: BoardMember[];
+  /** Panodaki sütunlar (kartı başka sütuna taşımak için; dokunmatik ekranda sürüklemenin yerine). */
+  columns?: BoardColumnItem[];
+  /** Düzenleyici kapanınca (kaydet / vazgeç). */
+  onCloseEditor?: () => void;
 }) {
   const { app, locale } = useLocale();
   const t = app.tasks;
   const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditingState] = useState(initialEditing);
+  const setEditing = (value: boolean) => {
+    setEditingState(value);
+    if (!value) onCloseEditor?.();
+  };
   const [err, setErr] = useState('');
   const [note, setNote] = useState('');
   const [draft, setDraft] = useState({
@@ -38,6 +54,8 @@ export default function TaskRow({
     due_time: task.due_time,
     priority: task.priority,
     recurrence: task.recurrence,
+    assignee_user_id: task.assignee_user_id,
+    column_id: task.column_id,
   });
 
   const today = localISO();
@@ -83,6 +101,8 @@ export default function TaskRow({
         due_time: draft.due_date ? draft.due_time : '',
         priority: draft.priority,
         recurrence: draft.recurrence,
+        ...(members && draft.assignee_user_id !== task.assignee_user_id ? { assignee_user_id: draft.assignee_user_id } : {}),
+        ...(columns && draft.column_id && draft.column_id !== task.column_id ? { column_id: draft.column_id } : {}),
         ...(draft.due_date ? { due_date: draft.due_date } : { clear_due_date: true }),
       });
       setEditing(false);
@@ -217,6 +237,42 @@ export default function TaskRow({
                   </select>
                 </label>
               </div>
+              {members || columns ? (
+                <div className="grid grid-cols-2 gap-2">
+                  {members ? (
+                    <label className="text-xs text-surface-800/60">
+                      {t.assignee}
+                      <select
+                        value={draft.assignee_user_id}
+                        onChange={(e) => setDraft({ ...draft, assignee_user_id: Number(e.target.value) })}
+                        className="input-field mt-1 text-sm"
+                      >
+                        {members.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
+                  {columns ? (
+                    <label className="text-xs text-surface-800/60">
+                      {t.column}
+                      <select
+                        value={draft.column_id ?? ''}
+                        onChange={(e) => setDraft({ ...draft, column_id: Number(e.target.value) })}
+                        className="input-field mt-1 text-sm"
+                      >
+                        {columns.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
+                </div>
+              ) : null}
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" onClick={() => void save()} disabled={busy} className="btn-primary px-3 py-1.5 text-sm">
                   {t.save}
