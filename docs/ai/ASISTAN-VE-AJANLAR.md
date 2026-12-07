@@ -215,6 +215,7 @@ venv/bin/python -m ai.eval.run_assistant_eval \
 | 2026-12-07 (#27) | Varsayılan model Ultra → **3.5 Super** | Asistan ort. 10.6 → 6.7 sn (doğruluk aynı, hata 0); ajan 8.6 → 1.5 sn |
 | 2026-12-07 (#27) | Ajanda düşünme kapalı, asistanda açık (ayrı ayarlar) | Ajan: yanlış işletme seçimi 2/26 → 0/26 |
 | 2026-12-07 | OpenAI'ın kendiliğinden devreye girmesine yol açan 4 durum kapatıldı: varsayılan `AI_PROVIDER` openai → nvidia; NVIDIA yoksa OpenAI/Azure'a sessiz geçiş kaldırıldı (asistan ve arka plan); ayar okunamayınca son seçim korunuyor; test aracının varsayılanı yalnızca NVIDIA | Ücretli API ancak sahip açıkça seçince çağrılır; sabah e-postası her zaman NVIDIA |
+| 2026-12-07 | Arayüzde yer değişikliği: "Intelligence" menüsü kalktı. Sohbet, Neler aksıyor (teşhisler), Önerilen işler (aksiyonlar), Şirket özeti ve Araştırmacı (ajan) artık **Asistan** sayfasında sekme; "Yapay zekâ bağlantısı" (AI kullanımı) **Ayarlar** altında. Davranış değişmedi | Yalnızca menü ve başlıklar |
 
 ## 8. Model karşılaştırmaları
 
