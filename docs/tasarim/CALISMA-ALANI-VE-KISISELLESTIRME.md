@@ -1,6 +1,6 @@
 # Çalışma Alanı ve Kişiselleştirme — Tasarım Belgesi
 
-> Durum: taslak, sahibin cevapları bekleniyor (§11). Son güncelleme: 2026-12-07
+> Durum: K1 arka ucu yapıldı (arayüz, yeni görsel dil main'e girince). Son güncelleme: 2026-12-07
 > İlgili: [docs/ai/ASISTAN-VE-AJANLAR.md](../ai/ASISTAN-VE-AJANLAR.md), [docs/ai/AJAN-EKIBI-TASARIM.md](../ai/AJAN-EKIBI-TASARIM.md)
 
 ## 1. Amaç
@@ -126,6 +126,22 @@ Bu bölüm yapıldığında [ASISTAN-VE-AJANLAR.md](../ai/ASISTAN-VE-AJANLAR.md)
 
 Her kademe: göç (migration) → arka uç + testler → arayüz → belge, ayrı commit'ler; canlıya alındıktan sonra
 bir süre kullanılıp bir sonrakine geçilir.
+
+### K1 arka ucu — yapılanlar (2026-12-07)
+
+- Tablo `tasks` (uygulama açılışında `create_all` ile oluşur; mevcut tablolara dokunulmaz).
+  Kontrol listesi ve etiketler K2'ye bırakıldı.
+- Uç noktalar (`backend/tasks.py`, önek `/api/tasks`):
+  `GET ""` (view=open|done|all, lead_id) · `GET /today` · `POST ""` · `GET/PATCH/DELETE /{id}` (DELETE = arşiv) ·
+  `POST /{id}/complete` (tekrarlayansa sonraki kopyayı açar; ikinci tıklama kopya açmaz) · `POST /{id}/reopen`.
+- Görünürlük: oluşturan + atanan. Atama yalnızca aynı kuruluşa; lead bağlantısı yalnızca kuruluşun lead'ine.
+- Tekrarlama: daily, weekdays, weekly, monthly (ay sonu taşması kırpılır: 31 Ocak → 28 Şubat).
+  Geciken görev tamamlanınca sonraki tarih bugüne sarar; geçmiş günler için yığın oluşmaz.
+- Bugün: gecikmiş / bugün / yarın görevleri + CRM lead takipleri (bugün ve yarın) tek yanıtta.
+- Sabah e-postası: "Yapılacakların (N, M gecikmiş)" bölümü; hata olursa bölüm atlanır, e-posta yine gider.
+  Varsayılan kararlar (§11 cevaplanana kadar): kişisel görevi sahip görmez, atama ekip içinde serbest,
+  tekrarlama K1'de var, bildirim yalnızca sabah e-postası.
+- Testler: `backend/tests/test_tasks.py` (9 test).
 
 ## 9. Riskler ve önlemler
 
