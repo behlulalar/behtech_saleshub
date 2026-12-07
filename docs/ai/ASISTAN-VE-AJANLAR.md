@@ -324,3 +324,4 @@ onayıyla yapılır.
 - [x] Ajan ekibi ayrıntılı tasarım taslağı (2026-12-07) — sahibin açık sorulara cevabı bekleniyor
 - [ ] Aylık AI kotası (400k) yetmezse artırma
 - [ ] Teşhis yorumu (OpenAI) canlıda kapalı: kritik iş olarak açılsın mı, sahibin kararı bekleniyor
+- [ ] Görevler/panolar gelince asistana salt okunur `list_tasks` aracı ve sabah e-postasına görev bölümü — bkz. [Çalışma alanı tasarımı](../tasarim/CALISMA-ALANI-VE-KISISELLESTIRME.md) §7
