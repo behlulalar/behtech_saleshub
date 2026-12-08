@@ -19,8 +19,9 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from agents import inbox
+from agents import inbox, runners  # noqa: F401 — runners ajanları RUNNERS'a kaydeder
 from agents.budget import agent_tokens_used_this_month, daily_budget, _month_start_utc
+from agents.orchestrator import RUNNERS
 from agents.constants import AGENTS, FINDING_STATUSES, FINDING_TYPE_LABELS, FINDING_TYPES, RESOURCES
 from agents.schedule import parse_cron
 from agents.store import _dump, get_settings, load_json
@@ -180,6 +181,7 @@ def _agent_out(db: Session, org_id: int, key: str) -> dict:
         "key": key,
         "label": spec["label"],
         "description": spec["description"],
+        "implemented": key in RUNNERS,
         "mode": row.mode,
         "schedule": row.schedule,
         "config": load_json(row.config_json, {}),
@@ -213,6 +215,8 @@ def patch_agent(agent_key: str, data: SettingsPatch, db: Session = Depends(get_d
     org_id = get_org_id(user)
     row = get_settings(db, org_id, agent_key)
     if data.mode is not None:
+        if data.mode != "off" and agent_key not in RUNNERS:
+            raise HTTPException(status_code=400, detail="Bu ajan henüz yazılmadı; açılamaz")
         row.mode = data.mode
     if data.schedule is not None:
         row.schedule = data.schedule
