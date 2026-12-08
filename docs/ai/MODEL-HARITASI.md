@@ -1,6 +1,6 @@
 # Model Haritası — Ajan Ordusu İçin Ücretsiz ve Kendi Sunucumuzdaki Modeller
 
-> Durum: **Ön tahmin v0.1 (2026-12-08).** Rol ↔ model eşleştirmesi henüz ölçülmedi; her rol için
+> Durum: **Ön tahmin v0.2 (2026-12-08)** — kendi GPU: RTX 5090 32 GB; önce API; Upwork kapsam dışı. Rol ↔ model eşleştirmesi henüz ölçülmedi; her rol için
 > [ölçüm yöntemi](ASISTAN-VE-AJANLAR.md#6-ölçüm-yöntemi) ile karşılaştırma yapılıp kesinleşecek.
 > Üst belgeler: [ASISTAN-VE-AJANLAR.md](ASISTAN-VE-AJANLAR.md) (canlıdaki modeller ve ölçümler),
 > [AJAN-EKIBI-TASARIM.md](AJAN-EKIBI-TASARIM.md) (gelen kutusu, bütçe, doğrulama kuralı).
@@ -21,7 +21,7 @@ Bazı ücretsiz katmanlar gönderilen veriyi kendi modellerini geliştirmek içi
 
 | Veri | Örnek | Gidebileceği yer |
 |---|---|---|
-| **Herkese açık** | Web arama sonuçları, işletmenin sitesi, Upwork ilan metni, sektör haberleri | Her sağlayıcı (eğitime kullanan dahil: Gemini ücretsiz, NVIDIA deneme) |
+| **Herkese açık** | Web arama sonuçları, işletmenin sitesi, sektör haberleri, rakip sayfaları | Her sağlayıcı (eğitime kullanan dahil: Gemini ücretsiz, NVIDIA deneme) |
 | **CRM verisi** | Müşteri notları, teklif tutarları, görüşme geçmişi, telefonlar | Eğitime kullanmayan sağlayıcı (Groq, Cloudflare) ya da **kendi GPU sunucumuz** |
 
 Not: Bugün asistan ve sabah e-postası CRM verisini NVIDIA'ya gönderiyor. NVIDIA'nın deneme koşulları
@@ -46,55 +46,71 @@ doğrulanmalı. ✅ = bizim tarafımızdan canlıda ölçüldü.
 Artık ücretsiz olmayanlar (listelerde hâlâ geçebilir): Cerebras (30 günlük 5$ deneme, kart ister),
 GitHub Models (kapandı), Mistral (ücretsiz katman kaldırıldı).
 
-## 4. Kendi GPU sunucumuz
+## 4. Kendi GPU sunucumuz (RTX 5090, 32 GB)
 
-Sınırı yok, veri dışarı çıkmaz; CRM verisi işleyen ajanlar için en güvenli yer. Hangi modelin sığacağı GPU
-belleğine bağlı (sunucunun GPU türü ve belleği henüz bilinmiyor):
+Sahip kararı (2026-12-08): Sales Hub ajanları **önce API** ile çalışır; kendi sunucu test ortamı, gizli veri
+için yedek ve çok çağrı gerektiren işler (doğrulayıcı) içindir. Sınırı yok, veri dışarı çıkmaz.
 
-| GPU belleği | Adaylar (açık ağırlıklı) | Not |
-|---|---|---|
-| 24–48 GB | Qwen3.6-35B-A3B, Qwen3.8 27B, Gemma 4 31B (4-bit) | Araç çağırmada iyi; Gemma Türkçe dahil çok dilli |
-| 80 GB (tek büyük kart) | gpt-oss-120b, **Nemotron 3.5 Super 120B** (4-bit) | Super'i kendimiz çalıştırırsak asistan aynı modelle, limitsiz ve veri dışarı çıkmadan çalışır |
-| Çok kartlı (4–8 × 80 GB) | GLM-5.x, Kimi K2.x, DeepSeek V4 | Uzun, çok adımlı ajan işleri; kurulum ve bakım yükü yüksek |
+32 GB'a sığan adaylar (bellek değerleri yaklaşık; kurulumda ölçülecek):
 
-Uyarılar: 4-bit altına inen sıkıştırma araç çağırmayı bozuyor; lisanslar farklı (bazıları ticari kullanıma
-kısıtlı) — seçilen modelin lisansı kurulumdan önce okunmalı. Sunum için vLLM (OpenAI uyumlu uç nokta) önerilir;
-bizim `llm_config` sağlayıcı yapısına yeni bir "self_hosted" sağlayıcı olarak eklenir.
+| Model | Biçim | Yaklaşık bellek | Neden aday |
+|---|---|---|---|
+| **Qwen3.6-35B-A3B** | 4-bit | ~20 GB | Uzmanlar karışımı (her adımda ~3B çalışır): hızlı; araç çağırmada güçlü, uzun bağlam |
+| **Gemma 4 31B** | 4-bit | ~18–20 GB | Çok dilli; Türkçe taslak kalitesi için ilk aday |
+| **Nemotron 3.5 Lightning 30B-A3B** | 4-bit / 8-bit | ~17 / ~31 GB | Canlıda kullandığımız Super ile aynı aile; davranışları benzer olur |
+| **gpt-oss-20b** | kendi biçimi (MXFP4) | ~13 GB | Küçük, hızlı; yönlendirici ve sınıflandırma için |
+
+Sığmayanlar: Nemotron 3.5 Super (120B), gpt-oss-120b, GLM-5, Kimi K2, DeepSeek V4 — bunlar API'den kullanılır.
+
+Uyarılar:
+- 4-bit altına inen sıkıştırma araç çağırmayı bozuyor; bağlam önbelleğini sıkıştırmak da araç çağırmayı
+  zayıflatabiliyor.
+- Uzun bağlam bellek ister: 32 GB'ta model + 32k civarı bağlam gerçekçi; Gemini'nin 1M bağlamı bunun yerini tutmaz.
+- Lisanslar farklı; seçilen modelin lisansı kurulumdan önce okunmalı.
+- Sunum için vLLM (OpenAI uyumlu uç nokta) önerilir; `llm_config`'e yeni bir `self_hosted` sağlayıcı olarak eklenir.
+- Sunucuya dışarıdan erişim yalnızca anahtar ve IP kısıtıyla (açık uç nokta bırakılmaz).
 
 ## 5. Rol ↔ model ön tahmini
 
-"Ana" ilk denenecek model, "Yedek" ana model sınıra takılınca devreye giren. Her rolde **önce kod** çalışır
-(arama, ayıklama, doğrulama); model yalnızca seçme, sınıflandırma, özetleme ve taslak yazma yapar.
+Kapsam: satış, pazarlama, müşteri bulma ve pazar araştırması. Upwork tarafı bu sisteme bağlanmaz (sahip kararı,
+2026-12-08): ilan arama ve teklif işi Claude üzerinden Upwork bağlantısıyla yürür, ayrı model gerekmez.
 
-| # | Ajan / rol | İş | Veri | Ana | Yedek | Neden |
+"Ana" ilk denenecek model, "Yedek" ana model sınıra takılınca devreye giren. Her rolde **önce kod** çalışır
+(arama, ayıklama, doğrulama); model yalnızca seçme, sınıflandırma, çıkarma, özetleme ve taslak yazma yapar.
+Rollerin ayrıntılı iş tanımı: [AJAN-EKIBI-TASARIM.md §11](AJAN-EKIBI-TASARIM.md#11-sonraki-ajanlar).
+
+| # | Ajan / adım | İş | Veri | Ana (API) | Yedek | Kendi GPU'da |
 |---|---|---|---|---|---|---|
-| 1 | **Yönlendirici** | Gelen işi doğru ajana böler, kısa sınıflandırmalar | Karışık | Nemotron 3.5 Bolt veya Lightning (NVIDIA) | gpt-oss-20b (Groq) | Çok sık çağrılır; küçük ve hızlı model yeter |
-| 2 | **Müşteri avcısı** | Places sonuçlarından aday seçme, uygunluk | Açık | Nemotron 3.5 Super, düşünme kapalı (NVIDIA) ✅ | gpt-oss-120b (Groq) | Zenginleştirmede ölçüldü: yanlış seçim 0/26 |
-| 3 | **Zenginleştirme** | Site/Instagram/telefon seçimi | Açık | Nemotron 3.5 Super, düşünme kapalı ✅ (canlıda) | gpt-oss-120b (Groq) | Çalışıyor; değiştirmeye gerek yok |
-| 4 | **Pazar araştırmacısı** | Sektör boşlukları, rakipler, fiyatlar, satış kanalları, dernekler/fuarlar | Açık | Gemini Flash (1M bağlam: çok kaynağı tek seferde okur) | Nemotron 3 Ultra (NVIDIA) | Uzun kaynak özetleme; veri herkese açık olduğu için eğitime kullanılması sorun değil |
-| 5 | **Doğrulayıcı** | Diğer ajanların raporundaki her iddiayı kaynağıyla karşılaştırır | Açık | GLM-5.3 Flash veya Gemma 4 31B (NVIDIA) | Qwen3.8 27B (Groq) | Yazan modelden **farklı aile** olmalı |
-| 6 | **Satış takipçisi** | Kimi ne zaman aramalı, takip görevi önerisi | **CRM** | Kendi sunucu (Super / gpt-oss-120b) | Groq gpt-oss-120b | CRM verisi; eğitime kullanmayan yerde kalmalı |
-| 7 | **Mesaj taslakçısı (TR)** | WhatsApp/e-posta taslağı | **CRM** | Kendi sunucu (Gemma 4 31B / Super) | Groq Qwen3.8 27B | Türkçe akıcılık ölçülecek; CRM verisi içerir |
-| 8 | **Upwork avcısı** | İlan tarama, uygun ilanı seçme, puanlama | Açık | gpt-oss-120b (Groq) | Gemini Flash | İngilizce, hızlı, çok ilan |
-| 9 | **Teklif yazarı (EN)** | Upwork teklif taslağı (göndermez) | Açık + profil | Nemotron 3 Ultra (NVIDIA) | Gemini Flash | Kalite önemli, sayı az; gönderim her zaman sahibin onayıyla |
-| 10 | **Gönderici** (kademe 4) | Onaylı taslağı gönderir | **CRM** | Model yok — yalnızca kod | — | Gönderim kararı modelde değil, sahibin onayında |
+| 1 | Yönlendirici | Sorgu üretme, kısa sınıflandırma | Karışık | Nemotron 3.5 Bolt / Lightning (NVIDIA) | gpt-oss-20b (Groq) | gpt-oss-20b |
+| 2 | Müşteri avcısı | Places sonuçlarından aday seçme, uygunluk | Açık | Nemotron 3.5 Super, düşünme kapalı (NVIDIA) ✅ | gpt-oss-120b (Groq) | Lightning |
+| 3 | Zenginleştirme | Site/Instagram/telefon seçimi | Açık | Nemotron 3.5 Super, düşünme kapalı ✅ (canlıda) | gpt-oss-120b (Groq) | Lightning |
+| 4 | Satış takipçisi | Kimi neden şimdi aramalı; takip görevi | **CRM** | gpt-oss-120b (Groq) | Nemotron 3.5 Super (NVIDIA)* | Qwen3.6-35B-A3B |
+| 5 | Mesaj taslakçısı (TR) | WhatsApp/e-posta taslağı | **CRM** | Qwen3.8 27B (Groq) | gpt-oss-120b (Groq) | Gemma 4 31B |
+| 6 | Pazar araştırması: okuma ve çıkarma | Sayfalardan alıntılı iddia çıkarma | Açık | Gemini Flash (1M bağlam) | DeepSeek V4.1 Flash (NVIDIA) | Qwen3.6-35B-A3B (kısa sayfalar) |
+| 7 | Pazar araştırması: rapor | Onaylı iddialardan haftalık rapor | Açık | Nemotron 3 Ultra (NVIDIA) | Nemotron 3.5 Super, düşünme açık | — |
+| 8 | Doğrulayıcı | Her iddiayı kaynağındaki alıntıyla karşılaştırır | Açık | GLM-5.3 Flash (NVIDIA) | Gemma 4 31B (NVIDIA) | **Gemma 4 31B** (çok çağrı → sınırsız yerde) |
+| 9 | Pazarlama taslakçısı | Kanal mesajları, tanıtım metni, kampanya fikri | Açık + onaylı notlar | Nemotron 3.5 Super, düşünme açık | Gemini Flash | Gemma 4 31B |
+| 10 | Gönderici (kademe 4) | Onaylı taslağı gönderir | **CRM** | Model yok — yalnızca kod | — | — |
+
+\* NVIDIA yedek olarak CRM verisi alırsa §2'deki kayıt riski geçerli; kendi GPU hazır olunca yedek oraya geçer.
+
+Doğrulayıcı, yazan modelden **farklı aile** olmalı (Gemini/DeepSeek yazar → GLM/Gemma denetler).
 
 ### Günlük kapasite (kabaca)
 
-- NVIDIA 40/dk sınırı tüm NVIDIA rolleri arasında paylaşılır; ajanlar sırayla çalışır (tasarım §7).
-- Groq'ta her model ayrı sayılır: 3 model × 1.000 istek/gün.
-- Gemini ve kendi sunucu ayrı havuzlar.
-- Sonuç: tek sağlayıcıya bağlı kalmaya göre günlük çağrı hakkı birkaç kat artar; gece takviminde (tasarım §8)
-  roller farklı sağlayıcılara dağıtıldığı için birbirinin hakkını yemez.
+- NVIDIA'nın dakikada 40 istek sınırı tüm NVIDIA rolleri arasında paylaşılır; ajanlar sırayla çalışır (tasarım §7).
+- Groq'ta her model ayrı sayılır: gpt-oss-120b, Qwen3.8 27B, gpt-oss-20b → 3 × 1.000 istek/gün.
+- Gemini ayrı havuz (model başına sınır panelde).
+- Kendi GPU sınırsız; doğrulayıcı gibi çok çağrı yapan iş oraya gidince API hakları rapor ve taslaklara kalır.
 
 ## 6. Sıradaki adımlar
 
-1. Sahibin vereceği görev listesine göre tablo §5 güncellenir (yeni rol, çıkan rol).
-2. Kendi GPU sunucusunun kartı ve belleği öğrenilir → §4'ten model seçilir, vLLM ile denenir.
-3. Her rol için küçük bir test seti (asistan testindeki gibi) → ana/yedek adayları yarıştırılır; sonuç ana
-   belgenin §8 bölümüne yazılır.
+1. Kendi GPU'ya vLLM ile Qwen3.6-35B-A3B ve Gemma 4 31B kurulup OpenAI uyumlu uç noktadan denenir
+   (sunucuya erişim ve kurulum sahibin onayıyla).
+2. Groq ve Gemini anahtarları alınır (sahip hesap açar; anahtarlar yalnızca sunucu `.env`'inde).
+3. Her rol için küçük test seti (asistan testindeki gibi) → ana/yedek/kendi GPU adayları yarıştırılır; sonuç ana
+   belgenin §8 bölümüne yazılır. Türkçe taslak için sahibin puanladığı 20 örnek.
 4. `llm_config`'e rol bazlı sağlayıcı/model seçimi ve 429'da yedeğe geçiş eklenir (ayrı PR).
-5. Groq ve Gemini anahtarları alınır (sahip hesap açar; anahtarlar yalnızca sunucu `.env`'inde).
 
 ## 7. Kaynaklar ve doğrulama durumu
 
