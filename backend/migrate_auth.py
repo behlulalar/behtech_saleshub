@@ -37,12 +37,37 @@ def grandfather_legacy_users(db: Session) -> None:
     db.commit()
 
 
+def _migrate_lead_offer_columns(db: Session) -> None:
+    """Ürün kataloğu — lead'e yapılandırılmış teklif (yalnızca ek sütunlar; serbest metin `teklif` kalır).
+
+    run_migrations'ın başında çalışır: sonraki adımlar Lead modelini sorguladığı için sütunlar önce eklenmeli.
+    """
+    inspector = inspect(db.bind)
+    tables = inspector.get_table_names()
+    if "leads" not in tables or "products" not in tables:
+        return
+    cols = {c["name"] for c in inspector.get_columns("leads")}
+    for name, ddl in (
+        ("teklif_urun_id", "INTEGER REFERENCES products(id) ON DELETE SET NULL"),
+        ("teklif_sure_ay", "INTEGER"),
+        ("teklif_fiyat", "NUMERIC(12, 2)"),
+        ("teklif_tarihi", "VARCHAR(20) DEFAULT ''"),
+    ):
+        if name not in cols:
+            db.execute(text(f"ALTER TABLE leads ADD COLUMN {name} {ddl}"))
+    db.commit()
+    db.execute(text("CREATE INDEX IF NOT EXISTS ix_leads_teklif_urun_id ON leads (teklif_urun_id)"))
+    db.commit()
+
+
 def run_migrations(db: Session) -> None:
     inspector = inspect(db.bind)
     tables = inspector.get_table_names()
 
     if "users" not in tables:
         return
+
+    _migrate_lead_offer_columns(db)
 
     cols = {c["name"] for c in inspector.get_columns("users")}
     if "role" not in cols:

@@ -21,6 +21,7 @@ import LeadSignalsPanel from './ai/LeadSignalsPanel';
 import ActivityHistory from './ActivityHistory';
 import LeadAttachments from './LeadAttachments';
 import LeadTasks from './tasks/LeadTasks';
+import LeadOfferPanel from './LeadOfferPanel';
 import PriorityBadge from './PriorityBadge';
 import StatusBadge from './StatusBadge';
 import TagBadges from './TagBadges';
@@ -34,6 +35,8 @@ interface Props {
   onEdit: () => void;
   onClose: () => void;
   onAddPayment?: (amount: number) => Promise<void>;
+  /** Verilirse teklif katalogdan seçilebilir (yalnızca şirket sahibi). */
+  onOfferChanged?: () => Promise<void> | void;
   readOnly?: boolean;
 }
 
@@ -69,6 +72,7 @@ export default function LeadDetail({
   onEdit,
   onClose,
   onAddPayment,
+  onOfferChanged,
   readOnly = false,
 }: Props) {
   const [tab, setTab] = useState<'bilgiler' | 'gorevler' | 'aktiviteler' | 'dosyalar'>('bilgiler');
@@ -76,7 +80,7 @@ export default function LeadDetail({
   const [paymentSaving, setPaymentSaving] = useState(false);
   const [paymentError, setPaymentError] = useState('');
   const instagramUrl = lead.instagram ? toInstagramUrl(lead.instagram) : null;
-  const offerAmount = parseOfferAmount(lead.teklif);
+  const offerAmount = lead.offer?.price ?? parseOfferAmount(lead.teklif);
   const received = Number(lead.satis_tutari || 0);
   const remaining = offerAmount != null ? Math.max(offerAmount - received, 0) : null;
 
@@ -252,8 +256,9 @@ export default function LeadDetail({
                         : undefined
                     }
                   />
-                  {!readOnly && <DetailItem label="Teklif" value={lead.teklif} />}
+                  {!readOnly && !onOfferChanged && <DetailItem label="Teklif" value={lead.teklif} />}
                   <DetailItem label="Sonuç" value={lead.sonuc} />
+                  {!readOnly && onOfferChanged ? <LeadOfferPanel lead={lead} onChanged={onOfferChanged} /> : null}
                   {!readOnly && (
                     <div className="sm:col-span-2 rounded-xl border border-emerald-100 bg-emerald-50/40 p-3">
                       <p className="text-[11px] font-medium uppercase tracking-wide text-surface-800/45">

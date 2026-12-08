@@ -25,6 +25,17 @@ def parse_offer_amount(text: str) -> float:
         return 0.0
 
 
+def lead_offer_amount(lead) -> float:
+    """Lead'in teklif tutarı: ürün kataloğundan yapılandırılmış fiyat varsa o, yoksa serbest metinden.
+
+    Katalog teklif metni ("Ürün · 6 ay · 4.800,00 TRY") süre ve kuruş içerdiği için metinden okunmaz.
+    """
+    price = getattr(lead, "teklif_fiyat", None)
+    if price is not None:
+        return float(price)
+    return parse_offer_amount(lead.teklif or "")
+
+
 def _parse_date(value: str) -> date | None:
     if not value:
         return None
@@ -249,7 +260,7 @@ def build_revenue(
         by_category[cat_id]["gelir"] += amount
         by_category[cat_id]["satis_sayisi"] += 1
         if lead.id not in offer_leads:
-            offer_total += parse_offer_amount(lead.teklif or "")
+            offer_total += lead_offer_amount(lead)
             offer_leads.add(lead.id)
         if sale_day:
             by_day[sale_day.isoformat()] += amount

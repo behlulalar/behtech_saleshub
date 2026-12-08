@@ -35,6 +35,8 @@ from intelligence.router import router as intelligence_router
 from message_templates import router as message_templates_router
 from tasks import router as tasks_router
 from boards import router as boards_router
+from products import lead_offer, lead_offer_router
+from products import router as products_router
 from intelligence.business_events import LEAD_CREATED, OFFER_SENT, TASK_COMPLETED, emit_business_event, emit_stage_change_if_needed
 from logging_config import log_event, setup_logging
 from app_timezone import local_today
@@ -197,6 +199,8 @@ app.include_router(intelligence_router, prefix="/api/intelligence", tags=["intel
 app.include_router(message_templates_router, prefix="/api/message-templates", tags=["message-templates"])
 app.include_router(tasks_router, prefix="/api/tasks", tags=["tasks"])
 app.include_router(boards_router, prefix="/api/boards", tags=["boards"])
+app.include_router(products_router, prefix="/api/products", tags=["products"])
+app.include_router(lead_offer_router, prefix="/api/leads", tags=["products"])
 
 VALID_ICONS = {
     "pen-tool", "sparkles", "scissors", "building-2", "store", "heart",
@@ -364,6 +368,11 @@ def _lead_str(value: str | None) -> str:
     return value or ""
 
 
+def _offer_dict(db: Session, lead: Lead) -> dict | None:
+    offer = lead_offer(db, lead)
+    return offer.model_dump() if offer else None
+
+
 def lead_response(db: Session, user_id: int, lead: Lead, viewer: User | None = None) -> LeadResponse:
     tags = get_lead_tags(db, user_id, lead.id)
     hide_sensitive = viewer is not None and viewer.role == ROLE_EMPLOYEE
@@ -393,6 +402,7 @@ def lead_response(db: Session, user_id: int, lead: Lead, viewer: User | None = N
         satis_tarihi="" if hide_sensitive else _lead_str(lead.satis_tarihi),
         notlar=_lead_str(lead.notlar),
         olumsuz_sebep=_lead_str(lead.olumsuz_sebep),
+        offer=None if hide_sensitive else _offer_dict(db, lead),
         tags=tags,
         created_at=lead.created_at,
         updated_at=lead.updated_at,

@@ -6,6 +6,29 @@ export function formatCurrency(value: number): string {
   }).format(value);
 }
 
+/** Para birimiyle Türkçe gösterim: 4800 → "4.800 ₺", 1234.5 → "1.234,50 ₺". */
+export function formatMoney(value: number, currency: string = 'TRY'): string {
+  const whole = Number.isInteger(value);
+  return new Intl.NumberFormat('tr-TR', {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: whole ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
+/**
+ * Türkçe yazılmış tutarı sayıya çevirir: "4.800" → 4800, "1.234,50" → 1234.5, "4800.5" → 4800.5, "900 ₺" → 900.
+ * Boş → null; geçersiz → NaN.
+ */
+export function parseTrAmount(raw: string): number | null {
+  const v = raw.replace(/[\s₺]|TL|TRY/gi, '');
+  if (!v) return null;
+  if (v.includes(',')) return Number(v.replace(/\./g, '').replace(',', '.'));
+  if (/^\d{1,3}(\.\d{3})+$/.test(v)) return Number(v.replace(/\./g, ''));
+  return Number(v);
+}
+
 /** Teklif metninden tutar çıkarır: "8500 TL", "8.500", "8,500 TL". */
 export function parseOfferAmount(teklif: string): number | null {
   const digits = (teklif || '').replace(/[^\d]/g, '');
