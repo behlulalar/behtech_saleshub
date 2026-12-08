@@ -896,24 +896,6 @@ function AppInner() {
           ? app.views.analytics[analyticsView].title
           : categories.find((c) => c.id === activeView)?.label || (isOwner ? app.views.selectCategory : app.views.customers);
 
-  const activeDescription = isTasks
-    ? app.views.tasks.description
-    : isDashboard
-    ? app.views.dashboard.description
-    : isRevenue
-      ? app.views.revenue.description
-      : isRequests
-        ? isOwner ? app.views.requests.description : app.views.myRequests.description
-        : isReports
-          ? app.views.reports.description
-          : intelligenceView
-            ? app.views.intelligence[intelligenceView].description
-            : analyticsView
-          ? app.views.analytics[analyticsView].description
-          : isOwner
-            ? app.views.categoryTracking
-            : app.views.categoryReadOnly;
-
   const goToNumbersTab = (tab: NumbersTab) => {
     if (tab === 'gelir') goToRevenue();
     else if (tab === 'raporlar') goToReports();
@@ -995,12 +977,7 @@ function AppInner() {
             >
               <Menu size={20} />
             </button>
-            <div className="min-w-0">
-              <h1 className="truncate text-base font-bold tracking-tight text-surface-900 lg:text-2xl">{activeLabel}</h1>
-              <p className="truncate text-[11px] text-surface-800/50 lg:text-xs lg:line-clamp-1">
-                {activeDescription}
-              </p>
-            </div>
+            <h1 className="min-w-0 truncate text-base font-bold tracking-tight text-surface-900 lg:text-2xl">{activeLabel}</h1>
           </div>
         </header>
 

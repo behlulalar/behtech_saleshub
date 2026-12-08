@@ -159,7 +159,7 @@ export default function AgentsView({ onOpenLead }: Props) {
 
       {tab === 'inbox' ? (
         <section className="space-y-3">
-          <div className="flex items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-surface-200" role="tablist" aria-label="Gelen kutusu">
+          <div className="flex gap-1 overflow-x-auto whitespace-nowrap shadow-[inset_0_-1px_0_rgb(var(--surface-200))]" role="tablist" aria-label="Gelen kutusu">
             {[...tabs.map((t) => ({ key: t.key as InboxTab, label: t.label, count: overview?.agents.find((a) => a.key === t.key)?.pending ?? 0 })),
               { key: 'decided' as InboxTab, label: 'Karar verilenler', count: 0 }].map((t) => (
               <button
@@ -168,15 +168,21 @@ export default function AgentsView({ onOpenLead }: Props) {
                 role="tab"
                 aria-selected={inboxTab === t.key}
                 onClick={() => setInboxTab(t.key)}
-                className={`-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition ${
+                className={`inline-flex items-center gap-2 border-b-2 px-3 pb-2.5 pt-2 text-sm transition ${
                   inboxTab === t.key
                     ? 'border-surface-900 font-semibold text-surface-900'
-                    : 'border-transparent text-surface-800/60 hover:text-surface-900'
+                    : 'border-transparent text-surface-800/55 hover:border-surface-300 hover:text-surface-900'
                 }`}
               >
                 {t.label}
                 {t.count ? (
-                  <span className="rounded bg-surface-100 px-1.5 font-mono text-xs text-surface-800">{t.count}</span>
+                  <span
+                    className={`rounded px-1.5 py-px font-mono text-xs ${
+                      inboxTab === t.key ? 'bg-surface-900 text-white' : 'bg-surface-100 text-surface-800/70'
+                    }`}
+                  >
+                    {t.count}
+                  </span>
                 ) : null}
               </button>
             ))}
