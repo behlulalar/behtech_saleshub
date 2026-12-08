@@ -17,9 +17,9 @@ interface Props {
 }
 
 const PRIORITY_LABEL: Record<HunterSegment['priority'], string> = {
-  yuksek: 'Yüksek öncelik',
-  orta: 'Orta öncelik',
-  dusuk: 'Düşük öncelik',
+  yuksek: 'Yüksek · her gün',
+  orta: 'Orta · 2 günde bir',
+  dusuk: 'Düşük · 4 günde bir',
 };
 
 function readSegments(config: Record<string, unknown>): HunterSegment[] {
@@ -176,9 +176,6 @@ export default function HunterTargets({ agent, onChanged }: Props) {
           <Save size={15} /> Hedefleri kaydet
         </button>
         {saved ? <span className="text-xs text-emerald-700">Kaydedildi</span> : null}
-        <span className="ml-auto text-xs text-surface-800/50">
-          Her çalışmada sırası gelen 1–2 hedef taranır: yüksek öncelik her gün, orta 2, düşük 4 günde bir.
-        </span>
       </div>
     </div>
   );
