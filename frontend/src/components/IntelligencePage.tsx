@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import AgentsView from './agents/AgentsView';
 import AgentEnrichmentView from './ai/AgentEnrichmentView';
 import AiActionProposals from './ai/AiActionProposals';
 import AiDe4ActionsInbox from './ai/AiDe4ActionsInbox';
@@ -59,6 +60,8 @@ export default function IntelligencePage({ view, isOwner, onEditLead }: Props) {
           />
         </div>
       );
+    case 'intel-agents':
+      return <AgentsView onOpenLead={onEditLead} />;
     case 'intel-assistant':
       return (
         <div className="flex h-full min-h-0 min-w-0 flex-col">

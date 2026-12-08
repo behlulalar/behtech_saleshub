@@ -103,7 +103,21 @@ def test_agents_api_owner_only(as_user):
     assert as_user(2).get("/api/agents/findings").status_code == 403
 
 
-def test_patch_settings_validates(as_user):
+def test_unwritten_agent_cannot_be_switched_on(as_user, monkeypatch):
+    from agents.orchestrator import RUNNERS
+
+    monkeypatch.delitem(RUNNERS, "lead_hunter", raising=False)
+    c = as_user(1)
+    assert c.patch("/api/agents/lead_hunter", json={"mode": "shadow"}).status_code == 400
+    assert c.patch("/api/agents/lead_hunter", json={"mode": "off"}).status_code == 200
+    hunter = next(a for a in c.get("/api/agents").json()["agents"] if a["key"] == "lead_hunter")
+    assert hunter["implemented"] is False
+
+
+def test_patch_settings_validates(as_user, monkeypatch):
+    from agents.orchestrator import RUNNERS
+
+    monkeypatch.setitem(RUNNERS, "lead_hunter", lambda ctx: None)
     c = as_user(1)
     r = c.patch("/api/agents/lead_hunter", json={"mode": "shadow", "schedule": "30  3 * * *", "daily_budget": {"places": 5}})
     assert r.status_code == 200
