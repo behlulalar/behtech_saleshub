@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '../../api';
-import { Check, CheckCircle2, ExternalLink, Pencil, X } from '../../ui-icons';
+import { Check, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, Pencil, X } from '../../ui-icons';
 import type { AgentFindingItem } from '../../types';
 import { FIELD_LABEL, SOURCE_LABEL, fieldText, formatDateTime } from './agentUi';
 
@@ -9,6 +9,8 @@ interface Props {
   rejectReasons: { id: string; label: string }[];
   onDecided: (updated: AgentFindingItem) => void;
   onOpenLead?: (leadId: number) => void;
+  /** Gelen kutusu listesinde: kart tek satır durur, tıklayınca açılır. */
+  collapsible?: boolean;
 }
 
 /** Bulgu türüne göre kartta gösterilecek alanlar. */
@@ -20,6 +22,8 @@ const SHOWN: Record<string, string[]> = {
   segment_suggestion: [],
 };
 
+const PRIORITY_LABEL: Record<string, string> = { yuksek: 'Yüksek', orta: 'Orta', dusuk: 'Düşük' };
+
 const LONG_FIELDS = new Set(['body', 'description', 'notlar', 'text']);
 
 const STATUS_LABEL: Record<string, string> = {
@@ -29,7 +33,31 @@ const STATUS_LABEL: Record<string, string> = {
   expired: 'Süresi doldu',
 };
 
-export default function FindingCard({ finding: f, rejectReasons, onDecided, onOpenLead }: Props) {
+/** Satırda gösterilecek ad: "İşletme — teklif takibi" başlığının işletme kısmı. */
+function rowName(f: AgentFindingItem): string {
+  return f.title.split(' — ')[0] || f.title;
+}
+
+/** Satırın ikinci bilgisi: takipte neden, adayda puan ve yer. */
+function rowDetail(f: AgentFindingItem): string {
+  if (f.type === 'lead_candidate') {
+    const p = f.payload;
+    const bits: string[] = [];
+    if (p.google_rating != null) bits.push(`Puan ${Number(p.google_rating).toFixed(1)} · ${fieldText(p.google_rating_count) || 0} değerlendirme`);
+    const place = [fieldText(p.ilce), fieldText(p.sehir)].filter(Boolean).join(', ');
+    if (place) bits.push(place);
+    return bits.join(' · ') || f.summary;
+  }
+  return f.summary;
+}
+
+function rowTag(f: AgentFindingItem): string {
+  if (f.type === 'lead_candidate') return fieldText(f.payload.whatsapp) ? 'Telefon var' : '';
+  return fieldText(f.payload.channel);
+}
+
+export default function FindingCard({ finding: f, rejectReasons, onDecided, onOpenLead, collapsible = false }: Props) {
+  const [expanded, setExpanded] = useState(!collapsible);
   const [mode, setMode] = useState<'view' | 'edit' | 'reject'>('view');
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [reason, setReason] = useState(rejectReasons[0]?.id ?? 'diger');
@@ -53,6 +81,7 @@ export default function FindingCard({ finding: f, rejectReasons, onDecided, onOp
       onDecided(await fn());
     } catch (err) {
       setError(err instanceof Error ? err.message : 'İşlem başarısız');
+      setExpanded(true); // hata satırda görünmez; kartı aç
     } finally {
       setBusy(false);
     }
@@ -77,6 +106,60 @@ export default function FindingCard({ finding: f, rejectReasons, onDecided, onOp
   };
   const reject = () => run(() => api.rejectFinding(f.id, reason, note));
 
+  if (!expanded) {
+    const tag = rowTag(f);
+    return (
+      <article
+        className="flex items-center gap-3 rounded-lg border border-surface-200 bg-white px-3 py-2 hover:border-surface-300"
+        data-testid="finding-row"
+      >
+        <button
+          type="button"
+          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+          onClick={() => setExpanded(true)}
+          aria-expanded={false}
+          aria-label={`${rowName(f)} ayrıntıları aç`}
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium text-surface-900">{rowName(f)}</span>
+            <span className="block truncate text-xs text-surface-800/60">{rowDetail(f)}</span>
+          </span>
+          {tag ? <span className="hidden shrink-0 text-xs text-surface-800/55 sm:inline">{tag}</span> : null}
+          {!open ? (
+            <span className="shrink-0 text-xs font-medium text-surface-800/70">{STATUS_LABEL[f.status] ?? f.status}</span>
+          ) : null}
+          <ChevronDown size={16} className="shrink-0 text-surface-800/45" />
+        </button>
+        {open ? (
+          <span className="flex shrink-0 gap-1">
+            <button
+              type="button"
+              className="rounded-md p-1.5 text-surface-800/60 hover:bg-rose-50 hover:text-rose-700"
+              onClick={() => {
+                setExpanded(true);
+                setMode('reject');
+              }}
+              aria-label={`${rowName(f)} reddet`}
+              title="Reddet (neden seçilir)"
+            >
+              <X size={16} />
+            </button>
+            <button
+              type="button"
+              className="rounded-md p-1.5 text-surface-800/60 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50"
+              onClick={() => void approve()}
+              disabled={busy}
+              aria-label={`${rowName(f)} onayla`}
+              title="Onayla"
+            >
+              <Check size={16} />
+            </button>
+          </span>
+        ) : null}
+      </article>
+    );
+  }
+
   const shown = (SHOWN[f.type] ?? []).filter((k) => fieldText(f.payload[k]));
   const body = fieldText(f.payload.body || f.payload.text);
 
@@ -98,6 +181,20 @@ export default function FindingCard({ finding: f, rejectReasons, onDecided, onOp
           {f.confidence === 'verified' ? 'Doğrulandı' : 'Kısmi'}
         </span>
         <span className="ml-auto text-surface-800/45">{formatDateTime(f.created_at)}</span>
+        {collapsible ? (
+          <button
+            type="button"
+            className="rounded-md p-1 text-surface-800/50 hover:bg-surface-100"
+            onClick={() => {
+              setExpanded(false);
+              setMode('view');
+            }}
+            aria-label="Kapat"
+            aria-expanded
+          >
+            <ChevronUp size={16} />
+          </button>
+        ) : null}
       </header>
 
       <h3 className="mt-2 text-sm font-semibold text-surface-900">{f.title}</h3>
@@ -108,7 +205,9 @@ export default function FindingCard({ finding: f, rejectReasons, onDecided, onOp
           {shown.map((k) => (
             <div key={k} className="flex min-w-0 gap-1.5">
               <dt className="shrink-0 text-surface-800/50">{FIELD_LABEL[k] ?? k}:</dt>
-              <dd className="truncate text-surface-900">{fieldText(f.payload[k])}</dd>
+              <dd className="truncate text-surface-900">
+                {k === 'priority' ? PRIORITY_LABEL[fieldText(f.payload[k])] ?? fieldText(f.payload[k]) : fieldText(f.payload[k])}
+              </dd>
             </div>
           ))}
         </dl>
