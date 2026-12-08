@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 MODES = ("off", "shadow", "on")
-RUN_STATUSES = ("running", "success", "partial", "skipped_budget", "failed")
+RUN_STATUSES = ("running", "success", "partial", "skipped_budget", "skipped_locked", "failed")
+RESOURCES = ("places", "tavily", "model_calls")
+STALE_RUN_HOURS = 3
 FINDING_TYPES = ("lead_candidate", "followup_task", "market_note", "message_draft", "segment_suggestion")
 FINDING_STATUSES = ("new", "approved", "edited", "rejected", "expired")
 OPEN_STATUSES = ("new",)
@@ -19,6 +21,7 @@ AGENTS: dict[str, dict] = {
         "schedule": "0 4 * * *",
         "config": {"segments": [], "daily_candidates": 15},
         "daily_budget": {"places": 10, "tavily": 0, "model_calls": 60},
+        "monthly_budget": {"places": 300, "tavily": 100},
     },
     "sales_follower": {
         "label": "Satış takipçisi",
@@ -33,6 +36,7 @@ AGENTS: dict[str, dict] = {
         "schedule": "0 5 * * 0",
         "config": {},
         "daily_budget": {"places": 0, "tavily": 10, "model_calls": 80},
+        "monthly_budget": {"tavily": 200},
     },
     "marketing_drafter": {
         "label": "Pazarlama taslakçısı",
