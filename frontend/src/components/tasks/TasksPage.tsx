@@ -77,15 +77,15 @@ function ListView({ onOpenLead, onChanged }: { onOpenLead?: (leadId: number) => 
   return (
     <div className="grid w-full gap-6 pb-10 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-10" data-testid="tasks-page">
       <div className="min-w-0 space-y-6">
-        <div className="flex items-center gap-1 border-b border-surface-200">
+        <div className="tabs-secondary" role="tablist" aria-label={t.open}>
           {(['open', 'done'] as const).map((v) => (
             <button
               key={v}
               type="button"
+              role="tab"
+              aria-selected={view === v}
               onClick={() => setView(v)}
-              className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${
-                view === v ? 'border-surface-900 text-surface-900' : 'border-transparent text-surface-800/55 hover:text-surface-900'
-              }`}
+              className="tab-secondary"
             >
               {v === 'open' ? t.open : t.done}
             </button>
@@ -279,9 +279,9 @@ export default function TasksPage({
       key={id}
       type="button"
       onClick={() => select(id)}
-      className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium ${
-        (id === 'list' ? !showBoard : view === id) ? 'border-surface-900 text-surface-900' : 'border-transparent text-surface-800/55 hover:text-surface-900'
-      }`}
+      role="tab"
+      aria-selected={id === 'list' ? !showBoard : view === id}
+      className="tab-primary"
     >
       {label}
       {hint ? <span className="ml-1.5 font-mono text-[10px] text-surface-500">{hint}</span> : null}
@@ -290,13 +290,13 @@ export default function TasksPage({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="mb-5 flex items-center gap-1 overflow-x-auto border-b border-surface-200">
+      <div className="tabs-primary mb-5" role="tablist" aria-label={t.listView}>
         {tab('list', t.listView)}
         {boards.map((b) => tab(`board-${b.id}`, b.name, b.kind === 'team' ? t.teamBoard : undefined))}
         <button
           type="button"
           onClick={() => setCreating(true)}
-          className="ml-1 inline-flex shrink-0 items-center gap-1 px-2 py-2 text-sm text-surface-800/55 hover:text-surface-900"
+          className="inline-flex shrink-0 items-center gap-1 py-2 text-sm text-surface-800/50 hover:text-surface-900"
         >
           <Plus size={14} />
           {t.newBoard}
