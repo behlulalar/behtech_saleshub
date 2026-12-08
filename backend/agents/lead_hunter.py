@@ -12,9 +12,11 @@ from __future__ import annotations
 import re
 from datetime import datetime, timedelta
 from typing import Any, Optional
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 from sqlalchemy.orm import Session
 
+from agent.signals import instagram_handle
 from agents.orchestrator import AgentContext, ServiceAbort, register
 from agents.store import EvidenceIn, finding_exists
 from category_pause import paused_category_ids
@@ -145,6 +147,44 @@ def pick_segments(
 
 
 # ---------------------------------------------------------------------------
+# Web varlığı: Places'ın "web sitesi" alanı çoğu zaman Instagram adresidir
+# ---------------------------------------------------------------------------
+
+_TRACKING_PARAMS = ("utm_", "igshid", "igsh", "fbclid", "gclid", "si")
+
+
+def clean_url(url: str) -> str:
+    """İzleme eklerini (utm_*, igshid, fbclid…) atar; geçersizse olduğu gibi döner."""
+    url = (url or "").strip()
+    if not url:
+        return ""
+    try:
+        parts = urlparse(url)
+    except ValueError:
+        return url
+    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True)
+             if not any(k.lower() == t or k.lower().startswith(t) for t in _TRACKING_PARAMS)]
+    return urlunparse(parts._replace(query=urlencode(query), fragment=""))
+
+
+def split_web_presence(url: str) -> tuple[str, str]:
+    """(web sitesi, "@instagram") — Instagram adresi web sitesi sayılmaz."""
+    url = clean_url(url)
+    if not url:
+        return "", ""
+    handle = instagram_handle(url)
+    if handle:
+        return "", f"@{handle}"
+    if "instagram.com" in url.lower():  # profil olmayan Instagram bağlantısı (gönderi vb.)
+        return "", ""
+    return url, ""
+
+
+def web_presence(place: dict) -> tuple[str, str]:
+    return split_web_presence(place.get("website") or "")
+
+
+# ---------------------------------------------------------------------------
 # Süzme ve puanlama
 # ---------------------------------------------------------------------------
 
@@ -165,8 +205,8 @@ def inactive_reason(place: dict, phone_counts: dict[str, int]) -> Optional[str]:
     status = place.get("business_status") or ""
     if status and status != "OPERATIONAL":
         return "kapalı görünüyor"
-    if not place.get("phone_number") and not place.get("website"):
-        return "telefon ve web sitesi yok"
+    if not place.get("phone_number") and not any(web_presence(place)):
+        return "telefon, web sitesi ve Instagram yok"
     if not place.get("rating_count"):
         return "hiç değerlendirmesi yok"
     phone = normalize_phone(place.get("phone_number"))
@@ -188,9 +228,13 @@ def score_place(place: dict) -> tuple[int, list[str]]:
     if place.get("phone_number"):
         score += 2
         reasons.append("telefonu var")
-    if place.get("website"):
+    website, instagram = web_presence(place)
+    if website:
         score += 1
         reasons.append("web sitesi var")
+    elif instagram:
+        score += 1
+        reasons.append("Instagram'ı var")
     rating = place.get("rating")
     if rating is not None and rating >= 4.3:
         score += 1
@@ -203,7 +247,10 @@ def _summary(place: dict, seg: dict, reasons: list[str]) -> str:
     if place.get("rating") is not None:
         bits.append(f"Puan {place['rating']:.1f} ({place.get('rating_count') or 0} değerlendirme)")
     bits.append("Telefon var" if place.get("phone_number") else "Telefon tespit edilmedi")
-    bits.append("Web sitesi var" if place.get("website") else "Web sitesi tespit edilmedi")
+    website, instagram = web_presence(place)
+    bits.append("Web sitesi var" if website else "Web sitesi tespit edilmedi")
+    if instagram:
+        bits.append(f"Instagram: {instagram}")
     why = f"hedef: {segment_label(seg)}"
     if reasons:
         why += "; " + ", ".join(reasons)
@@ -213,7 +260,7 @@ def _summary(place: dict, seg: dict, reasons: list[str]) -> str:
 def _evidence(place: dict) -> list[EvidenceIn]:
     """Places kaydı kaynak metindir; alıntılar bu metinde kodla aranır."""
     source_text = "\n".join(
-        v for v in (place.get("business_name"), place.get("address"), place.get("phone_number"), place.get("website")) if v
+        v for v in (place.get("business_name"), place.get("address"), place.get("phone_number"), clean_url(place.get("website") or "")) if v
     )
     url = place.get("maps_url") or f"https://www.google.com/maps/place/?q=place_id:{place['google_place_id']}"
     ev = [EvidenceIn(source_kind="places", quote=place["business_name"], field="isletme_adi",
@@ -228,18 +275,20 @@ def _evidence(place: dict) -> list[EvidenceIn]:
 
 
 def _payload(place: dict, seg: dict, score: int, reasons: list[str]) -> dict:
+    website, instagram = web_presence(place)
     notes = ["Kaynak: Google Places (müşteri avcısı)"]
     if place.get("address"):
         notes.append(f"Adres: {place['address']}")
-    if place.get("website"):
-        notes.append(f"Web: {place['website']}")
+    if website:
+        notes.append(f"Web: {website}")
     return {
         "isletme_adi": place["business_name"],
         "category": seg["category"],
         "sehir": seg["city"],
         "ilce": seg.get("district", ""),
         "whatsapp": place.get("phone_number") or "",
-        "website": place.get("website") or "",
+        "website": website,
+        "instagram": instagram,
         "adres": place.get("address") or "",
         "notlar": "\n".join(notes),
         "google_place_id": place["google_place_id"],
