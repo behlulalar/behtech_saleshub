@@ -1,5 +1,5 @@
 import type { EnrichPreview, AiProvidersResponse, ActionProposalItem, Activity, ActivityFormData, AiActionExecuteResponse, AiActionItem, AiActionListResponse, AiChatRequest, AiChatResponse, AiRunCreateRequest, AiRunCreateResponse, AiRunDetail, AiRunListResponse, AiStatusResponse, AssistantConversation, AssistantConversationDetailResponse, AssistantFeedbackResponse, AssistantConversationListResponse, CompanyProfile, CustomMessageTemplate, AnalyticsData, Category, CategoryFormData, DashboardData, DeleteAccountData, DailyContactAnalytics, DiagnosisHistoryInterpretRequest, DiagnosisHistoryInterpretResponse, DiagnosisHistoryResponse, DiagnosisInterpretRequest, DiagnosisInterpretResponse, DiagnosisListResponse, DiagnosisSyncResponse, Employee, EmployeeFormData, FunnelData, Lead, LeadAttachment, LeadBulkUpdateData, LeadDiscoveryImportResult, LeadDiscoveryRequestResult, LeadDiscoveryResponse, LeadFormData, LeadImportBatch, LeadImportResult, LeadRequest, LeadRequestFormData, EnrichResultItem, EnrichRunRequest, EnrichRunResponse, EnrichStatus, LeadSignalsResponse,
-  SignalFeedbackSummary, BoardColumnItem, BoardDetail, BoardSummary, TaskCreateData, TaskItem, TasksTodayResponse, TaskUpdateData, MessageActivityMeta, MessageVariantStats, NvidiaTestResult, NvidiaUsage, PaginatedLeads, PlacesUsage, PrioritiesResponse, ReportData, ReportPeriod, RevenueData, Stats, SuggestMessageRequest, SuggestMessageResponse, SummarizeLeadRequest, SummarizeLeadResponse, Tag, TagFormData, UpdateProfileData, UserProfile } from './types';
+  SignalFeedbackSummary, BoardColumnItem, BoardDetail, BoardSummary, TaskCreateData, TaskItem, TasksTodayResponse, TaskUpdateData, MessageActivityMeta, MessageVariantStats, NvidiaTestResult, NvidiaUsage, PaginatedLeads, PlacesUsage, PrioritiesResponse, ReportData, ReportPeriod, RevenueData, Stats, SuggestMessageRequest, SuggestMessageResponse, SummarizeLeadRequest, SummarizeLeadResponse, Product, ProductInput, LeadOffer, LeadOfferInput, Tag, TagFormData, UpdateProfileData, UserProfile } from './types';
 import { clearSessionExpired, getToken, isRememberMe, setIdleTimeoutMinutes, setRememberPreference, setToken } from './auth';
 
 const API_BASE = '/api';
@@ -415,6 +415,24 @@ export const api = {
 
   deleteMessageTemplate: (id: number) =>
     request<{ message: string }>(`/message-templates/${id}`, { method: 'DELETE' }),
+
+  getProducts: (includeArchived = false) =>
+    request<Product[]>(`/products${includeArchived ? '?include_archived=true' : ''}`),
+
+  createProduct: (data: ProductInput) =>
+    request<Product>('/products', { method: 'POST', body: JSON.stringify(data) }),
+
+  updateProduct: (id: number, data: ProductInput) =>
+    request<Product>(`/products/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+
+  archiveProduct: (id: number) => request<Product>(`/products/${id}/archive`, { method: 'POST' }),
+
+  unarchiveProduct: (id: number) => request<Product>(`/products/${id}/unarchive`, { method: 'POST' }),
+
+  setLeadOffer: (leadId: number, data: LeadOfferInput) =>
+    request<LeadOffer>(`/leads/${leadId}/offer`, { method: 'PUT', body: JSON.stringify(data) }),
+
+  clearLeadOffer: (leadId: number) => request<void>(`/leads/${leadId}/offer`, { method: 'DELETE' }),
 
   getTags: () => request<Tag[]>('/tags'),
 

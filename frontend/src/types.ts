@@ -171,6 +171,8 @@ export interface Lead {
   satis_tarihi: string;
   notlar: string;
   olumsuz_sebep: string;
+  /** Ürün kataloğundan yapılandırılmış teklif; çalışana gizlenir. */
+  offer?: LeadOffer | null;
   tags?: Tag[];
   created_at: string;
   updated_at: string;
@@ -1620,4 +1622,59 @@ export interface TasksTodayResponse {
   tomorrow: TaskItem[];
   lead_followups_today: DashboardTaskItem[];
   lead_followups_tomorrow: DashboardTaskItem[];
+}
+
+// --- Ürün kataloğu -------------------------------------------------------------------------------
+
+export type ProductMonths = 1 | 3 | 6 | 12;
+export type ProductCurrency = 'TRY' | 'USD' | 'EUR';
+
+export const PRODUCT_MONTHS: { months: ProductMonths; label: string }[] = [
+  { months: 1, label: 'Aylık' },
+  { months: 3, label: '3 ay' },
+  { months: 6, label: '6 ay' },
+  { months: 12, label: 'Yıllık' },
+];
+
+export interface ProductPrice {
+  months: ProductMonths;
+  label: string;
+  price: number;
+  /** Aylık karşılığı (karşılaştırma için). */
+  monthly: number;
+}
+
+export interface Product {
+  id: number;
+  name: string;
+  description: string;
+  category: string;
+  currency: ProductCurrency;
+  archived: boolean;
+  prices: ProductPrice[];
+}
+
+export interface ProductInput {
+  name: string;
+  description: string;
+  category: string;
+  currency: ProductCurrency;
+  prices: { months: ProductMonths; price: number }[];
+}
+
+export interface LeadOffer {
+  product_id: number | null;
+  product_name: string;
+  months: number | null;
+  price: number | null;
+  currency: string;
+  date: string;
+  text: string;
+}
+
+export interface LeadOfferInput {
+  product_id: number;
+  months: ProductMonths;
+  price?: number;
+  date?: string;
 }

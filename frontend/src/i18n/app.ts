@@ -19,6 +19,7 @@ export interface AppCopy {
     settings: string;
     manageCategories: string;
     manageTags: string;
+    manageProducts: string;
     manageEmployees: string;
     accountSettings: string;
     expandSection: string;
@@ -819,6 +820,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       settings: 'Ayarlar',
       manageCategories: 'Kategoriler',
       manageTags: 'Etiketler',
+      manageProducts: 'Ürünler ve fiyatlar',
       manageEmployees: 'Ekip',
       accountSettings: 'Hesabım',
       expandSection: 'Bölümü aç',
@@ -1744,6 +1746,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       settings: 'Settings',
       manageCategories: 'Categories',
       manageTags: 'Tags',
+      manageProducts: 'Products & prices',
       manageEmployees: 'Team',
       accountSettings: 'My account',
       expandSection: 'Expand section',

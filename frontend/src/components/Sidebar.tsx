@@ -18,6 +18,7 @@ import {
   User,
   Users,
   X,
+  ShoppingBag,
 } from '../ui-icons';
 import BrandLogo from './BrandLogo';
 import { useLocale } from '../i18n/locale';
@@ -167,6 +168,7 @@ interface Props {
   onSelect: (id: string) => void;
   onManageCategories: () => void;
   onManageTags: () => void;
+  onManageProducts: () => void;
   onManageEmployees: () => void;
   onManageAccount: () => void;
 }
@@ -211,6 +213,7 @@ function SidebarPanel({
   onSelect,
   onManageCategories,
   onManageTags,
+  onManageProducts,
   onManageEmployees,
   onManageAccount,
   showClose,
@@ -362,6 +365,7 @@ function SidebarPanel({
               <div className="space-y-1 pb-1 pl-3 max-lg:pl-2">
                 <NavItem icon={<Settings size={16} />} label={app.sidebar.manageCategories} onClick={go(onManageCategories)} />
                 <NavItem icon={<Tag size={16} />} label={app.sidebar.manageTags} onClick={go(onManageTags)} />
+                <NavItem icon={<ShoppingBag size={16} />} label={app.sidebar.manageProducts} onClick={go(onManageProducts)} />
                 {showCompanyFeatures ? (
                   <NavItem icon={<Users size={16} />} label={app.sidebar.manageEmployees} onClick={go(onManageEmployees)} />
                 ) : null}

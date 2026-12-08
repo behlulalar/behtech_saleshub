@@ -9,6 +9,7 @@ import ResetPassword from './components/ResetPassword';
 import VerifyEmail from './components/VerifyEmail';
 import CategoryManager from './components/CategoryManager';
 import TagManager from './components/TagManager';
+import ProductCatalog from './components/ProductCatalog';
 import CategoryPauseBanner from './components/CategoryPauseBanner';
 import Dashboard, { nextUpCount } from './components/Dashboard';
 import LeadDetail from './components/LeadDetail';
@@ -150,6 +151,7 @@ function AppInner() {
   const [formCategory, setFormCategory] = useState('');
   const [showCategoryManager, setShowCategoryManager] = useState(false);
   const [showTagManager, setShowTagManager] = useState(false);
+  const [showProductCatalog, setShowProductCatalog] = useState(false);
   const [showEmployeeManager, setShowEmployeeManager] = useState(false);
   const [showLeadImport, setShowLeadImport] = useState(false);
   const [showLeadDiscovery, setShowLeadDiscovery] = useState(false);
@@ -628,6 +630,13 @@ function AppInner() {
     }
   };
 
+  const handleLeadOfferChanged = async () => {
+    if (!viewingLead) return;
+    const updated = await api.getLead(viewingLead.id);
+    setViewingLead(updated);
+    setLeads((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+  };
+
   const handleAddLeadPayment = async (amount: number) => {
     if (!viewingLead) return;
     const updated = await api.addLeadPayment(viewingLead.id, amount);
@@ -967,6 +976,7 @@ function AppInner() {
         onSelect={goToCategory}
         onManageCategories={() => setShowCategoryManager(true)}
         onManageTags={() => setShowTagManager(true)}
+        onManageProducts={() => setShowProductCatalog(true)}
         onManageEmployees={() => {
           loadEmployees().catch(console.error);
           setShowEmployeeManager(true);
@@ -1179,6 +1189,7 @@ function AppInner() {
           onEdit={() => handleOpenEdit(viewingLead)}
           onClose={() => setViewingLead(null)}
           onAddPayment={isOwner ? handleAddLeadPayment : undefined}
+          onOfferChanged={isOwner ? handleLeadOfferChanged : undefined}
           readOnly={!isOwner}
         />
       )}
@@ -1232,6 +1243,10 @@ function AppInner() {
           onDelete={handleDeleteCategory}
           onClose={() => setShowCategoryManager(false)}
         />
+      )}
+
+      {showProductCatalog && isOwner && (
+        <ProductCatalog categories={categories} onClose={() => setShowProductCatalog(false)} />
       )}
 
       {showTagManager && (
