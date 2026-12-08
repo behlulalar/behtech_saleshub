@@ -141,6 +141,14 @@ class Settings(BaseSettings):
     nvidia_enable_thinking: bool = True
     nvidia_agent_enable_thinking: bool = False
 
+    # Groq (OpenAI uyumlu, ücretsiz katman, gönderilen veri eğitime kullanılmaz). CRM verisi işleyen ajan
+    # adımları yalnızca böyle sağlayıcılara gider (docs/ai/MODEL-HARITASI.md §2).
+    groq_api_key: str = ""
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    groq_timeout_sec: float = 30.0
+    # Satış takipçisi taslağı: sırayla denenir. Qwen Groq'ta "önizleme", gpt-oss-120b kalıcı model (yedek).
+    agent_draft_models: str = "groq:qwen/qwen3.8-27b,groq:openai/gpt-oss-120b"
+
     # Tavily web araması (lead zenginleştirme ajanı) ve sayfa getirme sınırları
     tavily_api_key: str = ""
     tavily_base_url: str = "https://api.tavily.com"
