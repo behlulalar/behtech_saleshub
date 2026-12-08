@@ -56,7 +56,7 @@ Ajanlar dışarıya mesaj göndermez; her öneri gelen kutusuna düşer, sahip o
 - `~/.claude/CLAUDE.md` (global talimat) dosyasını değiştirme.
 - Commit etme: `docs/akis*`, `docs/leads`, `docs/test`, `pdf/` (kullanıcının), `frontend/tsconfig.tsbuildinfo`.
 - Gemini kullanma (sahip kararı). Upwork işine model bağlanmaz; Upwork'ü Claude bağlantı üzerinden, her dış adımda
-  onayla yürütür. Ajanlar yalnızca API'deki ücretsiz açık kaynak modellerle çalışır (NVIDIA, Groq, Cloudflare, Z.ai); RTX 5090 Sales Hub'ın parçası değil. CRM verisi NVIDIA'ya gitmez; satış takipçisi taslağı Groq'ta Qwen3.8 27B, yedeği gpt-oss-120b. **Groq anahtarını sahip ekler** (`GROQ_API_KEY`, sunucu `.env`), gelene kadar taslaklar sabit şablondan.
+  onayla yürütür. Ajanlar yalnızca API'deki ücretsiz açık kaynak modellerle çalışır (NVIDIA, Groq, Cloudflare, Z.ai); RTX 5090 Sales Hub'ın parçası değil. CRM verisi NVIDIA'ya gitmez; satış takipçisi taslağı Groq'ta Qwen3.8 27B, yedeği gpt-oss-120b. Groq anahtarı canlıda tanımlı (8 Aralık); ölçüm ve karar: `ASISTAN-VE-AJANLAR.md` §8 "Satış takipçisi — mesaj taslağı".
 - Taslak mesajlarda "siz" dili; referans programı önerme; aracılara komisyon/indirim yok.
 
 ### Üslup
