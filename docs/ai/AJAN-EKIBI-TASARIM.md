@@ -163,10 +163,11 @@ Onayın etkisi türe göre:
 
 | Bulgu türü | Onaylanınca | Reddedilince |
 |---|---|---|
-| `lead_candidate` | Lead talebi oluşturulup onaylanır → lead + zenginleştirme kuyruğu | Neden kaydedilir; aynı işletme bir daha önerilmez (`dedupe_key`) |
+| `lead_candidate` | Lead oluşturulur (kaynak: ajan). Zenginleştirme kendiliğinden başlamaz; Tavily harcaması sahibin kararıyla | Neden kaydedilir; aynı işletme bir daha önerilmez (`dedupe_key`) |
 | `followup_task` | Göreve/hatırlatmaya dönüşür | Neden kaydedilir |
 | `market_note` | Rapor arşivine "onaylı" olarak geçer | Neden kaydedilir |
-| `message_draft` | Kopyalanabilir taslak olarak lead'e eklenir (gönderim yok) | Neden kaydedilir |
+| `segment_suggestion` | Müşteri avcısının hedef listesine eklenir | Neden kaydedilir |
+| `message_draft` | Lead'in aktivite geçmişine "Mesaj taslağı (gönderilmedi)" olarak eklenir; gönderim yok | Neden kaydedilir |
 
 Toplu işlem: "Bu ajandan gelen bekleyenlerin hepsini reddet" gibi toplu butonlar olacak, ama "hepsini onayla"
 olmayacak (her onay bir bakış gerektirsin).
@@ -511,7 +512,7 @@ Her adım ayrı PR; her PR'da ana belgedeki değişiklik günlüğü güncelleni
 | 0 | Ürün kataloğu ✅ (2026-12-08) | `products` (ad, açıklama, sektör) + `product_prices` (süre: aylık/3/6/12 ay, liste fiyatı, para birimi); Ayarlar'da katalog ekranı; lead'e teklif edilen ürün, süre, fiyat ve tarih | API testleri; yerelde elle deneme |
 | 1 | Temel tablolar ✅ (2026-12-08) | `agent_settings`, `agent_runs`, `agent_findings`, `finding_evidence` + modeller | Birim testleri |
 | 2 | Orkestratör + bütçe ✅ (2026-12-08) | `jobs/run_agents.py`, bütçe hesabı (ayrı 300k ajan kotası), `skipped_budget`, kilit (aynı anda tek ajan) | Sahte ajanla testler |
-| 3 | Gelen kutusu API | listele, onayla/düzelt/reddet, etki işleyicileri (`lead_candidate` → lead talebi) | API testleri |
+| 3 | Gelen kutusu API ✅ (2026-12-08) | listele, onayla/düzelt/reddet, etki işleyicileri (`lead_candidate` → lead talebi) | API testleri |
 | 4 | Gelen kutusu arayüzü | Intelligence → Ajanlar sayfası (gelen kutusu + ajanlar) | Yerelde elle deneme |
 | 5 | Müşteri avcısı (gölge mod) | Segment yönetimi, akış §10, kartlar | Sabit Places yanıtlarıyla testler; canlıda gölge mod |
 | 6 | Sabah özeti bölümü | Ajan özeti + bütçe durumu | E-posta önizlemesi (yalnızca sahibe) |
