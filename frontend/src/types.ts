@@ -1059,16 +1059,12 @@ export const ANALYTICS_VIEWS: AnalyticsView[] = [
 ];
 
 export type IntelligenceView =
-  | 'intel-diagnoses'
-  | 'intel-actions'
   | 'intel-assistant'
   | 'intel-ai-usage'
   | 'intel-agent'
   | 'intel-agents';
 
 export const INTELLIGENCE_VIEWS: IntelligenceView[] = [
-  'intel-diagnoses',
-  'intel-actions',
   'intel-assistant',
   'intel-ai-usage',
   'intel-agent',

@@ -839,8 +839,6 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'analiz-mesaj-surumleri': 'Mesaj sürümleri',
       },
       intelligenceItems: {
-        'intel-diagnoses': 'Neler aksıyor',
-        'intel-actions': 'Önerilen işler',
         'intel-assistant': 'Sohbet',
         'intel-ai-usage': 'Yapay zekâ bağlantısı',
         'intel-agent': 'Araştırmacı',
@@ -961,14 +959,6 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         },
       },
       intelligence: {
-        'intel-diagnoses': {
-          title: 'Asistan',
-          description: 'Satışın nerede tıkandığı ve ne yapılabileceği',
-        },
-        'intel-actions': {
-          title: 'Asistan',
-          description: 'Asistanın önerdiği işler; onaylarsan uygulanır',
-        },
         'intel-assistant': {
           title: 'Asistan',
           description: 'Müşterilerin ve satışların hakkında soru sor',
@@ -1765,8 +1755,6 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'analiz-mesaj-surumleri': 'Message variants',
       },
       intelligenceItems: {
-        'intel-diagnoses': 'What is stuck',
-        'intel-actions': 'Suggested work',
         'intel-assistant': 'Chat',
         'intel-ai-usage': 'AI connection',
         'intel-agent': 'Agent',
@@ -1887,14 +1875,6 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         },
       },
       intelligence: {
-        'intel-diagnoses': {
-          title: 'Assistant',
-          description: 'Where sales get stuck and what could help',
-        },
-        'intel-actions': {
-          title: 'Assistant',
-          description: 'Work the assistant suggests; applied once you approve',
-        },
         'intel-assistant': {
           title: 'Assistant',
           description: 'Ask about your customers and sales',
