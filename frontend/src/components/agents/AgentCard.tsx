@@ -13,13 +13,8 @@ interface Props {
 const MODES: AgentMode[] = ['off', 'shadow', 'on'];
 
 
-// Kartın üstündeki durum etiketi: kare etiket + nokta
-const STATUS_TAG: Record<AgentMode | 'soon', { label: string; dot: string; cls: string }> = {
-  on: { label: 'Çalışıyor', dot: 'bg-emerald-600', cls: 'bg-emerald-50 text-emerald-800' },
-  shadow: { label: 'Deneme (gölge)', dot: 'bg-amber-500', cls: 'bg-amber-50 text-amber-800' },
-  off: { label: 'Kapalı', dot: 'bg-surface-400', cls: 'bg-surface-100 text-surface-800/75' },
-  soon: { label: 'Henüz hazır değil', dot: 'bg-surface-300', cls: 'bg-surface-100 text-surface-800/60' },
-};
+// Henüz yazılmamış ajanın etiketi (çalışan ajanların durumu sağdaki Kapalı/Gölge/Açık düğmesinde)
+const SOON_TAG = { label: 'Henüz hazır değil', dot: 'bg-surface-300', cls: 'bg-surface-100 text-surface-800/60' };
 
 export default function AgentCard({ agent: a, onChanged }: Props) {
   const [busy, setBusy] = useState(false);
@@ -59,7 +54,7 @@ export default function AgentCard({ agent: a, onChanged }: Props) {
   const budgets = Object.entries(a.today).filter(([, b]) => b.limit > 0);
   const tokensMonth = a.month_spent.tokens ?? 0;
 
-  const status = STATUS_TAG[a.implemented ? a.mode : 'soon'];
+  const status = SOON_TAG;
 
   if (!a.implemented) {
     return (
@@ -81,14 +76,9 @@ export default function AgentCard({ agent: a, onChanged }: Props) {
     <article className="rounded-xl border border-surface-200 bg-white p-4" data-testid="agent-card">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <p role="heading" aria-level={3} className="text-base font-semibold text-surface-900">
-              {a.label}
-            </p>
-            <span className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-xs font-medium ${status.cls}`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} /> {status.label}
-            </span>
-          </div>
+          <p role="heading" aria-level={3} className="text-base font-semibold text-surface-900">
+            {a.label}
+          </p>
           <p className="mt-1 text-sm leading-snug text-surface-800/85">{a.description}</p>
         </div>
         <div role="radiogroup" aria-label={`${a.label} modu`} className="inline-flex rounded-lg border border-surface-200 p-0.5">
