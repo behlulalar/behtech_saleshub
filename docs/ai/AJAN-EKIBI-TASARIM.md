@@ -513,7 +513,7 @@ Her adım ayrı PR; her PR'da ana belgedeki değişiklik günlüğü güncelleni
 | 1 | Temel tablolar ✅ (2026-12-08) | `agent_settings`, `agent_runs`, `agent_findings`, `finding_evidence` + modeller | Birim testleri |
 | 2 | Orkestratör + bütçe ✅ (2026-12-08) | `jobs/run_agents.py`, bütçe hesabı (ayrı 300k ajan kotası), `skipped_budget`, kilit (aynı anda tek ajan) | Sahte ajanla testler |
 | 3 | Gelen kutusu API ✅ (2026-12-08) | listele, onayla/düzelt/reddet, etki işleyicileri (`lead_candidate` → lead talebi) | API testleri |
-| 4 | Gelen kutusu arayüzü | Intelligence → Ajanlar sayfası (gelen kutusu + ajanlar) | Yerelde elle deneme |
+| 4 | Gelen kutusu arayüzü ✅ (2026-12-08) | Intelligence → Ajanlar sayfası (gelen kutusu + ajanlar) | Yerelde elle deneme |
 | 5 | Müşteri avcısı (gölge mod) | Segment yönetimi, akış §10, kartlar | Sabit Places yanıtlarıyla testler; canlıda gölge mod |
 | 6 | Sabah özeti bölümü | Ajan özeti + bütçe durumu | E-posta önizlemesi (yalnızca sahibe) |
 | 7 | 2 hafta gözlem | Onay oranı, yanlış oranı, maliyet | Ana belgeye ölçümler → açık moda geçiş kararı |
