@@ -10,16 +10,23 @@ interface Props {
 }
 
 type Tab = 'inbox' | 'agents';
-type StatusFilter = 'new' | 'decided';
+type InboxTab = AgentKey | 'decided';
 
 const DECIDED = 'approved,edited,rejected,expired';
+
+/** Gelen kutusu sekmeleri işe göre adlandırılır; sıra burada. */
+const INBOX_TABS: { key: AgentKey; label: string }[] = [
+  { key: 'sales_follower', label: 'Takip edilecekler' },
+  { key: 'lead_hunter', label: 'Yeni adaylar' },
+  { key: 'market_researcher', label: 'Pazar notları' },
+  { key: 'marketing_drafter', label: 'Pazarlama taslakları' },
+];
 
 export default function AgentsView({ onOpenLead }: Props) {
   const [tab, setTab] = useState<Tab>('inbox');
   const [overview, setOverview] = useState<AgentsOverview | null>(null);
   const [findings, setFindings] = useState<AgentFindingItem[] | null>(null);
-  const [status, setStatus] = useState<StatusFilter>('new');
-  const [agentFilter, setAgentFilter] = useState<AgentKey | ''>('');
+  const [inboxTab, setInboxTab] = useState<InboxTab | null>(null);
   const [error, setError] = useState('');
   const [bulkBusy, setBulkBusy] = useState(false);
 
@@ -32,14 +39,19 @@ export default function AgentsView({ onOpenLead }: Props) {
   }, []);
 
   const loadFindings = useCallback(async () => {
+    if (inboxTab === null) return;
     setFindings(null);
     try {
-      setFindings(await api.getAgentFindings(status === 'new' ? 'new' : DECIDED, agentFilter || undefined));
+      setFindings(
+        inboxTab === 'decided'
+          ? await api.getAgentFindings(DECIDED)
+          : await api.getAgentFindings('new', inboxTab),
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Öneriler yüklenemedi');
       setFindings([]);
     }
-  }, [status, agentFilter]);
+  }, [inboxTab]);
 
   useEffect(() => {
     void loadOverview();
@@ -49,14 +61,36 @@ export default function AgentsView({ onOpenLead }: Props) {
     void loadFindings();
   }, [loadFindings]);
 
+  // Yazılmış ajanların sekmeleri (bekleyeni olan yazılmamış ajan da görünür).
+  const tabs = INBOX_TABS.filter((t) => {
+    const a = overview?.agents.find((x) => x.key === t.key);
+    return a && (a.implemented || a.pending > 0);
+  });
+
+  // İlk açılışta bekleyeni olan ilk sekme.
+  useEffect(() => {
+    if (inboxTab !== null || !overview) return;
+    const first = tabs.find((t) => (overview.agents.find((a) => a.key === t.key)?.pending ?? 0) > 0);
+    setInboxTab(first?.key ?? tabs[0]?.key ?? 'decided');
+  }, [overview, inboxTab, tabs]);
+
   const onDecided = (updated: AgentFindingItem) => {
-    setFindings((list) => (list ? list.map((f) => (f.id === updated.id ? updated : f)) : list));
+    // Bekleyen sekmesinde karar verilen öneri listeden kalkar (Karar verilenler'e geçer).
+    setFindings((list) =>
+      list
+        ? updated.status !== 'new' && inboxTab !== 'decided'
+          ? list.filter((f) => f.id !== updated.id)
+          : list.map((f) => (f.id === updated.id ? updated : f))
+        : list,
+    );
     void loadOverview();
   };
 
   const onAgentChanged = (updated: AgentInfo) => {
     setOverview((o) => (o ? { ...o, agents: o.agents.map((a) => (a.key === updated.key ? updated : a)) } : o));
   };
+
+  const agentFilter = inboxTab && inboxTab !== 'decided' ? inboxTab : null;
 
   const rejectAllFromAgent = async () => {
     if (!agentFilter || !overview) return;
@@ -125,40 +159,40 @@ export default function AgentsView({ onOpenLead }: Props) {
 
       {tab === 'inbox' ? (
         <section className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              className="input-field w-auto py-1.5 text-sm"
-              value={status}
-              onChange={(e) => setStatus(e.target.value as StatusFilter)}
-              aria-label="Durum"
-            >
-              <option value="new">Bekleyenler</option>
-              <option value="decided">Karar verilenler</option>
-            </select>
-            <select
-              className="input-field w-auto py-1.5 text-sm"
-              value={agentFilter}
-              onChange={(e) => setAgentFilter(e.target.value as AgentKey | '')}
-              aria-label="Ajan"
-            >
-              <option value="">Tüm ajanlar</option>
-              {overview?.agents.map((a) => (
-                <option key={a.key} value={a.key}>
-                  {a.label}
-                </option>
-              ))}
-            </select>
-            {status === 'new' && agentFilter && pendingOfFilter > 0 ? (
+          <div className="flex items-center gap-1 overflow-x-auto whitespace-nowrap border-b border-surface-200" role="tablist" aria-label="Gelen kutusu">
+            {[...tabs.map((t) => ({ key: t.key as InboxTab, label: t.label, count: overview?.agents.find((a) => a.key === t.key)?.pending ?? 0 })),
+              { key: 'decided' as InboxTab, label: 'Karar verilenler', count: 0 }].map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={inboxTab === t.key}
+                onClick={() => setInboxTab(t.key)}
+                className={`-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition ${
+                  inboxTab === t.key
+                    ? 'border-surface-900 font-semibold text-surface-900'
+                    : 'border-transparent text-surface-800/60 hover:text-surface-900'
+                }`}
+              >
+                {t.label}
+                {t.count ? (
+                  <span className="rounded bg-surface-100 px-1.5 font-mono text-xs text-surface-800">{t.count}</span>
+                ) : null}
+              </button>
+            ))}
+          </div>
+          {agentFilter && pendingOfFilter > 0 ? (
+            <div className="flex justify-end">
               <button
                 type="button"
-                className="ml-auto text-xs text-rose-700 hover:underline disabled:opacity-50"
+                className="text-xs text-rose-700 hover:underline disabled:opacity-50"
                 onClick={() => void rejectAllFromAgent()}
                 disabled={bulkBusy}
               >
-                Bu ajanın bekleyenlerini reddet ({pendingOfFilter})
+                Bu sekmedekilerin hepsini reddet ({pendingOfFilter})
               </button>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
 
           {findings === null ? (
             <div className="flex items-center gap-2 py-8 text-sm text-surface-800/60">
@@ -167,15 +201,16 @@ export default function AgentsView({ onOpenLead }: Props) {
           ) : findings.length === 0 ? (
             <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-surface-200 py-10 text-center text-sm text-surface-800/60">
               <Inbox size={22} />
-              {status === 'new'
+              {inboxTab !== 'decided'
                 ? 'Bekleyen öneri yok. Ajanlar çalıştıkça buldukları buraya düşer; siz onaylamadan hiçbir şey CRM\'e girmez.'
                 : 'Henüz karar verilmiş öneri yok.'}
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-1.5">
               {findings.map((f) => (
                 <FindingCard
                   key={f.id}
+                  collapsible
                   finding={f}
                   rejectReasons={overview?.reject_reasons ?? []}
                   onDecided={onDecided}
