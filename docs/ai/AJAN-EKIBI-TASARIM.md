@@ -1,8 +1,8 @@
 # Ajan Ekibi — Ayrıntılı Tasarım
 
 > Durum: **Taslak v1.3 (2026-12-08)** — §13'teki beş soru cevaplandı (ayrı ajan kotası, rakip listesini ajan çıkarır,
-> ürün kataloğu eklenecek, aracılara karşılık yok, mesajlarda "siz"); ajanlar şimdilik yalnızca API ile, kendi GPU
-> sunucusu sonraya. Satış takipçisi, pazar araştırmacısı ve pazarlama taslakçısı §11'de; Upwork kapsam dışı. Onaylanan kararlar
+> ürün kataloğu eklenecek, aracılara karşılık yok, mesajlarda "siz"); ajanlar yalnızca API'deki ücretsiz modellerle
+> çalışır (RTX 5090 kapsam dışı). Satış takipçisi, pazar araştırmacısı ve pazarlama taslakçısı §11'de; Upwork kapsam dışı. Onaylanan kararlar
 > [Açık sorular](#13-sahibe-açık-sorular) bölümünden çıkarılıp ilgili bölüme işlenir.
 > Üst belge: [ASISTAN-VE-AJANLAR.md](ASISTAN-VE-AJANLAR.md) (modeller, ölçümler, değişiklik günlüğü).
 
@@ -529,7 +529,7 @@ Cevaplananlar (2026-12-08):
 5. **Mesaj tonu:** "siz" dili (§11.2, §11.4).
 
 Altyapı kararı (2026-12-08): ajanlar şimdilik yalnızca API'lerle çalışır (önce NVIDIA; Groq, Cloudflare, Z.ai
-anahtarları sonra). RTX 5090 sunucusu bu sisteme sonra bağlanacak.
+anahtarları sahip alınca). Sahip kararı (2026-12-08, son): **RTX 5090 Sales Hub'ın parçası değil**; yalnızca merak konusuydu. Sales Hub API'den sunulan ücretsiz açık kaynak modellerle çalışır (NVIDIA, Groq, Cloudflare, Z.ai…).
 
 ## 14. Uygulama adımları
 

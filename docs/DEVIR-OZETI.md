@@ -13,7 +13,7 @@ Ayrıntılı teknik belgeler (bunları da oku, burada tekrar edilmedi):
 |---|---|
 | [docs/ai/ASISTAN-VE-AJANLAR.md](ai/ASISTAN-VE-AJANLAR.md) | Asistan, zenginleştirme ajanı, modeller, ayarlar, **değişiklik günlüğü (§7)**, açık işler (§10). Her AI PR'ında güncellenir |
 | [docs/ai/AJAN-EKIBI-TASARIM.md](ai/AJAN-EKIBI-TASARIM.md) | Ajan ekibinin tasarımı: veri modeli, gelen kutusu, bütçe, müşteri avcısı (§10), sonraki ajanlar (§11), sahip kararları (§13), **uygulama adımları (§14)** |
-| [docs/ai/MODEL-HARITASI.md](ai/MODEL-HARITASI.md) | Rol ↔ model ön tahmini, ücretsiz sağlayıcılar, RTX 5090 |
+| [docs/ai/MODEL-HARITASI.md](ai/MODEL-HARITASI.md) | Rol ↔ model ön tahmini, ücretsiz sağlayıcılar |
 | [docs/ai/AJAN-ORKESTRASYON-REHBERI.md](ai/AJAN-ORKESTRASYON-REHBERI.md) | Ajan/orkestrasyon kavramları |
 | [docs/tasarim/CALISMA-ALANI-VE-KISISELLESTIRME.md](tasarim/CALISMA-ALANI-VE-KISISELLESTIRME.md) | Görevler (K1), panolar (K2) ve sonraki kademeler (K3–K5) |
 
@@ -56,7 +56,7 @@ Ajanlar dışarıya mesaj göndermez; her öneri gelen kutusuna düşer, sahip o
 - `~/.claude/CLAUDE.md` (global talimat) dosyasını değiştirme.
 - Commit etme: `docs/akis*`, `docs/leads`, `docs/test`, `pdf/` (kullanıcının), `frontend/tsconfig.tsbuildinfo`.
 - Gemini kullanma (sahip kararı). Upwork işine model bağlanmaz; Upwork'ü Claude bağlantı üzerinden, her dış adımda
-  onayla yürütür. Ajanlar şimdilik yalnızca API ile (önce NVIDIA); RTX 5090 sonra bağlanacak.
+  onayla yürütür. Ajanlar yalnızca API'deki ücretsiz açık kaynak modellerle çalışır (NVIDIA, Groq, Cloudflare, Z.ai); RTX 5090 Sales Hub'ın parçası değil. CRM verisi NVIDIA'ya gitmez; satış takipçisi taslağı Groq'ta Qwen3.8 27B, yedeği gpt-oss-120b. **Groq anahtarını sahip ekler** (`GROQ_API_KEY`, sunucu `.env`), gelene kadar taslaklar sabit şablondan.
 - Taslak mesajlarda "siz" dili; referans programı önerme; aracılara komisyon/indirim yok.
 
 ### Üslup
