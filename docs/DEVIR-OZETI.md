@@ -203,6 +203,7 @@ Kullanıcıdan beklenen: gelen kutusundaki adaylara karar vermek ve reddederken 
 
 ### Diğer açık işler
 
+- Ekrandan kaldırılıp ileride yeniden kurulacak işler (satış teşhisi, önerilen işler, şirket özeti): [YAPILACAKLAR.md](YAPILACAKLAR.md).
 - Yerel geliştirme DB'sindeki artık kayıtları temizlemeyi teklif et (önce sor).
 - Bilinen küçük hata: müşteri penceresinden görev eklenince liste yenilenmiyor.
 - `ASISTAN-VE-AJANLAR.md` §10'daki açık maddeler (search_leads sınırı, geri bildirim etkisi ölçümü, sabah
