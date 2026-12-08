@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { api } from '../../api';
-import { ChevronDown, ChevronUp, ClipboardList, Compass, PenTool, Pencil, Radar } from '../../ui-icons';
-import type { AppIcon } from '../../ui-icons';
+import { ChevronDown, ChevronUp, Pencil } from '../../ui-icons';
 import type { AgentInfo, AgentMode, AgentRunItem } from '../../types';
 import HunterTargets from './HunterTargets';
 import { MODE_HINT, MODE_LABEL, RESOURCE_LABEL, RUN_STATUS, formatDateTime, scheduleText } from './agentUi';
@@ -13,12 +12,6 @@ interface Props {
 
 const MODES: AgentMode[] = ['off', 'shadow', 'on'];
 
-const AGENT_ICON: Record<string, AppIcon> = {
-  lead_hunter: Radar,
-  sales_follower: ClipboardList,
-  market_researcher: Compass,
-  marketing_drafter: PenTool,
-};
 
 // Kartın üstündeki durum etiketi: kare etiket + nokta
 const STATUS_TAG: Record<AgentMode | 'soon', { label: string; dot: string; cls: string }> = {
@@ -66,15 +59,11 @@ export default function AgentCard({ agent: a, onChanged }: Props) {
   const budgets = Object.entries(a.today).filter(([, b]) => b.limit > 0);
   const tokensMonth = a.month_spent.tokens ?? 0;
 
-  const Icon = AGENT_ICON[a.key] ?? ClipboardList;
   const status = STATUS_TAG[a.implemented ? a.mode : 'soon'];
 
   if (!a.implemented) {
     return (
       <article className="flex items-center gap-3 rounded-xl border border-dashed border-surface-200 bg-surface-50/60 px-4 py-3" data-testid="agent-card">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface-100 text-surface-800/45">
-          <Icon size={18} />
-        </span>
         <div className="min-w-0 flex-1">
           <p role="heading" aria-level={3} className="text-[15px] font-semibold text-surface-800/75">
             {a.label}
@@ -91,9 +80,6 @@ export default function AgentCard({ agent: a, onChanged }: Props) {
   return (
     <article className="rounded-xl border border-surface-200 bg-white p-4" data-testid="agent-card">
       <div className="flex flex-wrap items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-900 text-white">
-          <Icon size={20} />
-        </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <p role="heading" aria-level={3} className="text-base font-semibold text-surface-900">
