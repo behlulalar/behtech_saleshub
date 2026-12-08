@@ -306,6 +306,11 @@ Her çalışmada sıradaki 1-2 segment taranır (döngüsel); yüksek öncelikli
 7. En iyi N adayı (günlük sınır) bulgu olarak yaz: Places kaydı + varsa site/Instagram kanıtı
 ```
 
+> **Uygulama notu (2026-12-08, v1):** 5. adım (Tavily) ve model özeti henüz yok; kart özeti kurallarla yazılır.
+> Places alan maskesine `businessStatus`, `websiteUri`, `googleMapsUri` eklendi (aynı Enterprise SKU).
+> "Son değerlendirme 12 aydan eski" kuralı için yorum verisi çekilmiyor (pahalı); yerine "hiç değerlendirmesi yok" eleniyor.
+> Onay zenginleştirmeyi kendiliğinden başlatmaz (adım 3 kararı); aşağıdaki "ertesi gece zenginleştirme" satırı bu yüzden geçersiz.
+
 Model kullanımı v1'de **yok ya da en az**: adımlar 1–4 ve 6 kurallarla yapılır. Model yalnızca 5. adımda
 (arama sonuçlarından numara seçme) ve isteğe bağlı olarak kartın tek cümlelik Türkçe özetinde kullanılır
 (özet §6/2 denetiminden geçer).
@@ -514,7 +519,7 @@ Her adım ayrı PR; her PR'da ana belgedeki değişiklik günlüğü güncelleni
 | 2 | Orkestratör + bütçe ✅ (2026-12-08) | `jobs/run_agents.py`, bütçe hesabı (ayrı 300k ajan kotası), `skipped_budget`, kilit (aynı anda tek ajan) | Sahte ajanla testler |
 | 3 | Gelen kutusu API ✅ (2026-12-08) | listele, onayla/düzelt/reddet, etki işleyicileri (`lead_candidate` → lead talebi) | API testleri |
 | 4 | Gelen kutusu arayüzü ✅ (2026-12-08) | Intelligence → Ajanlar sayfası (gelen kutusu + ajanlar) | Yerelde elle deneme |
-| 5 | Müşteri avcısı (gölge mod) | Segment yönetimi, akış §10, kartlar | Sabit Places yanıtlarıyla testler; canlıda gölge mod |
+| 5 | Müşteri avcısı (gölge mod) ✅ kod (2026-12-08) | Segment yönetimi, akış §10, kartlar | Sabit Places yanıtlarıyla testler; canlıda gölge mod |
 | 6 | Sabah özeti bölümü | Ajan özeti + bütçe durumu | E-posta önizlemesi (yalnızca sahibe) |
 | 7 | 2 hafta gözlem | Onay oranı, yanlış oranı, maliyet | Ana belgeye ölçümler → açık moda geçiş kararı |
 

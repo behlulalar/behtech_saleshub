@@ -161,13 +161,18 @@ def _apply_message_draft(db: Session, owner: User, org_id: int, f: AgentFinding,
 
 
 def _apply_segment(db: Session, owner: User, org_id: int, f: AgentFinding, data: dict) -> str:
-    segment = data.get("segment")
-    if not isinstance(segment, dict) or not segment:
-        raise HTTPException(status_code=400, detail="Hedef bilgisi eksik")
+    from agents.lead_hunter import clean_segment, segment_key
+
+    try:
+        segment = clean_segment(data.get("segment"))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"Hedef bilgisi geçersiz: {exc}") from None
+    if not db.query(CategoryModel).filter(CategoryModel.user_id == org_id, CategoryModel.id == segment["category"]).first():
+        raise HTTPException(status_code=400, detail="Kategori bulunamadı; düzeltirken var olan bir kategori seçin")
     row = get_settings(db, org_id, "lead_hunter")
     config = load_json(row.config_json, {})
     segments = list(config.get("segments") or [])
-    if segment not in segments:
+    if segment_key(segment) not in {segment_key(s) for s in segments if isinstance(s, dict) and s.get("sector") and s.get("city")}:
         segments.append(segment)
     config["segments"] = segments
     row.config_json = _dump(config)
