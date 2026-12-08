@@ -146,6 +146,13 @@ def test_templates_pass_their_own_check(db):
         assert sf.check_draft(sf.template_draft(c), c) is None, rule
 
 
+def test_apostrophe_names_pass(db):
+    lead(db, "Ali’s Men’s Club", "Cevap Yok", activity_days=30)
+    [c] = sf.select_candidates(db, ORG, TODAY)
+    assert sf.check_draft(sf.template_draft(c), c) is None
+    assert sf.check_draft("Merhaba, Men’s Club'a uğramak isteriz. İyi çalışmalar dileriz. BehTech", c) is None
+
+
 @pytest.mark.parametrize("text,problem", [
     ("Merhaba Ahmet, teklifimiz 15.000 TL idi. İyi çalışmalar dileriz. BehTech", "sayı"),
     ("Merhaba Ahmet, Mehmet Bey ile konuşmuştuk. İyi çalışmalar dileriz. BehTech", "ad: Mehmet"),
