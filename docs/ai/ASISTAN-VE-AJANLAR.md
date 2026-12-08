@@ -221,6 +221,7 @@ venv/bin/python -m ai.eval.run_assistant_eval \
 | 2026-12-07 | Asistana salt okunur `list_tasks` aracı; "bugün ne yapmalıyım" sorusunda kendi görevleri de söylenir | Henüz ölçülmedi; görev soruları test setine eklenecek |
 | 2026-12-08 | Model haritası taslağı: ücretsiz sağlayıcılar (NVIDIA, Groq, Gemini, Cloudflare…), kendi GPU sunucusu adayları, 10 rol için ana/yedek model ön tahmini, "CRM verisi eğitime kullanan sağlayıcıya gitmez" kuralı | Henüz ölçülmedi; her rol için test seti kurulacak |
 | 2026-12-08 | Model haritası v0.2: kendi GPU RTX 5090 32 GB (sığan modeller), önce API, Upwork kapsam dışı. Ajan tasarımı v1.2: satış takipçisi, pazar araştırmacısı (fiyat/rakip, boşluk, kanal/aracı), pazarlama taslakçısı; ortak "ara → oku → çıkar → doğrula" hattı | Henüz ölçülmedi; uygulama sırası müşteri avcısı → satış takipçisi → pazar araştırmacısı |
+| 2026-12-08 | Model haritası v0.3: Gemini çıkarıldı (sahip kararı); Amazon Bedrock, DeepSeek, Z.ai, Qwen, Kimi, MiniMax, Cohere durumu; uydurma oranı bölümü; araştırma çıkarımı DeepSeek V4.1 Flash, doğrulayıcı yedeği Llama 3.3 70B. Orkestrasyon rehberi ve Jev değerlendirmesi (şimdilik kullanılmıyor) | Henüz ölçülmedi |
 
 ## 8. Model karşılaştırmaları
 
@@ -292,6 +293,7 @@ Düşünme kapalıyken başka işletmenin hesabını hiç seçmedi; kaçırdığ
 
 Ayrıntılı tasarım: [AJAN-EKIBI-TASARIM.md](AJAN-EKIBI-TASARIM.md) (veri modeli, gelen kutusu, bütçe, takvim, müşteri avcısı).
 Model seçimi: [MODEL-HARITASI.md](MODEL-HARITASI.md) (ücretsiz sağlayıcılar, kendi GPU sunucusu, rol ↔ model ön tahmini).
+Ajan ve orkestrasyon kavramları, Jev değerlendirmesi: [AJAN-ORKESTRASYON-REHBERI.md](AJAN-ORKESTRASYON-REHBERI.md).
 
 Hedef: sahibin sürekli soru sormasına gerek kalmadan, takvimle **kendi başına çalışan**, her biri tek bir işten
 sorumlu ajanlar. Acele yok; her kademe oturduktan sonra sıradakine geçilir.
