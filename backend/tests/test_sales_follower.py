@@ -155,7 +155,7 @@ def test_apostrophe_names_pass(db):
 
 @pytest.mark.parametrize("text,problem", [
     ("Merhaba Ahmet, teklifimiz 15.000 TL idi. İyi çalışmalar dileriz. BehTech", "sayı"),
-    ("Merhaba Ahmet, Mehmet Bey ile konuşmuştuk. İyi çalışmalar dileriz. BehTech", "ad: Mehmet"),
+    ("Merhaba Ahmet, Mehmet ile konuşmuştuk. İyi çalışmalar dileriz. BehTech", "ad: Mehmet"),
     ("Merhaba Ahmet, teklife bakabilirsin. İyi çalışmalar dileriz. BehTech", "sen"),
     ("Merhaba Ahmet, bu ay indirim var. İyi çalışmalar dileriz. BehTech", "yasak"),
     ("Merhaba, **teklif** hatırlatma. BehTech", "yasak"),
@@ -309,3 +309,17 @@ def test_model_greeting_replaced_in_run(db, monkeypatch):
     run_agent(db, ORG, "sales_follower")
     body = json.loads(db.query(AgentFinding).one().payload_json)["body"]
     assert body.startswith("Merhaba,\nkısa bir tanıtım")
+
+
+def test_event_allowed_when_crm_has_it(db):
+    lead(db, "Sessiz Berber", "Cevap Yok", activity_days=None, created_days=90, teklif_tarihi=ago(30))
+    [c] = sf.select_candidates(db, ORG, TODAY)
+    assert c.last_contact_label == "teklif tarihi"
+    text = "Merhaba,\nilettiğimiz teklifin ardından haber alamadık. İyi çalışmalar dileriz. BehTech"
+    assert sf.check_draft(text, c) is None
+
+
+def test_gender_guess_rejected(db):
+    c = _cand(db)
+    text = "Merhaba Ahmet,\nAhmet Bey, kısa bir tanıtım yapmak isteriz. İyi çalışmalar dileriz. BehTech"
+    assert "cinsiyet" in sf.check_draft(text, c)
