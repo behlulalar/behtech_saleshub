@@ -65,6 +65,8 @@ export const FIELD_LABEL: Record<string, string> = {
   phone: 'Telefon',
   claim: 'İddia',
   website: 'Web sitesi',
+  adres: 'Adres',
+  ilce: 'İlçe',
 };
 
 export function formatDateTime(iso: string | null): string {

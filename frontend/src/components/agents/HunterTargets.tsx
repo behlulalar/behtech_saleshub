@@ -1,0 +1,185 @@
+import { useEffect, useState } from 'react';
+import { api } from '../../api';
+import { Plus, Save, Trash2 } from '../../ui-icons';
+import type { AgentInfo, Category } from '../../types';
+
+export interface HunterSegment {
+  sector: string;
+  city: string;
+  district: string;
+  category: string;
+  priority: 'yuksek' | 'orta' | 'dusuk';
+}
+
+interface Props {
+  agent: AgentInfo;
+  onChanged: (updated: AgentInfo) => void;
+}
+
+const PRIORITY_LABEL: Record<HunterSegment['priority'], string> = {
+  yuksek: 'Yüksek öncelik',
+  orta: 'Orta öncelik',
+  dusuk: 'Düşük öncelik',
+};
+
+function readSegments(config: Record<string, unknown>): HunterSegment[] {
+  const raw = Array.isArray(config.segments) ? (config.segments as Partial<HunterSegment>[]) : [];
+  return raw.map((s) => ({
+    sector: String(s.sector ?? ''),
+    city: String(s.city ?? ''),
+    district: String(s.district ?? ''),
+    category: String(s.category ?? ''),
+    priority: (s.priority as HunterSegment['priority']) ?? 'orta',
+  }));
+}
+
+/** Müşteri avcısının hedef listesi (sektör + şehir/ilçe + CRM kategorisi + öncelik) ve günlük aday sayısı. */
+export default function HunterTargets({ agent, onChanged }: Props) {
+  const [segments, setSegments] = useState<HunterSegment[]>(() => readSegments(agent.config));
+  const [daily, setDaily] = useState<number>(Number(agent.config.daily_candidates ?? 15));
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    api.getCategories().then(setCategories).catch(() => setCategories([]));
+  }, []);
+
+  const update = (i: number, patch: Partial<HunterSegment>) => {
+    setSegments((list) => list.map((s, j) => (j === i ? { ...s, ...patch } : s)));
+    setSaved(false);
+    setError('');
+  };
+
+  const add = () => {
+    setSegments((list) => [
+      ...list,
+      { sector: '', city: '', district: '', category: categories[0]?.id ?? '', priority: 'orta' },
+    ]);
+    setSaved(false);
+  };
+
+  const save = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const cleaned = segments.map((s) => ({ ...s, sector: s.sector.trim(), city: s.city.trim(), district: s.district.trim() }));
+      onChanged(await api.patchAgent(agent.key, { config: { ...agent.config, segments: cleaned, daily_candidates: daily } }));
+      setSaved(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Kaydedilemedi');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-3 rounded-lg border border-surface-100 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h4 className="text-xs font-semibold uppercase tracking-wide text-surface-800/60">Hedefler</h4>
+        <label className="ml-auto flex items-center gap-1.5 text-xs text-surface-800/70">
+          Günde en fazla
+          <input
+            type="number"
+            min={1}
+            max={50}
+            className="input-field w-16 py-1 text-xs"
+            value={daily}
+            onChange={(e) => {
+              setDaily(Math.max(1, Math.min(50, Number(e.target.value) || 1)));
+              setSaved(false);
+            }}
+          />
+          aday
+        </label>
+      </div>
+
+      {segments.length === 0 ? (
+        <p className="mt-2 text-xs text-surface-800/60">
+          Henüz hedef yok. Örnek: sektör "yüzme kulübü", şehir "Sakarya". Kategori, onaylanan adayın CRM'de düşeceği listedir.
+        </p>
+      ) : (
+        <div className="mt-2 space-y-2">
+          {segments.map((s, i) => (
+            <div key={i} className="grid gap-2 sm:grid-cols-[1.3fr_1fr_1fr_1fr_1.2fr_auto]">
+              <input
+                className="input-field py-1.5 text-sm"
+                placeholder="Sektör (ör. berber)"
+                aria-label="Sektör"
+                value={s.sector}
+                onChange={(e) => update(i, { sector: e.target.value })}
+              />
+              <input
+                className="input-field py-1.5 text-sm"
+                placeholder="Şehir"
+                aria-label="Şehir"
+                value={s.city}
+                onChange={(e) => update(i, { city: e.target.value })}
+              />
+              <input
+                className="input-field py-1.5 text-sm"
+                placeholder="İlçe (isteğe bağlı)"
+                aria-label="İlçe"
+                value={s.district}
+                onChange={(e) => update(i, { district: e.target.value })}
+              />
+              <select
+                className="input-field py-1.5 text-sm"
+                aria-label="Kategori"
+                value={s.category}
+                onChange={(e) => update(i, { category: e.target.value })}
+              >
+                <option value="">Kategori seçin</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="input-field py-1.5 text-sm"
+                aria-label="Öncelik"
+                value={s.priority}
+                onChange={(e) => update(i, { priority: e.target.value as HunterSegment['priority'] })}
+              >
+                {(Object.keys(PRIORITY_LABEL) as HunterSegment['priority'][]).map((p) => (
+                  <option key={p} value={p}>
+                    {PRIORITY_LABEL[p]}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="justify-self-start text-surface-800/45 hover:text-rose-600"
+                aria-label="Hedefi sil"
+                onClick={() => {
+                  setSegments((list) => list.filter((_, j) => j !== i));
+                  setSaved(false);
+                  setError('');
+                }}
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {error ? <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p> : null}
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button type="button" className="btn-secondary py-1.5 text-sm" onClick={add}>
+          <Plus size={15} /> Hedef ekle
+        </button>
+        <button type="button" className="btn-primary py-1.5 text-sm" onClick={() => void save()} disabled={busy}>
+          <Save size={15} /> Hedefleri kaydet
+        </button>
+        {saved ? <span className="text-xs text-emerald-700">Kaydedildi</span> : null}
+        <span className="ml-auto text-xs text-surface-800/50">
+          Her çalışmada sırası gelen 1–2 hedef taranır: yüksek öncelik her gün, orta 2, düşük 4 günde bir.
+        </span>
+      </div>
+    </div>
+  );
+}

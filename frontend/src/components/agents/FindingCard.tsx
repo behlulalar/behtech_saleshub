@@ -13,7 +13,7 @@ interface Props {
 
 /** Bulgu türüne göre kartta gösterilecek alanlar. */
 const SHOWN: Record<string, string[]> = {
-  lead_candidate: ['category', 'sehir', 'whatsapp', 'instagram', 'website', 'eposta'],
+  lead_candidate: ['segment', 'whatsapp', 'website', 'instagram', 'eposta', 'adres'],
   followup_task: ['due_date', 'priority'],
   message_draft: ['channel'],
   market_note: [],

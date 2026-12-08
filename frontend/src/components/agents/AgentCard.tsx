@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../../api';
 import { ChevronDown, ChevronUp, Pencil } from '../../ui-icons';
 import type { AgentInfo, AgentMode, AgentRunItem } from '../../types';
+import HunterTargets from './HunterTargets';
 import { MODE_HINT, MODE_LABEL, RESOURCE_LABEL, RUN_STATUS, formatDateTime, scheduleText } from './agentUi';
 
 interface Props {
@@ -178,6 +179,8 @@ export default function AgentCard({ agent: a, onChanged }: Props) {
           ) : null}
         </div>
       ) : null}
+
+      {a.key === 'lead_hunter' && a.implemented ? <HunterTargets agent={a} onChanged={onChanged} /> : null}
 
       {error ? <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p> : null}
 
