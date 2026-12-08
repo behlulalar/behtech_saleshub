@@ -220,6 +220,7 @@ venv/bin/python -m ai.eval.run_assistant_eval \
 | 2026-12-07 | Bekleyen teklif ve günlük özet: durumu "Olumsuz" ya da "Müşteri" olan kayıtlar, teklif yazısı dursa da önerilmez | Reddeden işletmeler "bekleyen teklif" diye önerilmiyor; asistan test seti henüz yeniden çalıştırılmadı |
 | 2026-12-07 | Asistana salt okunur `list_tasks` aracı; "bugün ne yapmalıyım" sorusunda kendi görevleri de söylenir | Henüz ölçülmedi; görev soruları test setine eklenecek |
 | 2026-12-08 | Model haritası taslağı: ücretsiz sağlayıcılar (NVIDIA, Groq, Gemini, Cloudflare…), kendi GPU sunucusu adayları, 10 rol için ana/yedek model ön tahmini, "CRM verisi eğitime kullanan sağlayıcıya gitmez" kuralı | Henüz ölçülmedi; her rol için test seti kurulacak |
+| 2026-12-08 | Model haritası v0.2: kendi GPU RTX 5090 32 GB (sığan modeller), önce API, Upwork kapsam dışı. Ajan tasarımı v1.2: satış takipçisi, pazar araştırmacısı (fiyat/rakip, boşluk, kanal/aracı), pazarlama taslakçısı; ortak "ara → oku → çıkar → doğrula" hattı | Henüz ölçülmedi; uygulama sırası müşteri avcısı → satış takipçisi → pazar araştırmacısı |
 
 ## 8. Model karşılaştırmaları
 
@@ -315,13 +316,14 @@ mevcut 08:00 e-postasına eklenir.
 | 0 | Ortak temel | Ajan gelen kutusu (onay/düzelt/reddet), kaynak kuralı, bütçe, çalışma kaydı, geri bildirimden öğrenme | Tasarlanacak |
 | — | Zenginleştirme ajanı | Lead'lerin sitesi, Instagram'ı, iletişim bilgileri | **Çalışıyor** |
 | 1 | Müşteri avcısı | Hedef sektör/şehirde aday işletme bulur → "önerilen lead" olarak onaya sunar | Sırada |
-| 2 | Satış takipçisi | Takip zamanı gelenler, bekleyen teklifler, mesaj taslakları; sabah özeti | Planlandı |
-| 3 | Pazar araştırmacısı | Sektördeki boşluklar, rakipler, satış kanalları; haftalık kaynaklı rapor | Planlandı |
+| 2 | Satış takipçisi | Takip zamanı gelenler (önce fiyat aşamasında kalanlar), bekleyen teklifler, mesaj taslakları | Ayrıntılandı |
+| 3 | Pazar araştırmacısı | Fiyat/rakip taraması, sektör boşluğu, satış kanalı ve aracı bulucu; haftalık kaynaklı rapor | Ayrıntılandı |
+| 3b | Pazarlama taslakçısı | Onaylı pazar notlarından kanal mesajı, tanıtım metni, kampanya fikri | Ayrıntılandı |
 | 4 | Gönderim | Onaylı taslakları WhatsApp/e-posta ile gönderir | En son |
 
 ### Yurtdışı (Upwork)
 
-Uygulamaya bağlanmayacak; Claude, Upwork bağlantısı üzerinden ilan arama, uygun ilan seçme, teklif taslağı
+Uygulamaya bağlanmayacak ve ayrı model kullanılmayacak (sahip kararı, 2026-12-08); Claude, Upwork bağlantısı üzerinden ilan arama, uygun ilan seçme, teklif taslağı
 ve takip işini yürütür. Teklif gönderme, mesaj atma, teklif kabulü gibi dışarıya giden her adım sahibin açık
 onayıyla yapılır.
 
