@@ -193,3 +193,14 @@ def test_offer_hidden_from_employee_and_clearable(as_user):
     owner = as_user(1)
     assert owner.delete("/api/leads/10/offer").status_code == 204
     assert owner.get("/api/leads/10").json()["offer"] is None
+
+
+def test_revenue_prefers_structured_offer_price():
+    from types import SimpleNamespace
+
+    from revenue import lead_offer_amount
+
+    structured = SimpleNamespace(teklif="Randevu Sistemi · 6 ay · 4.800,00 TRY", teklif_fiyat=4800)
+    assert lead_offer_amount(structured) == 4800.0
+    legacy = SimpleNamespace(teklif="8.500 TL", teklif_fiyat=None)
+    assert lead_offer_amount(legacy) == 8500.0
