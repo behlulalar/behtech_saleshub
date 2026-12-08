@@ -141,12 +141,12 @@ export default function HunterTargets({ agent, onChanged }: Props) {
           Henüz hedef yok. Örnek: sektör "yüzme kulübü", şehir "Sakarya". Kategori, onaylanan adayın CRM'de düşeceği listedir.
         </p>
       ) : (
-        <div className="mt-2 space-y-2">
+        <div className="mt-3 space-y-3">
           {segments.map((s, i) => (
             <div
               key={i}
-              className={`grid gap-2 border-l-[3px] pl-2 sm:grid-cols-[1.3fr_1fr_1fr_1fr_1.2fr_auto] ${
-                unsavedRows[i] ? 'border-amber-500' : 'border-transparent'
+              className={`grid items-center gap-2 rounded-md sm:grid-cols-[repeat(5,minmax(0,1fr))_auto] ${
+                unsavedRows[i] ? 'outline outline-2 outline-offset-4 outline-amber-400' : ''
               }`}
             >
               <input
@@ -197,7 +197,7 @@ export default function HunterTargets({ agent, onChanged }: Props) {
               </select>
               <button
                 type="button"
-                className="justify-self-start text-surface-800/45 hover:text-rose-600"
+                className="justify-self-center px-1 text-surface-800/45 hover:text-rose-600"
                 aria-label="Hedefi sil"
                 onClick={() => {
                   setSegments((list) => list.filter((_, j) => j !== i));
