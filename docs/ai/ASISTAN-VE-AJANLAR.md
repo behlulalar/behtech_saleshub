@@ -223,6 +223,7 @@ venv/bin/python -m ai.eval.run_assistant_eval \
 | 2026-12-08 | Model haritası v0.2: kendi GPU RTX 5090 32 GB (sığan modeller), önce API, Upwork kapsam dışı. Ajan tasarımı v1.2: satış takipçisi, pazar araştırmacısı (fiyat/rakip, boşluk, kanal/aracı), pazarlama taslakçısı; ortak "ara → oku → çıkar → doğrula" hattı | Henüz ölçülmedi; uygulama sırası müşteri avcısı → satış takipçisi → pazar araştırmacısı |
 | 2026-12-08 | Model haritası v0.3: Gemini çıkarıldı (sahip kararı); Amazon Bedrock, DeepSeek, Z.ai, Qwen, Kimi, MiniMax, Cohere durumu; uydurma oranı bölümü; araştırma çıkarımı DeepSeek V4.1 Flash, doğrulayıcı yedeği Llama 3.3 70B. Orkestrasyon rehberi ve Jev değerlendirmesi (şimdilik kullanılmıyor) | Henüz ölçülmedi |
 | 2026-12-08 | Sohbetteki model seçicide sağlayıcı adının yanında modelin tam adı yazıyor (ör. "NVIDIA Nemotron · nvidia/nemotron-3.5-super-vl-120b-a12b"); ad sunucudaki ayardan geliyor | Yalnızca görünüm |
+| 2026-12-08 | Ajan tasarımı v1.3: sahip kararları — ajanlara ayrı 300k/ay kota, rakip listesini pazar araştırmacısı çıkarıp onaya sunar, ürün kataloğu (aylık/3/6/12 ay fiyatlar) uygulama adımı 0 oldu, aracılara karşılık yok, taslaklarda "siz" dili; ajanlar şimdilik yalnızca API ile (5090 sonra) | Henüz uygulanmadı |
 
 ## 8. Model karşılaştırmaları
 
@@ -316,7 +317,7 @@ mevcut 08:00 e-postasına eklenir.
 
 | Kademe | Ajan | Alanı | Durum |
 |---|---|---|---|
-| 0 | Ortak temel | Ajan gelen kutusu (onay/düzelt/reddet), kaynak kuralı, bütçe, çalışma kaydı, geri bildirimden öğrenme | Tasarlanacak |
+| 0 | Ortak temel | Ürün kataloğu (fiyat ve süreler), ajan gelen kutusu (onay/düzelt/reddet), kaynak kuralı, ayrı 300k ajan kotası, çalışma kaydı, geri bildirimden öğrenme | Tasarlandı, sırada |
 | — | Zenginleştirme ajanı | Lead'lerin sitesi, Instagram'ı, iletişim bilgileri | **Çalışıyor** |
 | 1 | Müşteri avcısı | Hedef sektör/şehirde aday işletme bulur → "önerilen lead" olarak onaya sunar | Sırada |
 | 2 | Satış takipçisi | Takip zamanı gelenler (önce fiyat aşamasında kalanlar), bekleyen teklifler, mesaj taslakları | Ayrıntılandı |
@@ -336,7 +337,7 @@ onayıyla yapılır.
 - [x] Günlük özet bekleyen teklifi olan "Olumsuz" lead'leri öneriyordu — kapanmış durumlar elendi (2026-12-07)
 - [ ] `search_leads` sonuç sınırı (20) modele "toplam" gibi görünmesin
 - [ ] Geri bildirim birikince: örneklerin asistan doğruluğuna etkisini ölç
-- [x] Ajan ekibi ayrıntılı tasarım taslağı (2026-12-07); müşteri avcısı kararları netleşti, yalnızca ayrı AI kotası açık
+- [x] Ajan ekibi ayrıntılı tasarım taslağı (2026-12-07); müşteri avcısı kararları netleşti; §13'teki sorular 2026-12-08'de cevaplandı (ayrı 300k ajan kotası, "siz" dili, aracılara karşılık yok)
 - [ ] Aylık AI kotası (400k) yetmezse artırma
 - [ ] Teşhis yorumu (OpenAI) canlıda kapalı: kritik iş olarak açılsın mı, sahibin kararı bekleniyor
 - [x] Asistana salt okunur `list_tasks` aracı (2026-12-07)
