@@ -32,6 +32,8 @@ FIELD_MASK = (
     "places.id,places.displayName,places.formattedAddress,"
     "places.nationalPhoneNumber,places.rating,places.userRatingCount,places.location"
 )
+# Müşteri avcısı ek olarak işletme durumunu ve web sitesini ister (aynı Enterprise SKU'su).
+AGENT_FIELD_MASK = FIELD_MASK + ",places.businessStatus,places.websiteUri,places.googleMapsUri"
 
 CITY_COORDS: dict[str, tuple[float, float]] = {
     "adana": (37.0, 35.3213),
@@ -354,6 +356,9 @@ def _parse_place(item: dict[str, Any]) -> dict[str, Any]:
         "rating_count": int(rating_count) if rating_count is not None else None,
         "latitude": float(location.get("latitude")) if location.get("latitude") is not None else None,
         "longitude": float(location.get("longitude")) if location.get("longitude") is not None else None,
+        "business_status": (item.get("businessStatus") or "").strip(),
+        "website": (item.get("websiteUri") or "").strip(),
+        "maps_url": (item.get("googleMapsUri") or "").strip(),
     }
 
 
@@ -364,6 +369,7 @@ def search_text(
     center: tuple[float, float] | None = None,
     radius_m: int = 2500,
     page_token: str | None = None,
+    field_mask: str = FIELD_MASK,
 ) -> tuple[list[dict[str, Any]], str | None]:
     payload: dict[str, Any] = {"textQuery": text_query, "pageSize": 20}
     if page_token:
@@ -379,7 +385,7 @@ def search_text(
     headers = {
         "Content-Type": "application/json",
         "X-Goog-Api-Key": api_key,
-        "X-Goog-FieldMask": FIELD_MASK,
+        "X-Goog-FieldMask": field_mask,
     }
 
     try:
