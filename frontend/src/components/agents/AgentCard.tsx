@@ -90,7 +90,6 @@ export default function AgentCard({ agent: a, onChanged }: Props) {
             </span>
           </div>
           <p className="mt-1 text-sm leading-snug text-surface-800/85">{a.description}</p>
-          {a.mode === 'shadow' ? <p className="mt-1 text-xs text-amber-800/90">{MODE_HINT.shadow}</p> : null}
         </div>
         <div role="radiogroup" aria-label={`${a.label} modu`} className="inline-flex rounded-lg border border-surface-200 p-0.5">
           {MODES.map((m) => {

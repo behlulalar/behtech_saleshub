@@ -18,7 +18,7 @@ export function scheduleText(expr: string): string {
 export const MODE_LABEL: Record<AgentMode, string> = { off: 'Kapalı', shadow: 'Gölge', on: 'Açık' };
 export const MODE_HINT: Record<AgentMode, string> = {
   off: 'Çalışmaz',
-  shadow: 'Çalışır ve önerir; sabah e-postasında öne çıkmaz. İlk 1-2 hafta kaliteyi ölçmek için.',
+  shadow: 'Deneme: çalışır ve önerir; sabah e-postasında "gölge mod, deneme" diye işaretlenir. İlk 1-2 hafta kaliteyi ölçmek için.',
   on: 'Normal çalışır',
 };
 
