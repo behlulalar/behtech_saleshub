@@ -4,7 +4,7 @@
 > aynı PR içinde buraya işlenir. Özellikle "neyi değiştirdik → ne kazandık / ne kaybettik" bilgisi
 > [Değişiklik günlüğü](#7-değişiklik-günlüğü-ve-etkisi) bölümünde ölçümüyle birlikte tutulur.
 >
-> Son güncelleme: 2026-12-07
+> Son güncelleme: 2026-12-08
 
 ## İçindekiler
 
@@ -219,6 +219,7 @@ venv/bin/python -m ai.eval.run_assistant_eval \
 | 2026-12-07 | Arayüzde yer değişikliği: "Intelligence" menüsü kalktı. Sohbet, Neler aksıyor (teşhisler), Önerilen işler (aksiyonlar), Şirket özeti ve Araştırmacı (ajan) artık **Asistan** sayfasında sekme; "Yapay zekâ bağlantısı" (AI kullanımı) **Ayarlar** altında. Davranış değişmedi | Yalnızca menü ve başlıklar |
 | 2026-12-07 | Bekleyen teklif ve günlük özet: durumu "Olumsuz" ya da "Müşteri" olan kayıtlar, teklif yazısı dursa da önerilmez | Reddeden işletmeler "bekleyen teklif" diye önerilmiyor; asistan test seti henüz yeniden çalıştırılmadı |
 | 2026-12-07 | Asistana salt okunur `list_tasks` aracı; "bugün ne yapmalıyım" sorusunda kendi görevleri de söylenir | Henüz ölçülmedi; görev soruları test setine eklenecek |
+| 2026-12-08 | Model haritası taslağı: ücretsiz sağlayıcılar (NVIDIA, Groq, Gemini, Cloudflare…), kendi GPU sunucusu adayları, 10 rol için ana/yedek model ön tahmini, "CRM verisi eğitime kullanan sağlayıcıya gitmez" kuralı | Henüz ölçülmedi; her rol için test seti kurulacak |
 
 ## 8. Model karşılaştırmaları
 
@@ -289,6 +290,7 @@ Düşünme kapalıyken başka işletmenin hesabını hiç seçmedi; kaçırdığ
 ## 9. Ajan ekibi yol haritası
 
 Ayrıntılı tasarım: [AJAN-EKIBI-TASARIM.md](AJAN-EKIBI-TASARIM.md) (veri modeli, gelen kutusu, bütçe, takvim, müşteri avcısı).
+Model seçimi: [MODEL-HARITASI.md](MODEL-HARITASI.md) (ücretsiz sağlayıcılar, kendi GPU sunucusu, rol ↔ model ön tahmini).
 
 Hedef: sahibin sürekli soru sormasına gerek kalmadan, takvimle **kendi başına çalışan**, her biri tek bir işten
 sorumlu ajanlar. Acele yok; her kademe oturduktan sonra sıradakine geçilir.
@@ -334,4 +336,5 @@ onayıyla yapılır.
 - [ ] Teşhis yorumu (OpenAI) canlıda kapalı: kritik iş olarak açılsın mı, sahibin kararı bekleniyor
 - [x] Asistana salt okunur `list_tasks` aracı (2026-12-07)
 - [ ] Sabah e-postasına görev bölümü — bkz. [Çalışma alanı tasarımı](../tasarim/CALISMA-ALANI-VE-KISISELLESTIRME.md) §7
+- [ ] Model haritası: rol başına ana/yedek model ölçümü; kendi GPU sunucusu bilgileri — bkz. [MODEL-HARITASI.md](MODEL-HARITASI.md) §6
 - [ ] Asistan test setine görev soruları ("bugün hangi görevlerim var", "geciken görevler")
