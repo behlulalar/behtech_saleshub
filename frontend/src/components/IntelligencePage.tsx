@@ -3,9 +3,6 @@ import AgentsView from './agents/AgentsView';
 import AgentEnrichmentView from './ai/AgentEnrichmentView';
 import AiActionProposals from './ai/AiActionProposals';
 import AiDe4ActionsInbox from './ai/AiDe4ActionsInbox';
-import AiOpsPanel from './ai/AiOpsPanel';
-import AiPriorityList from './ai/AiPriorityList';
-import CompanyIntelligenceCard from './ai/CompanyIntelligenceCard';
 import NvidiaUsageView from './ai/NvidiaUsageView';
 import SalesAssistantPage from './ai/SalesAssistantPage';
 import SalesDiagnosesCard from './ai/SalesDiagnosesCard';
@@ -27,18 +24,6 @@ export default function IntelligencePage({ view, isOwner, onEditLead }: Props) {
   const bumpProposals = () => setProposalRefresh((n) => n + 1);
 
   switch (view) {
-    case 'intel-overview':
-      return (
-        <div className="min-w-0 space-y-6 max-lg:space-y-4">
-          <CompanyIntelligenceCard isOwner={isOwner} />
-          <AiPriorityList
-            isOwner={isOwner}
-            onOpenLead={onEditLead}
-            onProposalQueued={bumpProposals}
-          />
-          <AiOpsPanel isOwner={isOwner} />
-        </div>
-      );
     case 'intel-diagnoses':
       return (
         <div className="min-w-0 space-y-6 max-lg:space-y-4">

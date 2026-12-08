@@ -839,7 +839,6 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'analiz-mesaj-surumleri': 'Mesaj sürümleri',
       },
       intelligenceItems: {
-        'intel-overview': 'Şirket özeti',
         'intel-diagnoses': 'Neler aksıyor',
         'intel-actions': 'Önerilen işler',
         'intel-assistant': 'Sohbet',
@@ -962,10 +961,6 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         },
       },
       intelligence: {
-        'intel-overview': {
-          title: 'Asistan',
-          description: 'Şirketin genel durumu ve bugün önce aranacaklar',
-        },
         'intel-diagnoses': {
           title: 'Asistan',
           description: 'Satışın nerede tıkandığı ve ne yapılabileceği',
@@ -1770,7 +1765,6 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'analiz-mesaj-surumleri': 'Message variants',
       },
       intelligenceItems: {
-        'intel-overview': 'Company overview',
         'intel-diagnoses': 'What is stuck',
         'intel-actions': 'Suggested work',
         'intel-assistant': 'Chat',
@@ -1893,10 +1887,6 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         },
       },
       intelligence: {
-        'intel-overview': {
-          title: 'Assistant',
-          description: 'How the company is doing and who to call first today',
-        },
         'intel-diagnoses': {
           title: 'Assistant',
           description: 'Where sales get stuck and what could help',
