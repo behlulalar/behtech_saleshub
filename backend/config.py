@@ -89,6 +89,9 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     openai_chat_model: str = "gpt-4o-mini"
     ai_monthly_token_quota: int = 400_000
+    # Ajan ekibinin ayrı aylık jeton havuzu (sahip kararı 2026-12-08): biterse yalnızca ajanlar durur.
+    agent_monthly_token_quota: int = 300_000
+    agent_lock_path: str = "/tmp/behtech-agents.lock"
     ai_max_output_tokens: int = 600
     ai_llm_timeout_sec: int = 25
     ai_include_pii: bool = False
