@@ -1,0 +1,82 @@
+import type { AgentMode, AgentRunItem } from '../../types';
+
+const DAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+
+/** "0 4 * * *" → "Her gün 04:00"; "0 5 * * 0" → "Her Pazar 05:00"; anlaşılmayanlar olduğu gibi. */
+export function scheduleText(expr: string): string {
+  const parts = (expr || '').trim().split(/\s+/);
+  if (parts.length !== 5) return expr || '—';
+  const [m, h, dom, mon, dow] = parts;
+  if (!/^\d+$/.test(m) || !/^\d+$/.test(h) || dom !== '*' || mon !== '*') return expr;
+  const time = `${h.padStart(2, '0')}:${m.padStart(2, '0')}`;
+  if (dow === '*') return `Her gün ${time}`;
+  if (/^\d$/.test(dow)) return `Her ${DAYS[Number(dow) % 7]} ${time}`;
+  if (dow === '1-5') return `Hafta içi her gün ${time}`;
+  return expr;
+}
+
+export const MODE_LABEL: Record<AgentMode, string> = { off: 'Kapalı', shadow: 'Gölge', on: 'Açık' };
+export const MODE_HINT: Record<AgentMode, string> = {
+  off: 'Çalışmaz',
+  shadow: 'Çalışır ve önerir; sabah e-postasında öne çıkmaz. İlk 1-2 hafta kaliteyi ölçmek için.',
+  on: 'Normal çalışır',
+};
+
+export const RUN_STATUS: Record<AgentRunItem['status'], { label: string; cls: string }> = {
+  running: { label: 'Çalışıyor', cls: 'bg-sky-50 text-sky-700' },
+  success: { label: 'Tamamlandı', cls: 'bg-emerald-50 text-emerald-700' },
+  partial: { label: 'Yarım (hak bitti)', cls: 'bg-amber-50 text-amber-700' },
+  skipped_budget: { label: 'Atlandı (bütçe)', cls: 'bg-amber-50 text-amber-700' },
+  skipped_locked: { label: 'Atlandı (sıra)', cls: 'bg-surface-100 text-surface-700' },
+  failed: { label: 'Hata', cls: 'bg-rose-50 text-rose-700' },
+};
+
+export const RESOURCE_LABEL: Record<string, string> = {
+  places: 'Places araması',
+  tavily: 'Web araması',
+  model_calls: 'Model çağrısı',
+  tokens: 'Jeton',
+};
+
+export const SOURCE_LABEL: Record<string, string> = {
+  places: 'Google Haritalar',
+  web_page: 'Web sayfası',
+  search_result: 'Arama sonucu',
+  crm: 'CRM kaydı',
+};
+
+export const FIELD_LABEL: Record<string, string> = {
+  isletme_adi: 'İşletme adı',
+  category: 'Kategori',
+  sehir: 'Şehir',
+  whatsapp: 'Telefon / WhatsApp',
+  instagram: 'Instagram',
+  eposta: 'E-posta',
+  yetkili: 'Yetkili',
+  notlar: 'Not',
+  title: 'Başlık',
+  description: 'Açıklama',
+  due_date: 'Tarih',
+  priority: 'Öncelik',
+  body: 'Mesaj',
+  channel: 'Kanal',
+  text: 'Not',
+  segment: 'Hedef',
+  phone: 'Telefon',
+  claim: 'İddia',
+  website: 'Web sitesi',
+};
+
+export function formatDateTime(iso: string | null): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+export function fieldText(value: unknown): string {
+  if (value == null) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  return JSON.stringify(value);
+}

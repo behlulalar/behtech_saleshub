@@ -10,6 +10,7 @@ export const ASSISTANT_TABS: IntelligenceView[] = [
   'intel-assistant',
   'intel-diagnoses',
   'intel-actions',
+  'intel-agents',
   'intel-overview',
   'intel-agent',
 ];

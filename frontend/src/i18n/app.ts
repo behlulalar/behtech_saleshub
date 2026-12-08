@@ -845,6 +845,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'intel-assistant': 'Sohbet',
         'intel-ai-usage': 'Yapay zekâ bağlantısı',
         'intel-agent': 'Araştırmacı',
+        'intel-agents': 'Ajanlar',
       },
     },
     header: {
@@ -984,6 +985,10 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'intel-agent': {
           title: 'Asistan',
           description: 'Henüz aranmamış işletmelerin web sitesini, Instagram\'ını ve randevu sistemini tarar',
+        },
+        'intel-agents': {
+          title: 'Asistan',
+          description: 'Ajanların bulduğu öneriler: kaynağına bak, onayla, düzelt ya da reddet',
         },
       },
     },
@@ -1771,6 +1776,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'intel-assistant': 'Chat',
         'intel-ai-usage': 'AI connection',
         'intel-agent': 'Agent',
+        'intel-agents': 'Agents',
       },
     },
     header: {
@@ -1910,6 +1916,10 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'intel-agent': {
           title: 'Assistant',
           description: 'Checks the website, Instagram and booking system of businesses not yet contacted',
+        },
+        'intel-agents': {
+          title: 'Assistant',
+          description: 'What the agents found: check the source, approve, edit or reject',
         },
       },
     },
