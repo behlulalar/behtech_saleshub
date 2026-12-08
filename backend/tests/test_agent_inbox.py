@@ -217,3 +217,14 @@ def test_reject_and_bulk_reject(as_user, db):
     agents = c.get("/api/agents").json()["agents"]
     hunter = next(a for a in agents if a["key"] == "lead_hunter")
     assert hunter["approval_rate_30d"] == 0.0 and hunter["decided_30d"] == 3
+
+
+def test_old_hunter_finding_moves_instagram_from_website_on_approve(as_user, db):
+    f = record_finding(db, org_id=1, agent_key="lead_hunter", finding_type="lead_candidate", title="Olympia Yüzme",
+                       dedupe_key="place:olympia", payload={"isletme_adi": "Olympia Yüzme", "category": "berber",
+                       "website": "https://instagram.com/olympiaswimm?igshid=ZDdk", "google_place_id": "olympia"},
+                       evidence=[EvidenceIn(source_kind="places", source_url="https://maps/o", quote="Olympia Yüzme", source_text="Olympia Yüzme")])
+    db.commit()
+    assert as_user(1).post(f"/api/agents/findings/{f.id}/approve", json={}).status_code == 200
+    lead = db.query(Lead).filter(Lead.google_place_id == "olympia").one()
+    assert lead.instagram == "@olympiaswimm"

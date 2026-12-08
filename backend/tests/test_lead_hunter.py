@@ -190,3 +190,26 @@ def test_validate_config(db):
         hunter.validate_config(db, ORG, {"segments": [SEG, SEG]})
     with pytest.raises(ValueError, match="sektör ve şehir"):
         hunter.validate_config(db, ORG, {"segments": [{"category": "berber", "city": "Sakarya"}]})
+
+
+def test_instagram_in_website_field_goes_to_instagram():
+    assert hunter.split_web_presence("https://instagram.com/olympiaswimm?igshid=ZDdkNTZiNTM=") == ("", "@olympiaswimm")
+    assert hunter.split_web_presence("https://www.instagram.com/swimming_academy54") == ("", "@swimming_academy54")
+    assert hunter.split_web_presence("https://www.instagram.com/p/Cx1/") == ("", "")
+    assert hunter.split_web_presence("https://kobasyuzme.com/?utm_source=gmb&lang=tr") == ("https://kobasyuzme.com/?lang=tr", "")
+    assert hunter.split_web_presence("") == ("", "")
+
+
+def test_candidate_payload_separates_instagram(db, monkeypatch):
+    results = [_place("p1", "Olympia Yüzme", website="https://instagram.com/olympiaswimm?igshid=x")]
+    monkeypatch.setattr(hunter, "search_text", _fake_search(results, []))
+    _configure(db, [SEG])
+    run_agent(db, ORG, "lead_hunter")
+    f = db.query(AgentFinding).one()
+    assert '"instagram": "@olympiaswimm"' in f.payload_json and '"website": ""' in f.payload_json
+    assert "Instagram: @olympiaswimm" in f.summary and "Instagram'ı var" in f.summary
+
+
+def test_instagram_only_business_is_not_dropped():
+    p = _place("x", "Insta Yüzme", phone="", website="https://instagram.com/insta_yuzme")
+    assert hunter.inactive_reason(p, {}) is None

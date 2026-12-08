@@ -80,6 +80,13 @@ def _apply_lead_candidate(db: Session, owner: User, org_id: int, f: AgentFinding
     if place_id and db.query(Lead.id).filter(Lead.user_id == org_id, Lead.google_place_id == place_id).first():
         raise HTTPException(status_code=409, detail="Bu işletme zaten müşteri listesinde; bulguyu reddedebilirsiniz")
 
+    # Eski bulgularda Instagram adresi "website" alanında kalmış olabilir (müşteri avcısı v1)
+    if not data.get("instagram") and data.get("website"):
+        from agents.lead_hunter import split_web_presence
+
+        _, handle = split_web_presence(str(data["website"]))
+        if handle:
+            data = {**data, "instagram": handle}
     text = normalize_lead_text_fields({
         "isletme_adi": name,
         "yetkili": str(data.get("yetkili") or ""),
