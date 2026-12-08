@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api';
-import { Plus, Save, Trash2 } from '../../ui-icons';
+import { AlertTriangle, Check, Plus, Save, Trash2 } from '../../ui-icons';
 import type { AgentInfo, Category } from '../../types';
 
 export interface HunterSegment {
@@ -33,6 +33,10 @@ function readSegments(config: Record<string, unknown>): HunterSegment[] {
   }));
 }
 
+function segmentKey(s: HunterSegment): string {
+  return JSON.stringify([s.sector.trim(), s.city.trim(), s.district.trim(), s.category, s.priority]);
+}
+
 /** Müşteri avcısının hedef listesi (sektör + şehir/ilçe + CRM kategorisi + öncelik) ve günlük aday sayısı. */
 export default function HunterTargets({ agent, onChanged }: Props) {
   const [segments, setSegments] = useState<HunterSegment[]>(() => readSegments(agent.config));
@@ -41,6 +45,27 @@ export default function HunterTargets({ agent, onChanged }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
+
+  // Kayıtlı hal (sunucudaki ayar) ile ekrandaki hal karşılaştırılır: değişen/yeni satır "Kaydedilmedi" olur
+  const savedSegments = useMemo(() => readSegments(agent.config), [agent.config]);
+  const savedKeys = useMemo(() => new Set(savedSegments.map(segmentKey)), [savedSegments]);
+  const savedDaily = Number(agent.config.daily_candidates ?? 15);
+  const unsavedRows = segments.map((s) => !savedKeys.has(segmentKey(s)));
+  const removedCount = Math.max(0, savedSegments.length - segments.filter((_, i) => !unsavedRows[i]).length);
+  const dirty =
+    daily !== savedDaily ||
+    segments.length !== savedSegments.length ||
+    segments.some((s, i) => segmentKey(s) !== segmentKey(savedSegments[i]));
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
 
   useEffect(() => {
     api.getCategories().then(setCategories).catch(() => setCategories([]));
@@ -75,7 +100,7 @@ export default function HunterTargets({ agent, onChanged }: Props) {
   };
 
   return (
-    <div className="mt-3 rounded-lg border border-surface-100 p-3">
+    <div className={`mt-3 rounded-lg border p-3 ${dirty ? 'border-amber-300 bg-amber-50/30' : 'border-surface-100'}`}>
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="text-xs font-semibold uppercase tracking-wide text-surface-800/60">Hedefler</h4>
         <label className="ml-auto flex items-center gap-1.5 text-xs text-surface-800/70">
@@ -95,6 +120,22 @@ export default function HunterTargets({ agent, onChanged }: Props) {
         </label>
       </div>
 
+      {dirty ? (
+        <p className="mt-2 flex items-start gap-2 rounded-lg bg-amber-100/70 px-3 py-2 text-sm text-amber-900">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+          <span>
+            <strong className="font-semibold">Kaydedilmemiş değişiklik var.</strong>{' '}
+            {[
+              unsavedRows.some(Boolean) ? 'Kaydetmezseniz ajan yeni ve değişen hedefleri taramaz.' : '',
+              removedCount ? `Silinen ${removedCount} hedef, kaydedene kadar taranmaya devam eder.` : '',
+              daily !== savedDaily ? 'Günlük aday sayısı kaydedene kadar eski haliyle kalır.' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          </span>
+        </p>
+      ) : null}
+
       {segments.length === 0 ? (
         <p className="mt-2 text-xs text-surface-800/60">
           Henüz hedef yok. Örnek: sektör "yüzme kulübü", şehir "Sakarya". Kategori, onaylanan adayın CRM'de düşeceği listedir.
@@ -102,7 +143,12 @@ export default function HunterTargets({ agent, onChanged }: Props) {
       ) : (
         <div className="mt-2 space-y-2">
           {segments.map((s, i) => (
-            <div key={i} className="grid gap-2 sm:grid-cols-[1.3fr_1fr_1fr_1fr_1.2fr_auto]">
+            <div
+              key={i}
+              className={`grid gap-2 border-l-[3px] pl-2 sm:grid-cols-[1.3fr_1fr_1fr_1fr_1.2fr_auto] ${
+                unsavedRows[i] ? 'border-amber-500' : 'border-transparent'
+              }`}
+            >
               <input
                 className="input-field py-1.5 text-sm"
                 placeholder="Sektör (ör. berber)"
@@ -161,6 +207,11 @@ export default function HunterTargets({ agent, onChanged }: Props) {
               >
                 <Trash2 size={16} />
               </button>
+              {unsavedRows[i] ? (
+                <span className="col-span-full inline-flex items-center gap-1.5 justify-self-start rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500" /> Kaydedilmedi
+                </span>
+              ) : null}
             </div>
           ))}
         </div>
@@ -172,10 +223,14 @@ export default function HunterTargets({ agent, onChanged }: Props) {
         <button type="button" className="btn-secondary py-1.5 text-sm" onClick={add}>
           <Plus size={15} /> Hedef ekle
         </button>
-        <button type="button" className="btn-primary py-1.5 text-sm" onClick={() => void save()} disabled={busy}>
+        <button type="button" className="btn-primary py-1.5 text-sm" onClick={() => void save()} disabled={busy || !dirty}>
           <Save size={15} /> Hedefleri kaydet
         </button>
-        {saved ? <span className="text-xs text-emerald-700">Kaydedildi</span> : null}
+        {!dirty && saved ? (
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
+            <Check size={14} /> Kaydedildi
+          </span>
+        ) : null}
       </div>
     </div>
   );
