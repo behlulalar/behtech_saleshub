@@ -1064,7 +1064,8 @@ export type IntelligenceView =
   | 'intel-actions'
   | 'intel-assistant'
   | 'intel-ai-usage'
-  | 'intel-agent';
+  | 'intel-agent'
+  | 'intel-agents';
 
 export const INTELLIGENCE_VIEWS: IntelligenceView[] = [
   'intel-overview',
@@ -1073,6 +1074,7 @@ export const INTELLIGENCE_VIEWS: IntelligenceView[] = [
   'intel-assistant',
   'intel-ai-usage',
   'intel-agent',
+  'intel-agents',
 ];
 
 export interface DashboardData {
@@ -1677,4 +1679,89 @@ export interface LeadOfferInput {
   months: ProductMonths;
   price?: number;
   date?: string;
+}
+
+// --- Ajan ekibi ----------------------------------------------------------------------------------
+
+export type AgentMode = 'off' | 'shadow' | 'on';
+export type AgentKey = 'lead_hunter' | 'sales_follower' | 'market_researcher' | 'marketing_drafter';
+export type AgentResource = 'places' | 'tavily' | 'model_calls';
+export type FindingStatus = 'new' | 'approved' | 'edited' | 'rejected' | 'expired';
+export type FindingType = 'lead_candidate' | 'followup_task' | 'market_note' | 'message_draft' | 'segment_suggestion';
+
+export interface AgentRunItem {
+  id: number;
+  agent_key: AgentKey;
+  mode: AgentMode;
+  status: 'running' | 'success' | 'partial' | 'skipped_budget' | 'skipped_locked' | 'failed';
+  started_at: string | null;
+  finished_at: string | null;
+  spent: Record<string, number>;
+  findings_created: number;
+  findings_skipped_duplicate: number;
+  error_code: string | null;
+  log?: { at?: string; msg: string }[];
+}
+
+export interface AgentInfo {
+  key: AgentKey;
+  label: string;
+  description: string;
+  /** Ajan yazıldı mı? Yazılmamış ajan açılamaz. */
+  implemented: boolean;
+  mode: AgentMode;
+  schedule: string;
+  config: Record<string, unknown>;
+  daily_budget: Partial<Record<AgentResource, number>>;
+  today: Record<AgentResource, { limit: number; used: number }>;
+  month_spent: Record<string, number>;
+  pending: number;
+  approval_rate_30d: number | null;
+  decided_30d: number;
+  last_run: AgentRunItem | null;
+}
+
+export interface AgentsOverview {
+  agents: AgentInfo[];
+  tokens: { used: number; quota: number };
+  reject_reasons: { id: string; label: string }[];
+}
+
+export interface AgentSettingsPatch {
+  mode?: AgentMode;
+  schedule?: string;
+  daily_budget?: Partial<Record<AgentResource, number>>;
+  config?: Record<string, unknown>;
+}
+
+export interface FindingEvidenceItem {
+  field: string;
+  source_kind: 'places' | 'web_page' | 'search_result' | 'crm';
+  source_url: string;
+  quote: string;
+  verified: boolean;
+  fetched_at: string | null;
+}
+
+export interface AgentFindingItem {
+  id: number;
+  agent_key: AgentKey;
+  agent_label: string;
+  run_id: number | null;
+  type: FindingType;
+  type_label: string;
+  status: FindingStatus;
+  title: string;
+  summary: string;
+  payload: Record<string, unknown>;
+  editable_fields: string[];
+  confidence: 'verified' | 'partial';
+  lead_id: number | null;
+  decision_reason: string;
+  decision_note: string;
+  decided_at: string | null;
+  effect_ref: string;
+  expires_at: string | null;
+  created_at: string | null;
+  evidence: FindingEvidenceItem[];
 }

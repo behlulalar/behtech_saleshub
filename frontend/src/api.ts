@@ -1,5 +1,5 @@
 import type { EnrichPreview, AiProvidersResponse, ActionProposalItem, Activity, ActivityFormData, AiActionExecuteResponse, AiActionItem, AiActionListResponse, AiChatRequest, AiChatResponse, AiRunCreateRequest, AiRunCreateResponse, AiRunDetail, AiRunListResponse, AiStatusResponse, AssistantConversation, AssistantConversationDetailResponse, AssistantFeedbackResponse, AssistantConversationListResponse, CompanyProfile, CustomMessageTemplate, AnalyticsData, Category, CategoryFormData, DashboardData, DeleteAccountData, DailyContactAnalytics, DiagnosisHistoryInterpretRequest, DiagnosisHistoryInterpretResponse, DiagnosisHistoryResponse, DiagnosisInterpretRequest, DiagnosisInterpretResponse, DiagnosisListResponse, DiagnosisSyncResponse, Employee, EmployeeFormData, FunnelData, Lead, LeadAttachment, LeadBulkUpdateData, LeadDiscoveryImportResult, LeadDiscoveryRequestResult, LeadDiscoveryResponse, LeadFormData, LeadImportBatch, LeadImportResult, LeadRequest, LeadRequestFormData, EnrichResultItem, EnrichRunRequest, EnrichRunResponse, EnrichStatus, LeadSignalsResponse,
-  SignalFeedbackSummary, BoardColumnItem, BoardDetail, BoardSummary, TaskCreateData, TaskItem, TasksTodayResponse, TaskUpdateData, MessageActivityMeta, MessageVariantStats, NvidiaTestResult, NvidiaUsage, PaginatedLeads, PlacesUsage, PrioritiesResponse, ReportData, ReportPeriod, RevenueData, Stats, SuggestMessageRequest, SuggestMessageResponse, SummarizeLeadRequest, SummarizeLeadResponse, Product, ProductInput, LeadOffer, LeadOfferInput, Tag, TagFormData, UpdateProfileData, UserProfile } from './types';
+  SignalFeedbackSummary, BoardColumnItem, BoardDetail, BoardSummary, TaskCreateData, TaskItem, TasksTodayResponse, TaskUpdateData, MessageActivityMeta, MessageVariantStats, NvidiaTestResult, NvidiaUsage, PaginatedLeads, PlacesUsage, PrioritiesResponse, ReportData, ReportPeriod, RevenueData, Stats, SuggestMessageRequest, SuggestMessageResponse, SummarizeLeadRequest, SummarizeLeadResponse, Product, ProductInput, LeadOffer, LeadOfferInput, AgentFindingItem, AgentInfo, AgentKey, AgentRunItem, AgentSettingsPatch, AgentsOverview, Tag, TagFormData, UpdateProfileData, UserProfile } from './types';
 import { clearSessionExpired, getToken, isRememberMe, setIdleTimeoutMinutes, setRememberPreference, setToken } from './auth';
 
 const API_BASE = '/api';
@@ -415,6 +415,31 @@ export const api = {
 
   deleteMessageTemplate: (id: number) =>
     request<{ message: string }>(`/message-templates/${id}`, { method: 'DELETE' }),
+
+  getAgents: () => request<AgentsOverview>('/agents'),
+
+  patchAgent: (key: AgentKey, data: AgentSettingsPatch) =>
+    request<AgentInfo>(`/agents/${key}`, { method: 'PATCH', body: JSON.stringify(data) }),
+
+  getAgentRuns: (agentKey?: AgentKey, limit = 20) =>
+    request<AgentRunItem[]>(`/agents/runs?limit=${limit}${agentKey ? `&agent_key=${agentKey}` : ''}`),
+
+  getAgentFindings: (status = 'new', agentKey?: AgentKey, limit = 50) =>
+    request<AgentFindingItem[]>(
+      `/agents/findings?status=${encodeURIComponent(status)}&limit=${limit}${agentKey ? `&agent_key=${agentKey}` : ''}`,
+    ),
+
+  approveFinding: (id: number, edits?: Record<string, unknown>, note = '') =>
+    request<AgentFindingItem>(`/agents/findings/${id}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ edits: edits && Object.keys(edits).length ? edits : undefined, note }),
+    }),
+
+  rejectFinding: (id: number, reason: string, note = '') =>
+    request<AgentFindingItem>(`/agents/findings/${id}/reject`, { method: 'POST', body: JSON.stringify({ reason, note }) }),
+
+  rejectPendingFromAgent: (key: AgentKey, reason: string, note = '') =>
+    request<{ rejected: number }>(`/agents/${key}/reject-pending`, { method: 'POST', body: JSON.stringify({ reason, note }) }),
 
   getProducts: (includeArchived = false) =>
     request<Product[]>(`/products${includeArchived ? '?include_archived=true' : ''}`),
