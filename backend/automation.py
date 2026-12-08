@@ -142,6 +142,17 @@ def format_todo_lines(db: Session, user_id: int, limit: int = 10) -> list[str]:
     return out
 
 
+def format_agent_lines(db: Session, user_id: int) -> list[str]:
+    """Ajan bölümü (ajan tasarımı §8). Bozulursa sabah e-postası yine gitsin."""
+    try:
+        from agents.digest import format_agent_digest_lines
+
+        return format_agent_digest_lines(db, user_id)
+    except Exception:  # noqa: BLE001
+        db.rollback()
+        return []
+
+
 def _optional_ai_paragraph(db: Session, user_id: int) -> str:
     try:
         from ai.capabilities.daily_email_paragraph import build_daily_email_paragraph
@@ -195,6 +206,7 @@ def build_morning_digest_text(db: Session, user_id: int, include_revenue: bool =
             lines.append(f"  • {item['isletme_adi']} — {item.get('type_label', 'Görev')}")
 
     lines.extend(format_todo_lines(db, user_id))
+    lines.extend(format_agent_lines(db, user_id))
 
     if not lines:
         return None
