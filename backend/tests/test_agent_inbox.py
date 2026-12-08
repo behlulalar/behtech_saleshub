@@ -194,7 +194,7 @@ def test_message_draft_is_logged_not_sent(as_user, db):
 
 
 def test_segment_suggestion_updates_hunter_targets(as_user, db):
-    seg = {"category": "yuzme", "city": "Sakarya"}
+    seg = {"sector": "berber", "city": "Sakarya", "district": "", "category": "berber", "priority": "orta"}
     f = record_finding(db, org_id=1, agent_key="market_researcher", finding_type="segment_suggestion",
                        title="Yüzme kulüpleri", dedupe_key="seg:yuzme:sakarya", payload={"segment": seg},
                        evidence=[EvidenceIn(source_kind="web_page", source_url="https://x", quote="yüzme", source_text="yüzme kulübü")])

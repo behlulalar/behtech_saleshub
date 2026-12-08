@@ -225,7 +225,15 @@ def patch_agent(agent_key: str, data: SettingsPatch, db: Session = Depends(get_d
         current.update(data.daily_budget)
         row.daily_budget_json = _dump(current)
     if data.config is not None:
-        raw = _dump(data.config)
+        config = data.config
+        if agent_key == "lead_hunter":
+            from agents.lead_hunter import validate_config
+
+            try:
+                config = validate_config(db, org_id, config)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from None
+        raw = _dump(config)
         if len(raw.encode()) > MAX_CONFIG_BYTES:
             raise HTTPException(status_code=400, detail="Ayar çok büyük")
         row.config_json = raw
