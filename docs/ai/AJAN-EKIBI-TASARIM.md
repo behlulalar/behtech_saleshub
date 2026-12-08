@@ -509,7 +509,7 @@ Her adım ayrı PR; her PR'da ana belgedeki değişiklik günlüğü güncelleni
 | # | PR | İçerik | Doğrulama |
 |---|---|---|---|
 | 0 | Ürün kataloğu ✅ (2026-12-08) | `products` (ad, açıklama, sektör) + `product_prices` (süre: aylık/3/6/12 ay, liste fiyatı, para birimi); Ayarlar'da katalog ekranı; lead'e teklif edilen ürün, süre, fiyat ve tarih | API testleri; yerelde elle deneme |
-| 1 | Temel tablolar | `agent_settings`, `agent_runs`, `agent_findings`, `finding_evidence` + modeller | Birim testleri |
+| 1 | Temel tablolar ✅ (2026-12-08) | `agent_settings`, `agent_runs`, `agent_findings`, `finding_evidence` + modeller | Birim testleri |
 | 2 | Orkestratör + bütçe | `jobs/run_agents.py`, bütçe hesabı (ayrı 300k ajan kotası), `skipped_budget`, kilit (aynı anda tek ajan) | Sahte ajanla testler |
 | 3 | Gelen kutusu API | listele, onayla/düzelt/reddet, etki işleyicileri (`lead_candidate` → lead talebi) | API testleri |
 | 4 | Gelen kutusu arayüzü | Intelligence → Ajanlar sayfası (gelen kutusu + ajanlar) | Yerelde elle deneme |
