@@ -193,9 +193,8 @@ Kullanıcıdan beklenen: gelen kutusundaki adaylara karar vermek ve reddederken 
 
 ## 4. Sıradaki iş
 
-1. **Ajan adım 6 — sabah e-postasına ajan bölümü** (`AJAN-EKIBI-TASARIM.md` §8 ve §14): bekleyen öneri sayısı,
-   gölge/açık ayrımı, bütçe durumu. Örnek e-postayı **yalnızca 1 numaralı sahibe** ve kullanıcı onayıyla gönder.
-   Başlamadan kullanıcıya kısaca teyit et.
+1. ~~Ajan adım 6 — sabah e-postasına ajan bölümü~~ ✅ (`agents/digest.py`). Örnek e-posta yalnızca 1 numaralı
+   sahibe ve kullanıcı onayıyla gönderilir.
 2. **Adım 7 — 2 hafta gözlem** (~22 Aralık'a kadar): onay oranı, yanlış oranı, maliyet ana belgeye yazılır;
    açık moda geçiş kararı.
 3. Avcı iyileştirmeleri (onay/ret verisi birikince): puanlamayı ayırt edici yapmak, aynı adreste çift kayıt tespiti,

@@ -520,7 +520,7 @@ Her adım ayrı PR; her PR'da ana belgedeki değişiklik günlüğü güncelleni
 | 3 | Gelen kutusu API ✅ (2026-12-08) | listele, onayla/düzelt/reddet, etki işleyicileri (`lead_candidate` → lead talebi) | API testleri |
 | 4 | Gelen kutusu arayüzü ✅ (2026-12-08) | Intelligence → Ajanlar sayfası (gelen kutusu + ajanlar) | Yerelde elle deneme |
 | 5 | Müşteri avcısı (gölge mod) ✅ kod (2026-12-08) | Segment yönetimi, akış §10, kartlar | Sabit Places yanıtlarıyla testler; canlıda gölge mod |
-| 6 | Sabah özeti bölümü | Ajan özeti + bütçe durumu | E-posta önizlemesi (yalnızca sahibe) |
+| 6 | Sabah özeti bölümü ✅ (2026-12-08) | Ajan özeti + bütçe durumu | E-posta önizlemesi (yalnızca sahibe) |
 | 7 | 2 hafta gözlem | Onay oranı, yanlış oranı, maliyet | Ana belgeye ölçümler → açık moda geçiş kararı |
 
 Sonra kademe 2 (satış takipçisi) için bu belgenin §11 kısmı ayrıntılandırılır ve aynı döngü tekrarlanır.
