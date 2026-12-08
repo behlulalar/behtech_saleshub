@@ -3,7 +3,14 @@ import time
 from config import settings
 
 PROVIDERS = ("openai", "azure", "nvidia")
-PROVIDER_LABELS = {"openai": "OpenAI", "azure": "Azure OpenAI", "nvidia": "NVIDIA Nemotron"}
+PROVIDER_LABELS = {"openai": "OpenAI", "azure": "Azure", "nvidia": "NVIDIA"}
+# Arayüzde gösterilen kısa model adları; bilinmeyen model kimliğinde kuruluş öneki atılıp kimlik gösterilir.
+MODEL_SHORT_NAMES = {
+    "nvidia/nemotron-3.5-super-vl-120b-a12b": "Nemotron 3.5 Super",
+    "nvidia/nemotron-3-ultra-550b-a55b": "Nemotron 3 Ultra",
+    "gpt-4o-mini": "GPT-4o mini",
+    "gpt-4o": "GPT-4o",
+}
 # Kendiliğinden (yedek olarak) seçilebilecek sağlayıcılar. OpenAI/Azure ücretli: yalnızca sahip açıkça seçince
 # (arayüzdeki seçici ya da .env'de bilerek yazılmış AI_PROVIDER / AI_BACKGROUND_PROVIDER) kullanılır.
 AUTO_PROVIDERS = ("nvidia",)
@@ -85,11 +92,27 @@ def provider_model_name(name: str) -> str:
     return settings.openai_chat_model.strip() or "gpt-4o-mini"
 
 
+def model_short_name(model: str) -> str:
+    model = model.strip()
+    if not model:
+        return ""
+    return MODEL_SHORT_NAMES.get(model) or model.rsplit("/", 1)[-1]
+
+
 def available_providers() -> list[dict]:
-    return [
-        {"id": n, "label": PROVIDER_LABELS[n], "model": provider_model_name(n), "configured": provider_configured(n)}
-        for n in PROVIDERS
-    ]
+    out = []
+    for n in PROVIDERS:
+        model = provider_model_name(n)
+        out.append(
+            {
+                "id": n,
+                "label": PROVIDER_LABELS[n],
+                "model": model,
+                "model_short": model_short_name(model),
+                "configured": provider_configured(n),
+            }
+        )
+    return out
 
 
 def uses_openai_api() -> bool:

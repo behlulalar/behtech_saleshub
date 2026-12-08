@@ -223,6 +223,7 @@ venv/bin/python -m ai.eval.run_assistant_eval \
 | 2026-12-08 | Model haritası v0.2: kendi GPU RTX 5090 32 GB (sığan modeller), önce API, Upwork kapsam dışı. Ajan tasarımı v1.2: satış takipçisi, pazar araştırmacısı (fiyat/rakip, boşluk, kanal/aracı), pazarlama taslakçısı; ortak "ara → oku → çıkar → doğrula" hattı | Henüz ölçülmedi; uygulama sırası müşteri avcısı → satış takipçisi → pazar araştırmacısı |
 | 2026-12-08 | Model haritası v0.3: Gemini çıkarıldı (sahip kararı); Amazon Bedrock, DeepSeek, Z.ai, Qwen, Kimi, MiniMax, Cohere durumu; uydurma oranı bölümü; araştırma çıkarımı DeepSeek V4.1 Flash, doğrulayıcı yedeği Llama 3.3 70B. Orkestrasyon rehberi ve Jev değerlendirmesi (şimdilik kullanılmıyor) | Henüz ölçülmedi |
 | 2026-12-08 | Sohbetteki model seçicide sağlayıcı adının yanında modelin tam adı yazıyor (ör. "NVIDIA Nemotron · nvidia/nemotron-3.5-super-vl-120b-a12b"); ad sunucudaki ayardan geliyor | Yalnızca görünüm |
+| 2026-12-08 | Seçicide kısa ad: "Sağlayıcı · kısa model adı" (ör. "NVIDIA · Nemotron 3.5 Super", "OpenAI · GPT-4o mini"); tam kimlik fareyle üzerine gelince görünür. Kısa adlar `llm_config.MODEL_SHORT_NAMES`'te; bilinmeyen modelde kuruluş öneki atılır | Yalnızca görünüm |
 | 2026-12-08 | Ajan tasarımı v1.3: sahip kararları — ajanlara ayrı 300k/ay kota, rakip listesini pazar araştırmacısı çıkarıp onaya sunar, ürün kataloğu (aylık/3/6/12 ay fiyatlar) uygulama adımı 0 oldu, aracılara karşılık yok, taslaklarda "siz" dili; ajanlar şimdilik yalnızca API ile (5090 sonra) | Henüz uygulanmadı |
 
 ## 8. Model karşılaştırmaları
