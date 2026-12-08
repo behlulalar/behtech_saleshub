@@ -1,7 +1,8 @@
 # Ajan Ekibi — Ayrıntılı Tasarım
 
-> Durum: **Taslak v1.2 (2026-12-08)** — müşteri avcısı kararları netleşti; satış takipçisi, pazar araştırmacısı ve
-> pazarlama taslakçısı ayrıntılandı (§11); Upwork kapsam dışı. Açık sorular §13'te. Onaylanan kararlar
+> Durum: **Taslak v1.3 (2026-12-08)** — §13'teki beş soru cevaplandı (ayrı ajan kotası, rakip listesini ajan çıkarır,
+> ürün kataloğu eklenecek, aracılara karşılık yok, mesajlarda "siz"); ajanlar şimdilik yalnızca API ile, kendi GPU
+> sunucusu sonraya. Satış takipçisi, pazar araştırmacısı ve pazarlama taslakçısı §11'de; Upwork kapsam dışı. Onaylanan kararlar
 > [Açık sorular](#13-sahibe-açık-sorular) bölümünden çıkarılıp ilgili bölüme işlenir.
 > Üst belge: [ASISTAN-VE-AJANLAR.md](ASISTAN-VE-AJANLAR.md) (modeller, ölçümler, değişiklik günlüğü).
 
@@ -195,7 +196,8 @@ Kurallar **kodda** uygulanır, modelin iyi niyetine bırakılmaz:
 | Tavily | 1.000 arama/ay (ücretsiz plan) | 67 | En dar kaynak; zenginleştirme de buradan harcıyor |
 | Google Places | Uygulamadaki sınır 1.000 sorgu/ay (`PLACES_FREE_QUOTA_MONTHLY`) | 9 | Sahip kararı: müşteri avcısına ayda **300 sorgu** |
 | NVIDIA | Aylık kota yok; dakikada istek sınırı var (belgelenmiş değeri doğrulanmadı) | — | Ajan çağrıları kısa ve düşünmesiz (1,5 sn) |
-| Uygulama AI kotası | 400.000 jeton/ay/kuruluş | 144k (asistan + arka plan) | Ajanlara ayrı havuz önerildi (bkz. §13, açık) |
+| Uygulama AI kotası | 400.000 jeton/ay/kuruluş | 144k (asistan + arka plan) | Asistan ve arka plan işleri bu havuzda kalır |
+| Ajan AI kotası (sahip kararı) | **300.000 jeton/ay/kuruluş, ayrı havuz** | — | Biterse yalnızca ajanlar durur; asistan ve sabah e-postası etkilenmez |
 
 ### Paylaştırma (öneri)
 
@@ -396,6 +398,9 @@ geçer. Model kendi bilgisinden sayı, fiyat, ad veya tarih ekleyemez.
   - Demo/görüşme yapılmış, 3 gün içinde takip aktivitesi yok.
   - Açık görevi gecikmiş lead.
   - Aynı lead'e 7 gün içinde ikinci kez önerilmez; "Olumsuz" ve "Müşteri" durumundakiler dışarıda.
+- **Fiyat bilgisi:** Teklif edilen ürün, süre (aylık / 3 ay / 6 ay / yıllık) ve fiyat **ürün kataloğundan** (§14,
+  adım 0) gelir. Katalog yokken taslak fiyat yazmaz; yalnızca "teklifimizi hatırlatma" tonunda kalır.
+- **Ton (sahip kararı):** Her taslak **"siz"** diliyle, nazik ve kısa. Mevcut mesaj şablonları örnek alınır.
 - **Model:** Her aday için 1 cümle gerekçe + kanal (WhatsApp/telefon/yüz yüze) + kısa taslak. Taslaktaki her ad,
   tutar, tarih CRM'den gelmek zorunda (§6/2).
 - **Çıktı:** `followup_task` + `message_draft`; günde en fazla 10.
@@ -433,7 +438,9 @@ Haftalık çalışır (Pazar 05:00). Hedef sektörler sahip listesinden gelir (�
 ### 11.4 Kademe 3b — Pazarlama taslakçısı
 
 - **Yapar:** Onaylı pazar notlarından ve CRM'deki kazanılmış müşterilerden kanal mesajı, tanıtım metni, kampanya
-  fikri taslağı hazırlar (ör. esnaf odası için tanıtım mesajı, antrenörlere kısa tanıtım, referans programı önerisi).
+  fikri taslağı hazırlar (ör. esnaf odası için tanıtım mesajı, antrenörlere kısa tanıtım). Aracılara komisyon ya da
+  indirim verilmediği için (sahip kararı) referans programı önerilmez; aracıya giden mesaj yalnızca tanıtım ve rica içerir.
+- **Ton:** "siz" dili.
 - **Yapmaz:** Yayımlamaz, göndermez; onaylanmamış nottan ya da kendi bilgisinden iddia kullanmaz.
 - **Girdi:** yalnızca `market_note` (onaylı) + CRM. Her taslakta "dayandığı notlar" bağlantısı vardır.
 - **Çıktı:** `message_draft` (kanal hedefli); haftada en fazla 5.
@@ -479,20 +486,21 @@ değişir. Asistan ilk olarak görevleri okuyabiliyor (`list_tasks`, bkz. ana be
 Cevaplananlar (2026-12-07) ilgili bölümlere işlendi: segmentler (§10), günde 15 aday (§10), Places'a ayda 300
 sorgu (§7), ajan bölümü mevcut 08:00 e-postasında (§8), büyüklük sınırı yok ama aktif olmayan elenir (§10).
 
-Açık kalan:
+Cevaplananlar (2026-12-08):
 
-1. **Ajanlara ayrı AI kotası.** Uygulama, kuruluş başına ayda 400.000 jetonluk kendi sınırını tutuyor (NVIDIA
-   ücretsiz; bu sınır yalnızca kaçak kullanıma karşı fren). Ajanlar aynı havuzu kullanırsa gece çalışan bir ajan
-   ayın sonuna doğru havuzu bitirip **asistanı ve sabah e-postasını durdurabilir**. Öneri: ajanlara ayrı 300k
-   havuz; biri bitince yalnızca o taraf durur. Müşteri avcısı modeli çok az kullandığı için ilk ay bu havuzun
-   küçük bir kısmı harcanır.
-2. **Bilinen rakipler.** Pazar araştırmacısının fiyat taraması (§11.3a) için aklındaki rakip ürünler var mı
-   (berber randevu uygulamaları, spor kulübü yazılımları)? Yoksa ajan ilk taramada listeyi kendisi çıkarıp onaya sunar.
-3. **Berberlerdeki fiyat aşaması.** O görüşmelerde verilen fiyat ve itiraz (pahalı, gerek yok, başka uygulama
-   kullanıyorum…) CRM'e yazılı mı? Yazılıysa satış takipçisi taslakları buna göre kurar; değilse önce bu alan eklenmeli.
-4. **Aracılar.** Öğretmen aracılığıyla gelen müşteri gibi aracılara bir karşılık (komisyon, indirim) verilebilir mi?
-   Kanal bulucunun ve pazarlama taslakçısının önereceği "referans programı" buna bağlı.
-5. **Mesaj tonu.** Satış takipçisi taslakları sen/siz, resmî/samimi? Mevcut mesaj şablonlarından mı türetilsin?
+1. **Ayrı ajan kotası:** Evet. Ajanlara ayda 300.000 jetonluk ayrı havuz (§7). Biterse yalnızca ajanlar durur.
+2. **Bilinen rakipler:** Sahibin elinde liste yok. Kastedilen: aynı müşteriye (berber, yüzme/spor kulübü) bizim
+   yerimize satılabilecek yazılımlar — randevu ve rezervasyon uygulamaları, kulüp/üye yönetim yazılımları, salon
+   yönetim programları, bu işi de yapan genel ön muhasebe/CRM ürünleri. Pazar araştırmacısı ilk taramada listeyi
+   kaynaklarıyla çıkarır, **sahip onaylamadan** fiyat karşılaştırmasında kullanılmaz (§11.3a).
+3. **Fiyat ve itirazlar:** CRM'de yapılandırılmış değil (lead'de yalnızca serbest metin `teklif` alanı ve "Olumsuz"
+   için kayıp sebebi var). Karar: SalesHub'a **ürün kataloğu** eklenecek — ürünler, liste fiyatları ve süreler
+   (aylık, 3 ay, 6 ay, yıllık). Lead'e teklif edilen ürün/süre/fiyat bağlanacak. Bkz. §14, adım 0.
+4. **Aracılar:** İlk aşamada komisyon ya da indirim yok. Referans programı önerilmez (§11.4).
+5. **Mesaj tonu:** "siz" dili (§11.2, §11.4).
+
+Altyapı kararı (2026-12-08): ajanlar şimdilik yalnızca API'lerle çalışır (önce NVIDIA; Groq, Cloudflare, Z.ai
+anahtarları sonra). RTX 5090 sunucusu bu sisteme sonra bağlanacak.
 
 ## 14. Uygulama adımları
 
@@ -500,8 +508,9 @@ Her adım ayrı PR; her PR'da ana belgedeki değişiklik günlüğü güncelleni
 
 | # | PR | İçerik | Doğrulama |
 |---|---|---|---|
+| 0 | Ürün kataloğu | `products` (ad, açıklama, sektör) + `product_prices` (süre: aylık/3/6/12 ay, liste fiyatı, para birimi); Ayarlar'da katalog ekranı; lead'e teklif edilen ürün, süre, fiyat ve tarih | API testleri; yerelde elle deneme |
 | 1 | Temel tablolar | `agent_settings`, `agent_runs`, `agent_findings`, `finding_evidence` + modeller | Birim testleri |
-| 2 | Orkestratör + bütçe | `jobs/run_agents.py`, bütçe hesabı, `skipped_budget`, kilit (aynı anda tek ajan) | Sahte ajanla testler |
+| 2 | Orkestratör + bütçe | `jobs/run_agents.py`, bütçe hesabı (ayrı 300k ajan kotası), `skipped_budget`, kilit (aynı anda tek ajan) | Sahte ajanla testler |
 | 3 | Gelen kutusu API | listele, onayla/düzelt/reddet, etki işleyicileri (`lead_candidate` → lead talebi) | API testleri |
 | 4 | Gelen kutusu arayüzü | Intelligence → Ajanlar sayfası (gelen kutusu + ajanlar) | Yerelde elle deneme |
 | 5 | Müşteri avcısı (gölge mod) | Segment yönetimi, akış §10, kartlar | Sabit Places yanıtlarıyla testler; canlıda gölge mod |

@@ -144,6 +144,10 @@ Doğrulayıcı, yazan modelden **farklı aile** olmalı (DeepSeek/Nemotron yazar
 
 ## 6. Sıradaki adımlar
 
+> Sahip kararı (2026-12-08): ajanlar şimdilik **yalnızca API** ile çalışır; 1. madde ertelendi. 5090 sunucusunda
+> bugün başka bir iş için vLLM ile `Qwen2.5-14B-Instruct-AWQ` çalışıyor (`--gpu-memory-utilization 0.85`, ~29 GB ayrılı);
+> bu sisteme bağlanınca bu ayar gözden geçirilir.
+
 1. Kendi GPU'ya vLLM ile Qwen3.6-35B-A3B ve Gemma 4 31B kurulup OpenAI uyumlu uç noktadan denenir
    (sunucuya erişim ve kurulum sahibin onayıyla).
 2. Groq, Cloudflare ve Z.ai anahtarları alınır (sahip hesap açar; anahtarlar yalnızca sunucu `.env`'inde).
