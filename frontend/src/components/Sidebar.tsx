@@ -9,6 +9,7 @@ import {
   ChevronsRight,
   ClipboardList,
   Compass,
+  Layers,
   Cpu,
   LogOut,
   MessageSquareText,
@@ -363,7 +364,7 @@ function SidebarPanel({
             />
             {settingsOpen ? (
               <div className="space-y-1 pb-1 pl-3 max-lg:pl-2">
-                <NavItem icon={<Settings size={16} />} label={app.sidebar.manageCategories} onClick={go(onManageCategories)} />
+                <NavItem icon={<Layers size={16} />} label={app.sidebar.manageCategories} onClick={go(onManageCategories)} />
                 <NavItem icon={<Tag size={16} />} label={app.sidebar.manageTags} onClick={go(onManageTags)} />
                 <NavItem icon={<ShoppingBag size={16} />} label={app.sidebar.manageProducts} onClick={go(onManageProducts)} />
                 {showCompanyFeatures ? (
