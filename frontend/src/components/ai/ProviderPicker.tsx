@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Cpu } from '../../ui-icons';
 import { api } from '../../api';
-import type { AiProvidersResponse } from '../../types';
+import type { AiProviderInfo, AiProvidersResponse } from '../../types';
 
-/** Asistanın hangi yapay zekâ modeliyle çalışacağını seçer (OpenAI / Azure / NVIDIA Nemotron). Yalnızca anahtarı tanımlı olanlar seçilebilir. */
+/** Asistanın hangi yapay zekâ modeliyle çalışacağını seçer (OpenAI / Azure / NVIDIA). Yalnızca anahtarı tanımlı olanlar seçilebilir. */
 export default function ProviderPicker() {
   const [data, setData] = useState<AiProvidersResponse | null>(null);
   const [busy, setBusy] = useState(false);
@@ -26,10 +26,14 @@ export default function ProviderPicker() {
 
   if (!data) return null;
   const active = data.providers.find((p) => p.id === data.active);
+  const name = (p: AiProviderInfo) => {
+    const short = p.model_short || p.model;
+    return short ? `${p.label} · ${short}` : p.label;
+  };
   const background = data.providers.find((p) => p.id === data.background);
   const hint =
     data.openai_assistant_only && background && background.id !== data.active
-      ? `Asistan: ${active?.model ?? ''}. E-posta özeti, lead özeti ve mesaj önerisi: ${background.label} (OpenAI yalnızca asistanda kullanılır).`
+      ? `Asistan: ${active?.model ?? ''}. E-posta özeti, lead özeti ve mesaj önerisi: ${background.model || background.label} (OpenAI yalnızca asistanda kullanılır).`
       : active?.model;
 
   const change = async (id: string) => {
@@ -53,11 +57,11 @@ export default function ProviderPicker() {
         disabled={busy}
         aria-label="Yapay zekâ modeli"
         title={hint}
-        className="max-w-[10.5rem] truncate rounded-lg sm:max-w-[22rem] border border-transparent bg-transparent px-2 py-1 text-xs text-surface-800/70 hover:border-surface-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50"
+        className="max-w-[10.5rem] truncate rounded-lg sm:max-w-[16rem] border border-transparent bg-transparent px-2 py-1 text-xs text-surface-800/70 hover:border-surface-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50"
       >
         {data.providers.map((p) => (
           <option key={p.id} value={p.id} disabled={!p.configured}>
-            {p.model ? `${p.label} · ${p.model}` : p.label}
+            {name(p)}
             {p.configured ? '' : ' (anahtar yok)'}
           </option>
         ))}

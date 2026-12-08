@@ -1167,6 +1167,8 @@ export interface AiProviderInfo {
   id: 'openai' | 'azure' | 'nvidia';
   label: string;
   model: string;
+  /** Arayüzde gösterilen kısa ad (ör. "Nemotron 3.5 Super"); tam kimlik `model`'de. */
+  model_short?: string;
   configured: boolean;
 }
 
