@@ -60,6 +60,7 @@ export const FIELD_LABEL: Record<string, string> = {
   priority: 'Öncelik',
   body: 'Mesaj',
   channel: 'Kanal',
+  draft_model: 'Taslağı yazan',
   text: 'Not',
   segment: 'Hedef',
   phone: 'Telefon',

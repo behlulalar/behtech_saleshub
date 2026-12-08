@@ -16,10 +16,12 @@ from typing import Any, Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from agents import llm as agent_llm
 from agents.orchestrator import AgentContext, BudgetExhausted, register
 from agents.store import EvidenceIn
 from app_timezone import local_today
 from category_pause import paused_category_ids
+from config import settings
 from database import AgentFinding, CategoryModel, Lead, LeadActivity, Product, Task
 
 AGENT_KEY = "sales_follower"
@@ -296,7 +298,10 @@ SYSTEM_PROMPT = (
     "- Türkçe, \"siz\" diliyle, nazik ve kısa: 2-4 cümle. Baskı yok.\n"
     "- Yalnızca verilen bilgileri kullan. Verilmeyen hiçbir ad, sayı, fiyat, tarih, özellik veya vaat yazma.\n"
     "- Fiyat yalnızca \"Katalog teklifi\" verilmişse ve aynen yazılabilir. İndirim, kampanya, referans önerme.\n"
-    "- Bağlantı, emoji, markdown, yıldız, tırnak kullanma. Selamlama \"Merhaba\" ile başlasın.\n"
+    "- Hep \"biz\" ağzından yaz (isteriz, dileriz); \"ben\" (isterim, istedim) kullanma.\n"
+    "- Selamlama \"Merhaba\" ile başlasın. Yetkili adı verilmişse \"Merhaba <Yetkili>,\" yaz; verilmemişse yalnızca\n"
+    "  \"Merhaba,\" yaz. İşletme adıyla selamlama.\n"
+    "- Bağlantı, emoji, markdown, yıldız, tırnak kullanma.\n"
     "- Son satır tam olarak: İyi çalışmalar dileriz. BehTech\n"
     "- Yalnızca mesaj metnini yaz; açıklama ekleme."
 )
@@ -335,13 +340,15 @@ def user_prompt(c: Candidate) -> str:
 
 # Cümle ortasında büyük harfle yazılabilecek ve bilgi taşımayan sözcükler.
 ALLOWED_CAPITALIZED = {
-    "behtech", "merhaba", "bey", "hanım", "hanim", "iyi", "whatsapp", "instagram", "saygılarımızla", "tl", "try",
+    "behtech", "merhaba", "sayın", "bey", "hanım", "hanim", "iyi", "whatsapp", "instagram", "saygılarımızla", "tl",
+    "try",
 }
 INFORMAL = re.compile(
     r"\b(sen|seni|sana|senin|sende|senden|senle|istersen|olursan|musun|müsün|mısın|misin|yapabilirsin|"
     r"edebilirsin|bakabilirsin|düşünürsen)\b",
     re.IGNORECASE,
 )
+FIRST_PERSON = re.compile(r"\b(isterim|istedim|istiyorum|ederim|ettim|yaparım|ulaşırım|ararım)\b", re.IGNORECASE)
 BANNED = re.compile(r"(indirim|kampanya|referans|komisyon|https?://|www\.|\*|#|%)", re.IGNORECASE)
 WORD = re.compile(r"[A-Za-zÇĞİÖŞÜçğıöşü][A-Za-zÇĞİÖŞÜçğıöşü'’]*")
 
@@ -367,6 +374,8 @@ def check_draft(text: str, c: Candidate) -> Optional[str]:
         return "yasak ifade (indirim/kampanya/bağlantı/işaret)"
     if INFORMAL.search(text):
         return "\"sen\" dili"
+    if FIRST_PERSON.search(text):
+        return "\"ben\" ağzı"
     facts = facts_for(c)
     allowed_text = " ".join(facts.values())
     extra_numbers = _numbers(text) - _numbers(allowed_text)
@@ -389,31 +398,29 @@ def clean_model_text(text: str) -> str:
     return re.sub(r"[ \t]+", " ", text)
 
 
-def model_draft(ctx: AgentContext, c: Candidate) -> tuple[Optional[str], str]:
-    """(taslak, not). Taslak None ise şablona düşülür; not günlüğe yazılır."""
-    from ai.llm_client import chat_completion
+def model_draft(ctx: AgentContext, c: Candidate) -> tuple[Optional[str], str, str]:
+    """(taslak, not, model adı). Taslak None ise şablona düşülür; not günlüğe yazılır.
 
-    text, usage = chat_completion(system=SYSTEM_PROMPT, user=user_prompt(c))
-    ctx.spend("model_calls", 1)
-    ctx.spend("tokens", int(usage.get("total_tokens") or 0))
+    Taslak CRM verisi içerdiği için yalnızca veriyi eğitime kullanmayan sağlayıcılara gider (agents/llm.py).
+    """
+    text, tokens, choice, notes = agent_llm.complete(settings.agent_draft_models, system=SYSTEM_PROMPT,
+                                                     user=user_prompt(c), crm_data=True)
+    ctx.spend("model_calls", 1 + len(notes))
+    ctx.spend("tokens", tokens)
+    for n in notes:
+        ctx.log(n)
     draft = clean_model_text(text)
     problem = check_draft(draft, c)
     if problem:
-        return None, problem
-    return draft, ""
+        return None, problem, choice.label
+    return draft, "", choice.label
 
 
 # --- Çalıştırma ------------------------------------------------------------------------------------
 
 
 def _ai_ready() -> bool:
-    try:
-        from ai.llm_client import assert_llm_configured
-
-        assert_llm_configured()
-        return True
-    except Exception:  # noqa: BLE001
-        return False
+    return bool(agent_llm.available(settings.agent_draft_models, crm_data=True))
 
 
 def _title(c: Candidate) -> str:
@@ -431,28 +438,29 @@ def run(ctx: AgentContext) -> None:
 
     use_model = _ai_ready()
     if not use_model:
-        ctx.log("Model yapılandırılmamış; taslaklar sabit şablondan")
+        ctx.log("Müşteri verisine uygun model yok (Groq anahtarı tanımlı değil); taslaklar sabit şablondan")
     counts = {"model": 0, "template": 0}
     for c in candidates:
-        draft, note = None, ""
+        draft, note, model_label = None, "", ""
         if use_model:
             try:
                 ctx.require("model_calls")
                 ctx.require("tokens", 500)
-                draft, note = model_draft(ctx, c)
+                draft, note, model_label = model_draft(ctx, c)
             except BudgetExhausted as exc:
                 use_model = False
                 ctx.partial = True
                 ctx.log(f"Model hakkı bitti ({exc}); kalanlar sabit şablondan")
             except Exception as exc:  # noqa: BLE001 — model hatası çalışmayı düşürmez
                 use_model = False
-                ctx.log(f"Model hatası, kalanlar sabit şablondan: {type(exc).__name__}")
+                ctx.log(f"Modeller cevap vermedi, kalanlar sabit şablondan: {type(exc).__name__}")
         if draft is None:
             if note:
                 ctx.log(f"{c.lead.isletme_adi}: model taslağı atıldı ({note}), şablon kullanıldı")
             draft = template_draft(c)
             counts["template"] += 1
             source = "template"
+            model_label = ""
         else:
             counts["model"] += 1
             source = "model"
@@ -468,6 +476,7 @@ def run(ctx: AgentContext) -> None:
             "rule": c.rule,
             "idle_days": c.idle_days,
             "draft_source": source,
+            "draft_model": model_label,
         }
         ctx.add_finding(
             finding_type="followup_task",

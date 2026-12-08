@@ -10,7 +10,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-import ai.llm_client
+import agents.llm as agent_llm
 import agents.sales_follower as sf
 from agents.inbox import approve
 from agents.orchestrator import RUNNERS, run_agent
@@ -160,6 +160,7 @@ def test_apostrophe_names_pass(db):
     ("Merhaba Ahmet, bu ay indirim var. İyi çalışmalar dileriz. BehTech", "yasak"),
     ("Merhaba, **teklif** hatırlatma. BehTech", "yasak"),
     ("Selam Ahmet, nasılsınız? BehTech", "selamlama"),
+    ("Merhaba Ahmet, kısa bir tanıtım yapmak isterim. İyi çalışmalar dileriz. BehTech", "ben"),
 ])
 def test_check_draft_rejects(db, text, problem):
     assert problem in (sf.check_draft(text, _cand(db)) or "")
@@ -181,13 +182,18 @@ def test_catalog_price_allowed_only_from_catalog(db):
 # --- Çalıştırma ------------------------------------------------------------------------------------
 
 
-def _fake_model(monkeypatch, replies, calls):
-    monkeypatch.setattr(sf, "_ai_ready", lambda: True)
+def _fake_model(monkeypatch, replies, calls, groq=True):
+    monkeypatch.setattr(settings, "groq_api_key", "test" if groq else "")
+    monkeypatch.setattr(settings, "nvidia_api_key", "test")
+    monkeypatch.setattr(settings, "agent_draft_models", "nvidia:x,groq:qwen/qwen3.8-27b,groq:openai/gpt-oss-120b")
 
-    def fake(*, system, user):
-        calls.append(user)
-        return replies[min(len(calls), len(replies)) - 1], {"total_tokens": 120}
-    monkeypatch.setattr(ai.llm_client, "chat_completion", fake)
+    def fake(choice, *, system, user, max_tokens):
+        calls.append((choice.model, user))
+        reply = replies[min(len(calls), len(replies)) - 1]
+        if isinstance(reply, Exception):
+            raise reply
+        return reply, 120
+    monkeypatch.setattr(agent_llm, "call", fake)
 
 
 def test_run_with_model_and_fallback(db, monkeypatch):
@@ -201,10 +207,12 @@ def test_run_with_model_and_fallback(db, monkeypatch):
     run = run_agent(db, ORG, "sales_follower")
     assert run.status == "success" and run.findings_created == 2
     assert json.loads(run.spent_json) == {"model_calls": 2, "tokens": 240}
-    assert "Kılıç Berber" in calls[0] and "Fiyat" not in calls[0]
+    assert "Kılıç Berber" in calls[0][1] and "Fiyat" not in calls[0][1]
+    assert {m for m, _ in calls} == {"qwen/qwen3.8-27b"}  # CRM verisi NVIDIA'ya gitmez
     f1, f2 = db.query(AgentFinding).order_by(AgentFinding.id).all()
     p1, p2 = json.loads(f1.payload_json), json.loads(f2.payload_json)
     assert (p1["body"], p1["draft_source"], p1["channel"], p1["priority"]) == (good, "model", "WhatsApp", "yuksek")
+    assert p1["draft_model"] == "Groq · Qwen3.8 27B" and p2["draft_model"] == ""
     assert p2["draft_source"] == "template" and "demoyu" in p2["body"]
     assert f1.confidence == "verified" and f1.title == "Kılıç Berber — teklif takibi"
     assert "model taslağı atıldı" in run.log_json
@@ -213,31 +221,38 @@ def test_run_with_model_and_fallback(db, monkeypatch):
     assert run_agent(db, ORG, "sales_follower", force=True).findings_created == 0
 
 
-def test_run_without_model_uses_templates(db, monkeypatch):
+def test_run_without_groq_uses_templates_even_if_nvidia_exists(db, monkeypatch):
     set_mode(db, ORG, "sales_follower", "shadow")
-    monkeypatch.setattr(sf, "_ai_ready", lambda: False)
+    calls: list = []
+    _fake_model(monkeypatch, ["Merhaba, x. BehTech"], calls, groq=False)
     lead(db, "Kılıç Berber", "Teklif Verildi", activity_days=10)
     run = run_agent(db, ORG, "sales_follower")
-    assert run.findings_created == 1 and "{}" == run.spent_json.replace(" ", "")
-    assert "sabit şablondan" in run.log_json
+    assert run.findings_created == 1 and calls == [] and "{}" == run.spent_json.replace(" ", "")
+    assert "Groq anahtarı tanımlı değil" in run.log_json
 
 
-def test_model_error_falls_back(db, monkeypatch):
+def test_fallback_to_second_groq_model_then_template(db, monkeypatch):
     set_mode(db, ORG, "sales_follower", "shadow")
-    monkeypatch.setattr(sf, "_ai_ready", lambda: True)
-
-    def boom(**kw):
-        raise RuntimeError("down")
-    monkeypatch.setattr(ai.llm_client, "chat_completion", boom)
-    lead(db, "A", "Teklif Verildi", activity_days=10)
-    lead(db, "B", "Teklif Verildi", activity_days=11)
+    calls: list = []
+    ok = "Merhaba, A için ilettiğimiz teklifi hatırlatmak istedik. İyi çalışmalar dileriz. BehTech"
+    _fake_model(monkeypatch, [RuntimeError("preview kaldırıldı"), ok, RuntimeError("x"), RuntimeError("y")], calls)
+    lead(db, "A", "Teklif Verildi", activity_days=11)
+    lead(db, "B", "Teklif Verildi", activity_days=10)
     run = run_agent(db, ORG, "sales_follower")
-    assert run.findings_created == 2 and "Model hatası" in run.log_json
+    assert run.findings_created == 2
+    assert [m for m, _ in calls] == ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"]
+    a, b = (json.loads(f.payload_json) for f in db.query(AgentFinding).order_by(AgentFinding.id))
+    assert a["draft_model"] == "Groq · gpt-oss-120b" and b["draft_source"] == "template"
+    assert "Qwen3.8 27B hata verdi" in run.log_json and "Modeller cevap vermedi" in run.log_json
+
+
+def test_think_tags_are_stripped():
+    assert agent_llm._THINK.sub("", "<think>uzun düşünce</think>Merhaba,").strip() == "Merhaba,"
 
 
 def test_approve_creates_task_and_unsent_draft(db, monkeypatch):
     set_mode(db, ORG, "sales_follower", "shadow")
-    monkeypatch.setattr(sf, "_ai_ready", lambda: False)
+    monkeypatch.setattr(settings, "groq_api_key", "")
     row = lead(db, "Kılıç Berber", "Teklif Verildi", activity_days=10, whatsapp="0532")
     run_agent(db, ORG, "sales_follower")
     f = db.query(AgentFinding).one()

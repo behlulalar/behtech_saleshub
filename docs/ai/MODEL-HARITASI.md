@@ -1,6 +1,6 @@
 # Model Haritası — Ajan Ordusu İçin Ücretsiz ve Kendi Sunucumuzdaki Modeller
 
-> Durum: **Ön tahmin v0.3 (2026-12-08)** — kendi GPU: RTX 5090 32 GB; önce API; Upwork kapsam dışı; Gemini kullanılmıyor
+> Durum: **Ön tahmin v0.4 (2026-12-08)** — yalnızca API'deki ücretsiz modeller (RTX 5090 Sales Hub'a bağlanmaz); Upwork kapsam dışı; Gemini kullanılmıyor
 > (sahip kararı); seçimde öncelik doğruluk ve düşük uydurma oranı (§3a). Rol ↔ model eşleştirmesi henüz ölçülmedi; her rol için
 > [ölçüm yöntemi](ASISTAN-VE-AJANLAR.md#6-ölçüm-yöntemi) ile karşılaştırma yapılıp kesinleşecek.
 > Üst belgeler: [ASISTAN-VE-AJANLAR.md](ASISTAN-VE-AJANLAR.md) (canlıdaki modeller ve ölçümler),
@@ -23,11 +23,11 @@ Bazı ücretsiz katmanlar gönderilen veriyi kendi modellerini geliştirmek içi
 | Veri | Örnek | Gidebileceği yer |
 |---|---|---|
 | **Herkese açık** | Web arama sonuçları, işletmenin sitesi, sektör haberleri, rakip sayfaları | Her sağlayıcı (eğitime kullanan dahil: NVIDIA deneme) |
-| **CRM verisi** | Müşteri notları, teklif tutarları, görüşme geçmişi, telefonlar | Eğitime kullanmayan sağlayıcı (Groq, Cloudflare) ya da **kendi GPU sunucumuz** |
+| **CRM verisi** | Müşteri notları, teklif tutarları, görüşme geçmişi, telefonlar | Yalnızca eğitime kullanmayan sağlayıcı (Groq, Cloudflare) |
 
 Not: Bugün asistan ve sabah e-postası CRM verisini NVIDIA'ya gönderiyor. NVIDIA'nın deneme koşulları
 girdilerin kaydedilip ürün geliştirmede kullanılabileceğini söylüyor (kaynaklar çelişkili, bkz. §7).
-Kendi GPU sunucumuz hazır olunca CRM verisi işleyen ajanların oraya taşınması önerilir.
+CRM verisi işleyen ajan adımları Groq/Cloudflare'a bağlanır; satış takipçisi taslağı Groq'ta (§5, satır 5).
 
 ## 3. Ücretsiz sağlayıcılar (Aralık 2026)
 
@@ -85,7 +85,9 @@ Bulunan değerler (üçüncü taraf derlemeler; birbirleriyle çelişebiliyor, k
    sınıflandırmada kapalı (asistandaki ölçümümüzle uyumlu, ana belge §8).
 3. Her rol için kendi test setimizle ölçmeden kesin seçim yapılmaz; aşağıdaki tablo ilk denenecek adaylardır.
 
-## 4. Kendi GPU sunucumuz (RTX 5090, 32 GB)
+## 4. Kendi GPU sunucumuz (RTX 5090, 32 GB) — kapsam dışı
+
+> Sahip kararı (2026-12-08, son): **RTX 5090 Sales Hub'ın parçası değil**; yalnızca merak konusuydu. Sales Hub API'den sunulan ücretsiz açık kaynak modellerle çalışır (NVIDIA, Groq, Cloudflare, Z.ai…). Bu bölüm ve tablolardaki "Kendi GPU'da" sütunu yalnızca bilgi için duruyor.
 
 Sahip kararı (2026-12-08): Sales Hub ajanları **önce API** ile çalışır; kendi sunucu test ortamı, gizli veri
 için yedek ve çok çağrı gerektiren işler (doğrulayıcı) içindir. Sınırı yok, veri dışarı çıkmaz.
@@ -124,7 +126,7 @@ Rollerin ayrıntılı iş tanımı: [AJAN-EKIBI-TASARIM.md §11](AJAN-EKIBI-TASA
 | 2 | Müşteri avcısı | Places sonuçlarından aday seçme, uygunluk | Açık | Nemotron 3.5 Super, düşünme kapalı (NVIDIA) ✅ | gpt-oss-120b (Groq) | Lightning |
 | 3 | Zenginleştirme | Site/Instagram/telefon seçimi | Açık | Nemotron 3.5 Super, düşünme kapalı ✅ (canlıda) | gpt-oss-120b (Groq) | Lightning |
 | 4 | Satış takipçisi | Kimi neden şimdi aramalı; takip görevi | **CRM** | gpt-oss-120b (Groq) | Nemotron 3.5 Super (NVIDIA)* | Qwen3.6-35B-A3B |
-| 5 | Mesaj taslakçısı (TR) | WhatsApp/e-posta taslağı | **CRM** | Qwen3.8 27B (Groq) | gpt-oss-120b (Groq) | Gemma 4 31B |
+| 5 | Mesaj taslakçısı (TR) | WhatsApp/e-posta taslağı | **CRM** | Qwen3.8 27B (Groq) ✅ seçildi (satış takipçisi) | gpt-oss-120b (Groq); sonra sabit şablon. NVIDIA'ya gitmez | Gemma 4 31B |
 | 6 | Pazar araştırması: okuma ve çıkarma | Sayfalardan alıntılı iddia çıkarma | Açık | DeepSeek V4.1 Flash, düşünme açık (NVIDIA) | gpt-oss-120b (Groq) | Qwen3.6-35B-A3B |
 | 7 | Pazar araştırması: rapor | Onaylı iddialardan haftalık rapor | Açık | Nemotron 3 Ultra (NVIDIA) | Nemotron 3.5 Super, düşünme açık | — |
 | 8 | Doğrulayıcı | Her iddiayı kaynağındaki alıntıyla karşılaştırır | Açık | GLM-5.3 Flash (NVIDIA) | Llama 3.3 70B (Cloudflare) | **Gemma 4 31B** (çok çağrı → sınırsız yerde) |
