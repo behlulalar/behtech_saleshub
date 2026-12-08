@@ -8,8 +8,6 @@ import { ANALYTICS_VIEWS, type AnalyticsView, type IntelligenceView } from './ty
  */
 export const ASSISTANT_TABS: IntelligenceView[] = [
   'intel-assistant',
-  'intel-diagnoses',
-  'intel-actions',
   'intel-agents',
   'intel-agent',
 ];
