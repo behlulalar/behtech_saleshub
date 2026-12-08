@@ -1,0 +1,52 @@
+"""Ajan ekibinin sabitleri. Yeni ajan eklenince AGENTS'a bir satır eklenir."""
+
+from __future__ import annotations
+
+MODES = ("off", "shadow", "on")
+RUN_STATUSES = ("running", "success", "partial", "skipped_budget", "failed")
+FINDING_TYPES = ("lead_candidate", "followup_task", "market_note", "message_draft", "segment_suggestion")
+FINDING_STATUSES = ("new", "approved", "edited", "rejected", "expired")
+OPEN_STATUSES = ("new",)
+SOURCE_KINDS = ("places", "web_page", "search_result", "crm")
+CONFIDENCE = ("verified", "partial")
+FINDING_TTL_DAYS = 14
+
+# Sabah e-postasından ve gelen kutusundan okunabilen Türkçe adlar; varsayılan ayarlar.
+AGENTS: dict[str, dict] = {
+    "lead_hunter": {
+        "label": "Müşteri avcısı",
+        "description": "Hedef sektör ve şehirde aday işletme bulur, aday olarak onaya sunar.",
+        "schedule": "0 4 * * *",
+        "config": {"segments": [], "daily_candidates": 15},
+        "daily_budget": {"places": 10, "tavily": 0, "model_calls": 60},
+    },
+    "sales_follower": {
+        "label": "Satış takipçisi",
+        "description": "Takip zamanı gelen lead'leri bulur, gerekçeli takip görevi ve mesaj taslağı önerir.",
+        "schedule": "30 4 * * *",
+        "config": {"daily_max": 10},
+        "daily_budget": {"places": 0, "tavily": 0, "model_calls": 40},
+    },
+    "market_researcher": {
+        "label": "Pazar araştırmacısı",
+        "description": "Rakip/fiyat taraması, sektör boşluğu, satış kanalı ve aracı bulur; kaynaklı rapor.",
+        "schedule": "0 5 * * 0",
+        "config": {},
+        "daily_budget": {"places": 0, "tavily": 10, "model_calls": 80},
+    },
+    "marketing_drafter": {
+        "label": "Pazarlama taslakçısı",
+        "description": "Onaylı pazar notlarından kanal mesajı ve tanıtım metni taslağı hazırlar.",
+        "schedule": "0 6 * * 1",
+        "config": {"weekly_max": 5},
+        "daily_budget": {"places": 0, "tavily": 0, "model_calls": 20},
+    },
+}
+
+FINDING_TYPE_LABELS = {
+    "lead_candidate": "Aday işletme",
+    "followup_task": "Takip görevi",
+    "market_note": "Pazar notu",
+    "message_draft": "Mesaj taslağı",
+    "segment_suggestion": "Hedef önerisi",
+}
