@@ -17,7 +17,7 @@ FINDING_TTL_DAYS = 14
 AGENTS: dict[str, dict] = {
     "lead_hunter": {
         "label": "Müşteri avcısı",
-        "description": "Hedef sektör ve şehirde aday işletme bulur, aday olarak onaya sunar.",
+        "description": "Seçtiğiniz sektör ve şehirde yeni işletmeler bulur, size aday olarak sunar.",
         "schedule": "0 4 * * *",
         "config": {"segments": [], "daily_candidates": 15},
         "daily_budget": {"places": 10, "tavily": 0, "model_calls": 60},
@@ -25,14 +25,14 @@ AGENTS: dict[str, dict] = {
     },
     "sales_follower": {
         "label": "Satış takipçisi",
-        "description": "Takip zamanı gelen lead'leri bulur, gerekçeli takip görevi ve mesaj taslağı önerir.",
+        "description": "Takip zamanı gelen müşterileri bulur; nedeniyle birlikte görev ve mesaj taslağı önerir.",
         "schedule": "30 4 * * *",
         "config": {"daily_max": 10},
         "daily_budget": {"places": 0, "tavily": 0, "model_calls": 40},
     },
     "market_researcher": {
         "label": "Pazar araştırmacısı",
-        "description": "Rakip/fiyat taraması, sektör boşluğu, satış kanalı ve aracı bulur; kaynaklı rapor.",
+        "description": "Rakipleri, fiyatları ve boşta kalan sektörleri araştırır; kaynaklı not çıkarır.",
         "schedule": "0 5 * * 0",
         "config": {},
         "daily_budget": {"places": 0, "tavily": 10, "model_calls": 80},
@@ -40,7 +40,7 @@ AGENTS: dict[str, dict] = {
     },
     "marketing_drafter": {
         "label": "Pazarlama taslakçısı",
-        "description": "Onaylı pazar notlarından kanal mesajı ve tanıtım metni taslağı hazırlar.",
+        "description": "Onayladığınız pazar notlarından tanıtım metni ve mesaj taslağı hazırlar.",
         "schedule": "0 6 * * 1",
         "config": {"weekly_max": 5},
         "daily_budget": {"places": 0, "tavily": 0, "model_calls": 20},
