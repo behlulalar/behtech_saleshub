@@ -253,6 +253,8 @@ class LeadPaymentCreate(BaseModel):
 class LeadResponse(LeadBase):
     id: int
     category: str
+    # Ürün kataloğundan yapılandırılmış teklif (products.OfferOut); çalışana gizlenir.
+    offer: Optional[dict] = None
     tags: list[TagResponse] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
