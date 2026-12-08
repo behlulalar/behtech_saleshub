@@ -1,4 +1,3 @@
-"""Ajanların kaydı. Her ajan yazıldıkça buradan içe aktarılır (ör. `from agents import lead_hunter`).
+"""Ajanların kaydı: her ajan modülü içe aktarılınca `@register` ile RUNNERS'a eklenir."""
 
-Şimdilik boş: ilk ajan (müşteri avcısı) ajan planının 5. adımında eklenecek.
-"""
+from agents import lead_hunter  # noqa: F401 — müşteri avcısı (adım 5)
