@@ -394,23 +394,46 @@ geçer. Model kendi bilgisinden sayı, fiyat, ad veya tarih ekleyemez.
 
 ### 11.2 Kademe 2 — Satış takipçisi
 
+Sahip kararları (2026-12-08): sıcak aşamalar **ve** uzun sessiz kalanlar taranır; taslağı model yazar, kod denetler.
+
 - **Yapar:** Her gece CRM'i tarar; takip zamanı gelmiş işletmeleri bulur, "neden şimdi" gerekçesiyle takip
   görevi ve mesaj taslağı önerir.
 - **Yapmaz:** Mesaj göndermez, lead durumunu değiştirmez, CRM dışından bilgi eklemez.
-- **Kaynak:** Yalnızca CRM (ücretsiz): `get_daily_sales_brief`, `get_followup_candidates`, `get_pending_offers`,
-  aktiviteler, görevler.
-- **Seçim kuralları (kod):**
-  - Fiyat/teklif aşamasında olup 5+ gündür temas yok (berberlerdeki durum) → en yüksek öncelik.
-  - Demo/görüşme yapılmış, 3 gün içinde takip aktivitesi yok.
-  - Açık görevi gecikmiş lead.
-  - Aynı lead'e 7 gün içinde ikinci kez önerilmez; "Olumsuz" ve "Müşteri" durumundakiler dışarıda.
-- **Fiyat bilgisi:** Teklif edilen ürün, süre (aylık / 3 ay / 6 ay / yıllık) ve fiyat **ürün kataloğundan** (§14,
-  adım 0) gelir. Katalog yokken taslak fiyat yazmaz; yalnızca "teklifimizi hatırlatma" tonunda kalır.
-- **Ton (sahip kararı):** Her taslak **"siz"** diliyle, nazik ve kısa. Mevcut mesaj şablonları örnek alınır.
-- **Model:** Her aday için 1 cümle gerekçe + kanal (WhatsApp/telefon/yüz yüze) + kısa taslak. Taslaktaki her ad,
-  tutar, tarih CRM'den gelmek zorunda (§6/2).
-- **Çıktı:** `followup_task` + `message_draft`; günde en fazla 10.
-- **Ölçüt:** onay oranı, taslağın düzeltilme oranı, takipten sonraki 7 günde lead'de ilerleme (aktiviteden).
+- **Kaynak:** Yalnızca CRM (ücretsiz): lead alanları, aktiviteler, görevler, ürün kataloğu.
+- **Son temas (kod):** lead'in en son aktivitesi (`kayit_olusturuldu`, `durum_degisti` ve ajanın "gönderilmedi"
+  taslak notu sayılmaz) ile lead'deki geçmiş tarihlerin (ilk mesaj, demo, görüşme, teklif, takip) en yenisi.
+  Hiçbiri yoksa kayıt tarihi. `updated_at` kullanılmaz (toplu güncellemeler yanıltır).
+- **Seçim kuralları (kod), öncelik sırasıyla:**
+
+| Sıra | Durum | Koşul | Görev önceliği |
+|---|---|---|---|
+| 1 | Teklif Verildi | 5+ gün temas yok | yüksek |
+| 2 | Demo Gönderildi | 3+ gün temas yok | yüksek |
+| 2 | Görüşme Planlandı | görüşme tarihi geçmiş ve sonrasında 3+ gün temas yok (tarih gelecekteyse atlanır) | yüksek |
+| 3 | Takip Bekliyor | takip tarihi bugün ya da geçmiş, o tarihten beri temas yok | orta |
+| 4 | Diğer açık durumlar | lead'in gecikmiş açık görevi var | orta |
+| 5 | İletişime Geçildi, Cevap Yok | 14+ gün temas yok | düşük |
+
+  - Dışarıda: "Yeni" (hiç temas yok, müşteri avcısının alanı), "Olumsuz", "Müşteri", duraklatılmış kategoriler.
+  - Bugün ya da ileri tarihli açık görevi olan lead atlanır (zaten planlanmış).
+  - Aynı lead'e 7 gün içinde ikinci kez önerilmez. Reddedilen öneri, lead'de yeni temas olana kadar tekrar gelmez
+    (tekrar anahtarı: lead + kural + son temas günü).
+  - Aynı sıradakiler lead önceliğine, sonra sessiz gün sayısına göre dizilir. Günde en fazla 10 (ayar: 1–20).
+- **Kanal (kod):** WhatsApp numarası varsa WhatsApp, yoksa Instagram, yoksa e-posta, hiçbiri yoksa yüz yüze/telefon.
+- **Fiyat bilgisi:** Yalnızca lead'e **katalogdan** bağlanmış teklif (ürün, süre, fiyat) taslağa girebilir.
+  Serbest metin `teklif` alanı kanıt olarak kartta görünür ama taslağa fiyat olarak yazılmaz.
+- **Taslak (model, NVIDIA arka plan modeli):** "siz" dili, 2–4 kısa cümle, imza "BehTech". Modele yalnızca
+  işletme adı, yetkili, sektör, durum, son temasın türü ve tarihi, varsa katalog teklifi verilir.
+- **Taslak denetimi (kod):** taslaktaki her sayı izinli bilgilerde geçmeli; cümle başı dışında büyük harfle başlayan
+  her ad izinli sözcüklerde olmalı (işletme, yetkili, şehir, ürün, BehTech, yaygın hitaplar); "sen" dili, indirim/
+  kampanya, bağlantı ve markdown yasak; en fazla 600 karakter. Geçmeyen taslak atılır, yerine kurala göre **sabit
+  şablon** konur ve günlüğe nedeni yazılır. Model yapılandırılmamışsa ya da hata verirse o çalışmada hep şablon.
+- **Gerekçe:** kodla CRM'den yazılır (ör. "Teklif verildi, 34 gündür temas yok"); modele yazdırılmaz.
+- **Çıktı:** Lead başına **tek kart** (`followup_task`): görev başlığı, gerekçe, tarih (bugün), öncelik, kanal ve
+  taslak. Onaylanınca iki etki: sahibe görev açılır ve taslak lead geçmişine "gönderilmedi" notuyla yazılır.
+  Düzeltirken taslak ve kanal da değiştirilebilir. Kanıtlar CRM'den (durum, son temas, teklif, gecikmiş görev).
+- **Bütçe:** model çağrısı başına 1 `model_calls` (günlük 40) ve harcanan jeton ajan havuzundan.
+- **Ölçüt:** onay oranı, taslağın düzeltilme oranı, şablona düşme oranı, takipten sonraki 7 günde lead'de ilerleme.
 
 ### 11.3 Kademe 3 — Pazar araştırmacısı (üç iş)
 
@@ -522,5 +545,6 @@ Her adım ayrı PR; her PR'da ana belgedeki değişiklik günlüğü güncelleni
 | 5 | Müşteri avcısı (gölge mod) ✅ kod (2026-12-08) | Segment yönetimi, akış §10, kartlar | Sabit Places yanıtlarıyla testler; canlıda gölge mod |
 | 6 | Sabah özeti bölümü ✅ (2026-12-08) | Ajan özeti + bütçe durumu | E-posta önizlemesi (yalnızca sahibe) |
 | 7 | 2 hafta gözlem | Onay oranı, yanlış oranı, maliyet | Ana belgeye ölçümler → açık moda geçiş kararı |
+| 8 | Satış takipçisi (gölge mod) ✅ kod (2026-12-08) | §11.2: CRM'den seçim kuralları, model taslağı + kod denetimi, şablona düşme, lead başına tek kart (görev + gönderilmedi notu) | Sahte modelle testler; canlıda gölge mod |
 
 Sonra kademe 2 (satış takipçisi) için bu belgenin §11 kısmı ayrıntılandırılır ve aynı döngü tekrarlanır.
