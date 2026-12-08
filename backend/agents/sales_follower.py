@@ -299,8 +299,10 @@ SYSTEM_PROMPT = (
     "- Yalnızca verilen bilgileri kullan. Verilmeyen hiçbir ad, sayı, fiyat, tarih, özellik veya vaat yazma.\n"
     "- Fiyat yalnızca \"Katalog teklifi\" verilmişse ve aynen yazılabilir. İndirim, kampanya, referans önerme.\n"
     "- Hep \"biz\" ağzından yaz (isteriz, dileriz); \"ben\" (isterim, istedim) kullanma.\n"
-    "- Selamlama \"Merhaba\" ile başlasın. Yetkili adı verilmişse \"Merhaba <Yetkili>,\" yaz; verilmemişse yalnızca\n"
-    "  \"Merhaba,\" yaz. İşletme adıyla selamlama.\n"
+    "- Selamlama yazma (\"Merhaba\" satırını sistem ekler); doğrudan mesajın kendisiyle başla.\n"
+    "- Ne sattığımızı anlatma: ürün, yazılım, uygulama, sistem, çözüm gibi bir şey adlandırma; yalnızca kısa bir\n"
+    "  tanıtım ya da görüşme öner.\n"
+    "- Verilen bilgide geçmeyen bir olaydan (teklif, demo, görüşme) söz etme.\n"
     "- Bağlantı, emoji, markdown, yıldız, tırnak kullanma.\n"
     "- Son satır tam olarak: İyi çalışmalar dileriz. BehTech\n"
     "- Yalnızca mesaj metnini yaz; açıklama ekleme."
@@ -349,6 +351,11 @@ INFORMAL = re.compile(
     re.IGNORECASE,
 )
 FIRST_PERSON = re.compile(r"\b(isterim|istedim|istiyorum|ederim|ettim|yaparım|ulaşırım|ararım)\b", re.IGNORECASE)
+PRODUCT_WORDS = re.compile(
+    r"\b(çözüm|yazılım|uygulama|dijital|sistem|platform|program|otomasyon|randevu|yapay zek|hizmetlerimiz|ürün)",
+    re.IGNORECASE,
+)
+EVENT_WORDS = {"teklif": ("offer",), "demo": ("demo",)}
 BANNED = re.compile(r"(indirim|kampanya|referans|komisyon|https?://|www\.|\*|#|%)", re.IGNORECASE)
 WORD = re.compile(r"[A-Za-zÇĞİÖŞÜçğıöşü][A-Za-zÇĞİÖŞÜçğıöşü'’]*")
 
@@ -376,6 +383,19 @@ def check_draft(text: str, c: Candidate) -> Optional[str]:
         return "\"sen\" dili"
     if FIRST_PERSON.search(text):
         return "\"ben\" ağzı"
+    scrubbed = text.replace(c.lead.isletme_adi.strip(), "")  # işletme adındaki ve katalog teklifindeki sözcük sayılmaz
+    if c.offer and c.offer.get("urun"):
+        scrubbed = scrubbed.replace(c.offer["urun"], "")
+    claim = PRODUCT_WORDS.search(scrubbed)
+    if claim:
+        return f"ürün iddiası: {claim.group(0)}"
+    low = _tr_lower(text)
+    status = _tr_lower(c.lead.durum or "")
+    for word, rules in EVENT_WORDS.items():
+        if word in low and c.rule not in rules and word not in status and not (word == "teklif" and c.offer):
+            return f"bilgide olmayan olay: {word}"
+    if _tr_lower(c.lead.isletme_adi.strip()) + " olarak" in low:
+        return "işletmenin ağzından yazılmış"
     facts = facts_for(c)
     allowed_text = " ".join(facts.values())
     extra_numbers = _numbers(text) - _numbers(allowed_text)
@@ -393,9 +413,18 @@ def check_draft(text: str, c: Candidate) -> Optional[str]:
     return None
 
 
+GREETING = re.compile(r"^\s*(merhaba|selam|sayın|iyi günler)\b[^,\n.!]*[,.!]?[ \t]*\n*", re.IGNORECASE)
+
+
 def clean_model_text(text: str) -> str:
     text = (text or "").strip().strip('"“”').strip()
     return re.sub(r"[ \t]+", " ", text)
+
+
+def with_greeting(text: str, lead: Lead) -> str:
+    """Selamlamayı kod yazar: modelin yazdığı selamlama atılır, yerine yetkili adıyla (yoksa yalın) selam konur."""
+    body = GREETING.sub("", text, count=1).strip()
+    return f"{_greeting(lead)}\n{body}" if body else _greeting(lead)
 
 
 def model_draft(ctx: AgentContext, c: Candidate) -> tuple[Optional[str], str, str]:
@@ -409,7 +438,7 @@ def model_draft(ctx: AgentContext, c: Candidate) -> tuple[Optional[str], str, st
     ctx.spend("tokens", tokens)
     for n in notes:
         ctx.log(n)
-    draft = clean_model_text(text)
+    draft = with_greeting(clean_model_text(text), c.lead)
     problem = check_draft(draft, c)
     if problem:
         return None, problem, choice.label

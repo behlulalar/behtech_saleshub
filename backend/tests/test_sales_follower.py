@@ -161,6 +161,10 @@ def test_apostrophe_names_pass(db):
     ("Merhaba, **teklif** hatırlatma. BehTech", "yasak"),
     ("Selam Ahmet, nasılsınız? BehTech", "selamlama"),
     ("Merhaba Ahmet, kısa bir tanıtım yapmak isterim. İyi çalışmalar dileriz. BehTech", "ben"),
+    ("Merhaba Ahmet, dijital tanıtım çözümlerimizi anlatmak isteriz. İyi çalışmalar dileriz. BehTech", "ürün iddiası"),
+    ("Merhaba Ahmet, yeni uygulamamızı tanıtmak isteriz. İyi çalışmalar dileriz. BehTech", "ürün iddiası"),
+    ("Merhaba Ahmet, gönderdiğimiz demoyu sormak istedik. İyi çalışmalar dileriz. BehTech", "olay: demo"),
+    ("Merhaba Ahmet, Kılıç Berber olarak hizmet sunuyoruz. İyi çalışmalar dileriz. BehTech", "ağzından"),
 ])
 def test_check_draft_rejects(db, text, problem):
     assert problem in (sf.check_draft(text, _cand(db)) or "")
@@ -211,7 +215,8 @@ def test_run_with_model_and_fallback(db, monkeypatch):
     assert {m for m, _ in calls} == {"qwen/qwen3.8-27b"}  # CRM verisi NVIDIA'ya gitmez
     f1, f2 = db.query(AgentFinding).order_by(AgentFinding.id).all()
     p1, p2 = json.loads(f1.payload_json), json.loads(f2.payload_json)
-    assert (p1["body"], p1["draft_source"], p1["channel"], p1["priority"]) == (good, "model", "WhatsApp", "yuksek")
+    assert p1["body"] == good.replace("Ahmet, ", "Ahmet,\n")  # selamlamayı kod yazar
+    assert (p1["draft_source"], p1["channel"], p1["priority"]) == ("model", "WhatsApp", "yuksek")
     assert p1["draft_model"] == "Groq · Qwen3.8 27B" and p2["draft_model"] == ""
     assert p2["draft_source"] == "template" and "demoyu" in p2["body"]
     assert f1.confidence == "verified" and f1.title == "Kılıç Berber — teklif takibi"
@@ -271,3 +276,36 @@ def test_validate_config():
     assert sf.validate_config({}) == {"daily_max": 10}
     with pytest.raises(ValueError):
         sf.validate_config([])
+
+
+def test_offer_word_only_when_there_is_an_offer(db):
+    lead(db, "Sessiz Berber", "Cevap Yok", activity_days=30, yetkili="Berkan")
+    [c] = sf.select_candidates(db, ORG, TODAY)
+    text = "Merhaba Berkan,\ndaha önce paylaştığımız teklifin akıbetini sormak istedik. İyi çalışmalar dileriz. BehTech"
+    assert "olay: teklif" in sf.check_draft(text, c)
+
+
+def test_business_name_with_product_word_is_not_a_claim(db):
+    lead(db, "Randevu Berber", "Cevap Yok", activity_days=30)
+    [c] = sf.select_candidates(db, ORG, TODAY)
+    assert sf.check_draft(sf.template_draft(c), c) is None
+
+
+@pytest.mark.parametrize("raw,yetkili,expected", [
+    ("Merhaba Togi Erkek Kuaförü,\n\nUzun süredir görüşemedik.", "", "Merhaba,\nUzun süredir görüşemedik."),
+    ("Merhaba Enes Bey, kısa bir hatırlatma.", "Enes Türk", "Merhaba Enes Türk,\nkısa bir hatırlatma."),
+    ("Uzun süredir görüşemedik.", "Mesut", "Merhaba Mesut,\nUzun süredir görüşemedik."),
+    ("Sayın Yetkili. Kısa not.", "", "Merhaba,\nKısa not."),
+])
+def test_greeting_is_written_by_code(raw, yetkili, expected):
+    assert sf.with_greeting(raw, Lead(isletme_adi="X", yetkili=yetkili)) == expected
+
+
+def test_model_greeting_replaced_in_run(db, monkeypatch):
+    set_mode(db, ORG, "sales_follower", "shadow")
+    calls: list = []
+    _fake_model(monkeypatch, ["Merhaba Kılıç Berber,\nkısa bir tanıtım yapmak isteriz. İyi çalışmalar dileriz. BehTech"], calls)
+    lead(db, "Kılıç Berber", "Cevap Yok", activity_days=30)
+    run_agent(db, ORG, "sales_follower")
+    body = json.loads(db.query(AgentFinding).one().payload_json)["body"]
+    assert body.startswith("Merhaba,\nkısa bir tanıtım")
