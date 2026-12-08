@@ -289,3 +289,16 @@ def test_normal_answers_and_tool_calls_are_not_retried(monkeypatch):
     monkeypatch.setattr(llm_client, "_openai_client", lambda scope="assistant": client)
     msg, _ = llm_client.chat_completion_messages_with_tools(messages=[{"role": "user", "content": "x"}], tools=[])
     assert msg["tool_calls"][0]["function"]["name"] == "count_leads" and len(seen) == 1
+
+
+def test_providers_carry_short_model_names(monkeypatch):
+    monkeypatch.setattr(settings, "nvidia_model", "nvidia/nemotron-3.5-super-vl-120b-a12b")
+    by_id = {p["id"]: p for p in llm_config.available_providers()}
+    assert by_id["nvidia"]["label"] == "NVIDIA"
+    assert by_id["nvidia"]["model_short"] == "Nemotron 3.5 Super"
+    assert by_id["nvidia"]["model"] == "nvidia/nemotron-3.5-super-vl-120b-a12b"
+
+
+def test_unknown_model_short_name_drops_org_prefix():
+    assert llm_config.model_short_name("acme/some-model-7b") == "some-model-7b"
+    assert llm_config.model_short_name("") == ""
