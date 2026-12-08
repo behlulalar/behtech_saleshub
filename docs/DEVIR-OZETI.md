@@ -199,7 +199,7 @@ Kullanıcıdan beklenen: gelen kutusundaki adaylara karar vermek ve reddederken 
    açık moda geçiş kararı.
 3. Avcı iyileştirmeleri (onay/ret verisi birikince): puanlamayı ayırt edici yapmak, aynı adreste çift kayıt tespiti,
    genel spor tesislerini ayıklama; v2'de Tavily adımı.
-4. Sonra kademe 2: satış takipçisi (tasarım §11.2 ayrıntılandırılıp aynı döngü).
+4. ~~Kademe 2: satış takipçisi~~ ✅ kod (`agents/sales_follower.py`, tasarım §11.2). Gölge moda alınıp 2 hafta izlenecek.
 
 ### Diğer açık işler
 

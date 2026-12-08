@@ -233,6 +233,13 @@ def patch_agent(agent_key: str, data: SettingsPatch, db: Session = Depends(get_d
                 config = validate_config(db, org_id, config)
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from None
+        elif agent_key == "sales_follower":
+            from agents.sales_follower import validate_config as validate_follower
+
+            try:
+                config = validate_follower(config)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from None
         raw = _dump(config)
         if len(raw.encode()) > MAX_CONFIG_BYTES:
             raise HTTPException(status_code=400, detail="Ayar çok büyük")

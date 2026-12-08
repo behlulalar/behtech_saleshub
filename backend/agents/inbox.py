@@ -3,7 +3,7 @@
 Onay etkileri (bulgu türüne göre):
 - lead_candidate     → yeni lead (kaynak: ajan). Zenginleştirme kendiliğinden başlamaz: Tavily harcaması
                        sahibin kararıyla (mevcut "Zenginleştir" düğmesi).
-- followup_task      → sahibe atanmış görev (kaynak: agent), lead'e bağlı.
+- followup_task      → sahibe atanmış görev (kaynak: agent), lead'e bağlı; taslağı varsa geçmişe "gönderilmedi" notu.
 - message_draft      → lead'in aktivite geçmişine "gönderilmedi" notuyla taslak; hiçbir şey gönderilmez.
 - market_note        → yalnızca "onaylı" olarak arşivde kalır.
 - segment_suggestion → müşteri avcısının hedef listesine eklenir.
@@ -39,7 +39,7 @@ REJECT_REASONS = {
 # Onaylarken sahibin düzeltebileceği alanlar (türe göre).
 EDITABLE = {
     "lead_candidate": ("isletme_adi", "category", "sehir", "whatsapp", "instagram", "eposta", "yetkili", "notlar"),
-    "followup_task": ("title", "description", "due_date", "priority"),
+    "followup_task": ("title", "description", "due_date", "priority", "body", "channel"),
     "message_draft": ("body", "channel"),
     "market_note": ("text",),
     "segment_suggestion": ("segment",),
@@ -144,7 +144,10 @@ def _apply_followup(db: Session, owner: User, org_id: int, f: AgentFinding, data
     )
     db.add(task)
     db.flush()
-    return f"task:{task.id}"
+    ref = f"task:{task.id}"
+    if str(data.get("body") or "").strip():  # satış takipçisi: taslak da geçmişe "gönderilmedi" notuyla
+        ref += "," + _apply_message_draft(db, owner, org_id, f, data)
+    return ref
 
 
 def _apply_message_draft(db: Session, owner: User, org_id: int, f: AgentFinding, data: dict) -> str:

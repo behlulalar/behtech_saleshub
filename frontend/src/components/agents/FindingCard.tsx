@@ -14,7 +14,7 @@ interface Props {
 /** Bulgu türüne göre kartta gösterilecek alanlar. */
 const SHOWN: Record<string, string[]> = {
   lead_candidate: ['segment', 'whatsapp', 'website', 'instagram', 'eposta', 'adres'],
-  followup_task: ['due_date', 'priority'],
+  followup_task: ['due_date', 'priority', 'channel'],
   message_draft: ['channel'],
   market_note: [],
   segment_suggestion: [],
