@@ -200,6 +200,11 @@ class Lead(Base):
     notlar = Column(Text, default="")
     # Durum "Olumsuz" iken neden olumsuz olduğu (sabit anahtar, bkz. VALID_OLUMSUZ_SEBEPLER)
     olumsuz_sebep = Column(String(100), default="")
+    # Yapılandırılmış teklif (ürün kataloğundan). Fiyat teklif anındaki tutardır; katalog değişse de korunur.
+    teklif_urun_id = Column(Integer, ForeignKey("products.id", ondelete="SET NULL"), nullable=True, index=True)
+    teklif_sure_ay = Column(Integer, nullable=True)  # 1 | 3 | 6 | 12
+    teklif_fiyat = Column(Numeric(12, 2), nullable=True)
+    teklif_tarihi = Column(String(20), default="")
 
     intelligence_score = Column(Integer, nullable=True)
     intelligence_updated_at = Column(DateTime, nullable=True)
@@ -742,6 +747,35 @@ class Task(Base):
     archived_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class Product(Base):
+    """Kuruluşun sattığı ürün/paket. Silinmez, arşivlenir (eski tekliflerde adı görünmeye devam eder)."""
+
+    __tablename__ = "products"
+
+    id = Column(Integer, primary_key=True, index=True)
+    organization_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(120), nullable=False)
+    description = Column(Text, default="", nullable=False)
+    category = Column(String(50), default="", nullable=False)  # hedef sektör (lead kategorisi), boş = hepsi
+    currency = Column(String(3), default="TRY", nullable=False)
+    position = Column(Integer, nullable=False, default=0)
+    archived_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class ProductPrice(Base):
+    """Ürünün bir abonelik süresi için liste fiyatı (sürenin toplam tutarı)."""
+
+    __tablename__ = "product_prices"
+    __table_args__ = (UniqueConstraint("product_id", "months", name="uq_product_prices_product_months"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    product_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    months = Column(Integer, nullable=False)  # 1 | 3 | 6 | 12
+    price = Column(Numeric(12, 2), nullable=False)
 
 
 def init_db():
