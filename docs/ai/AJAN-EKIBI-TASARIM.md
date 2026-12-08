@@ -1,7 +1,7 @@
 # Ajan Ekibi — Ayrıntılı Tasarım
 
-> Durum: **Taslak v1.1 (2026-12-07)** — müşteri avcısının segment, aday sayısı, Places sınırı, sabah özeti ve
-> uygunluk kararları sahiple netleşti; ayrı AI kotası sorusu açık. Onaylanan kararlar
+> Durum: **Taslak v1.2 (2026-12-08)** — müşteri avcısı kararları netleşti; satış takipçisi, pazar araştırmacısı ve
+> pazarlama taslakçısı ayrıntılandı (§11); Upwork kapsam dışı. Açık sorular §13'te. Onaylanan kararlar
 > [Açık sorular](#13-sahibe-açık-sorular) bölümünden çıkarılıp ilgili bölüme işlenir.
 > Üst belge: [ASISTAN-VE-AJANLAR.md](ASISTAN-VE-AJANLAR.md) (modeller, ölçümler, değişiklik günlüğü).
 
@@ -17,7 +17,7 @@
 8. [Takvim ve sabah özeti](#8-takvim-ve-sabah-özeti)
 9. [Öğrenme ve ölçüm](#9-öğrenme-ve-ölçüm)
 10. [Ajan 1: Müşteri avcısı](#10-ajan-1-müşteri-avcısı)
-11. [Sonraki ajanlar (özet)](#11-sonraki-ajanlar-özet)
+11. [Sonraki ajanlar](#11-sonraki-ajanlar)
 12. [Güvenlik](#12-güvenlik)
 13. [Sahibe açık sorular](#13-sahibe-açık-sorular)
 14. [Uygulama adımları](#14-uygulama-adımları)
@@ -33,7 +33,7 @@ sorumlu ajanlar. Ajanlar *araştırır, toplar, sınıflandırır*; karar ve dı
 sonraki ajanlar özet.
 
 **Kapsam dışında:**
-- Yurtdışı/Upwork: uygulamaya bağlanmaz; Claude Upwork bağlantısı üzerinden yürütür (sahip onayıyla).
+- Yurtdışı/Upwork: uygulamaya bağlanmaz ve model ayrılmaz; Claude, Upwork bağlantısı üzerinden yürütür (sahip onayıyla).
 - Mesaj/e-posta gönderimi: kademe 4'e kadar yalnızca taslak.
 - Ajanların birbirine iş vermesi (ajanlar arası serbest konuşma) yok; akış sabit ve okunabilir olacak.
 
@@ -121,7 +121,7 @@ Yeni tablolar (hepsi `organization_id` ile kuruluşa bağlı):
 | Alan | Tür | Not |
 |---|---|---|
 | `agent_key`, `run_id` | | hangi ajan, hangi çalışma |
-| `type` | lead_candidate / followup_task / market_note / message_draft | |
+| `type` | lead_candidate / followup_task / market_note / message_draft / segment_suggestion | |
 | `status` | new / approved / edited / rejected / expired | |
 | `title`, `summary` | str | sahibin göreceği kısa metin (Türkçe) |
 | `payload_json` | json | türe özel veri (ör. aday işletmenin alanları) |
@@ -347,29 +347,117 @@ Kanıtlar: Google Places kaydı · instagram.com/kral.erkek.kuaforu ("Kral Erkek
   izin verirse.
 - Rakip müşteri listelerinden aday çıkarmak → pazar araştırmacısıyla birlikte değerlendirilecek.
 
-## 11. Sonraki ajanlar (özet)
+## 11. Sonraki ajanlar
 
-Her biri kendi kademesine gelince bu belgede ayrıntılandırılır.
+Kapsam (sahip kararı, 2026-12-08): satış, pazarlama, müşteri bulma ve pazar araştırması. Upwork bu sisteme
+bağlanmaz; o tarafı Claude, Upwork bağlantısı üzerinden yürütür. Her adımın hangi modelde çalışacağı:
+[MODEL-HARITASI.md §5](MODEL-HARITASI.md#5-rol--model-ön-tahmini).
 
-**Kademe 2 — Satış takipçisi**
-- Kaynak: yalnızca CRM (ücretsiz). Asistanın `get_daily_sales_brief`, `get_followup_candidates`,
-  `get_pending_offers` araçlarını kullanır.
-- Çıktı: `followup_task` (kimi, neden, ne zaman) ve `message_draft` (lead'in geçmişine göre WhatsApp/e-posta taslağı).
-- Model: taslak metni yazar; içindeki her ad/tutar/tarih CRM'den gelmeli (§6/2).
-- Açık soru: taslakların tonu/şablonu (mevcut mesaj şablonlarından mı türetilsin?).
+### 11.0 Bugünkü satış gerçeği (ajanların çıkış noktası)
 
-**Kademe 3 — Pazar araştırmacısı**
-- Kaynak: Tavily + sayfa getirme; haftalık.
-- Çıktı: `market_note` — sektördeki boşluklar, rakipler (fiyat/özellik), satış kanalları (dernekler, fuarlar,
-  sektör grupları), her iddia kaynaklı.
-- Model: kaynakları özetler; özetteki her iddia bir kaynağa bağlı olmak zorunda (bağlanamayan cümle silinir).
-- Açık soru: hangi sektörler ve hangi sorular öncelikli (ör. "berberlerde randevu yazılımı kullanım oranı").
+Sahibin anlattığı mevcut durum:
+- Müşteriler çoğunlukla **çevre ve aracı** yoluyla geliyor: yüzme salonu bir öğretmen aracılığıyla bağlandı,
+  berber sahibin kendi berberi.
+- Berberlere yüz yüze ve WhatsApp ile ulaşıldı; birkaçıyla **fiyat aşamasına kadar** gelindi ama kapanmadı.
+- Pazar şimdilik Türkiye; yurtdışı Upwork üzerinden (bu sistemin dışında).
 
-**Kademe 4 — Gönderim**
-- Onaylı taslakları WhatsApp/e-posta ile gönderir.
+Buradan çıkan üç soru ajanların önceliğini belirler:
+1. **Fiyatta neden takılıyoruz?** → rakiplerin fiyatı ve paketleri, berberin gözünde değer (pazar araştırmacısı).
+2. **Aracı kanalı nasıl çoğaltılır?** → öğretmen gibi aracıların benzerleri: antrenörler, kulüp yöneticileri,
+   esnaf odaları, tedarikçiler (kanal bulucu).
+3. **Fiyat aşamasındakiler ne zaman, nasıl yeniden aranmalı?** → satış takipçisi.
+
+### 11.1 Ortak işleyiş: dört adımlı boru hattı
+
+Araştırma yapan her ajan aynı sabit sırayı izler; ajanlar birbirine serbest iş vermez:
+
+```
+1. Ara      (kod)   — sorguları üret (küçük model) → Tavily / Places / CRM
+2. Oku      (kod)   — sayfayı indir, metne çevir, ilgisiz kısmı at
+3. Çıkar    (model) — "iddia + birebir alıntı + kaynak adresi" listesi; alıntısız iddia yazılamaz
+4. Doğrula  (kod + ikinci model)
+     - kod: alıntı sayfada birebir geçiyor mu, sayı/ad/tarih alıntıda var mı
+     - ikinci model (farklı aile): "alıntı bu iddiayı gerçekten destekliyor mu?" evet / hayır / kısmen
+   → geçenler gelen kutusuna; geçmeyenler çalışma kaydına "elendi: neden" diye
+```
+
+Kural: rapor ya da taslak **yalnızca doğrulanmış iddialardan** yazılır; yazılan metin yeniden §6/2 denetiminden
+geçer. Model kendi bilgisinden sayı, fiyat, ad veya tarih ekleyemez.
+
+### 11.2 Kademe 2 — Satış takipçisi
+
+- **Yapar:** Her gece CRM'i tarar; takip zamanı gelmiş işletmeleri bulur, "neden şimdi" gerekçesiyle takip
+  görevi ve mesaj taslağı önerir.
+- **Yapmaz:** Mesaj göndermez, lead durumunu değiştirmez, CRM dışından bilgi eklemez.
+- **Kaynak:** Yalnızca CRM (ücretsiz): `get_daily_sales_brief`, `get_followup_candidates`, `get_pending_offers`,
+  aktiviteler, görevler.
+- **Seçim kuralları (kod):**
+  - Fiyat/teklif aşamasında olup 5+ gündür temas yok (berberlerdeki durum) → en yüksek öncelik.
+  - Demo/görüşme yapılmış, 3 gün içinde takip aktivitesi yok.
+  - Açık görevi gecikmiş lead.
+  - Aynı lead'e 7 gün içinde ikinci kez önerilmez; "Olumsuz" ve "Müşteri" durumundakiler dışarıda.
+- **Model:** Her aday için 1 cümle gerekçe + kanal (WhatsApp/telefon/yüz yüze) + kısa taslak. Taslaktaki her ad,
+  tutar, tarih CRM'den gelmek zorunda (§6/2).
+- **Çıktı:** `followup_task` + `message_draft`; günde en fazla 10.
+- **Ölçüt:** onay oranı, taslağın düzeltilme oranı, takipten sonraki 7 günde lead'de ilerleme (aktiviteden).
+
+### 11.3 Kademe 3 — Pazar araştırmacısı (üç iş)
+
+Haftalık çalışır (Pazar 05:00). Hedef sektörler sahip listesinden gelir (şimdilik yüzme kulübü/okulu, berber).
+
+**a) Fiyat ve rakip taraması**
+- Soru: Bu sektöre yazılım satan rakipler kim, fiyatları ve paketleri ne, hangi özelliği öne çıkarıyorlar?
+- Kaynak: rakiplerin kendi fiyat sayfaları, uygulama mağazası açıklamaları.
+- Çıktı: rakip tablosu (ad, paket, fiyat, tarih, kaynak). Sonraki haftalarda yalnızca **değişiklikler** raporlanır.
+- Satışa etkisi: berberlerde fiyat aşamasında elimizde karşılaştırma olur.
+
+**b) Sektör boşluğu**
+- Soru: İşletmeler mevcut çözümlerden neden şikâyet ediyor, neyi elle yapıyor?
+- Kaynak: Google yorumları (Places), uygulama mağazası yorumları, forum ve şikâyet siteleri, sektör haberleri.
+- Çıktı: tekrar eden şikâyetler, her biri en az 2 bağımsız kaynakla. Tek kaynaklı bulgu "kısmi" etiketlidir.
+
+**c) Satış kanalı ve aracı bulucu**
+- Soru: Bu sektöre topluca ulaşılan yerler ve kişiler neresi/kim?
+- Kaynak: federasyon ve il spor müdürlüğü listeleri, esnaf ve sanatkâr odaları, dernekler, fuar takvimleri,
+  sektör tedarikçileri, eğitim/kurs merkezleri.
+- Çıktı: kanal kartı (ad, tür, şehir, iletişim yolu, kaynak, neden işe yarar). Kişi verisi yalnızca kurumun kendi
+  sitesinde herkese açık yayımlanmışsa alınır.
+- Satışa etkisi: öğretmen aracılığıyla gelen müşterinin benzerlerini sistemli aramak.
+
+**Ortak:**
+- Bütçe: Tavily 200 arama/ay (§7), sayfa indirme ücretsiz; model çağrıları API'lere dağıtılır (model haritası).
+- Çıktı türü: `market_note`; onaylanan notlar arşive geçer ve pazarlama taslakçısının tek girdisidir.
+- Yeni bulgu türü `segment_suggestion`: araştırma yeni bir hedef segment işaret ederse (ör. "Kocaeli'de 12 yüzme
+  okulu, hiçbiri online kayıt kullanmıyor") müşteri avcısına segment olarak önerilir; sahip onaylarsa listeye girer.
+
+### 11.4 Kademe 3b — Pazarlama taslakçısı
+
+- **Yapar:** Onaylı pazar notlarından ve CRM'deki kazanılmış müşterilerden kanal mesajı, tanıtım metni, kampanya
+  fikri taslağı hazırlar (ör. esnaf odası için tanıtım mesajı, antrenörlere kısa tanıtım, referans programı önerisi).
+- **Yapmaz:** Yayımlamaz, göndermez; onaylanmamış nottan ya da kendi bilgisinden iddia kullanmaz.
+- **Girdi:** yalnızca `market_note` (onaylı) + CRM. Her taslakta "dayandığı notlar" bağlantısı vardır.
+- **Çıktı:** `message_draft` (kanal hedefli); haftada en fazla 5.
+- **Ölçüt:** onay oranı, düzeltme oranı; gönderilen taslaklardan gelen lead sayısı (lead kaynağı alanından).
+
+### 11.5 Kademe 4 — Gönderim
+
+- Onaylı taslakları WhatsApp/e-posta ile gönderir; model kullanmaz.
 - Ön koşullar: kademe 2'de taslak onay oranının yüksek olması, gönderim kanalının (WhatsApp Business API veya
-  e-posta) hukuki ve teknik kurulumu, günlük gönderim sınırı, "gönderme listesi" (istemeyenler).
+  e-posta) hukuki ve teknik kurulumu (ticari ileti izni dahil), günlük gönderim sınırı, "gönderme listesi".
 - Her gönderim için ayrı sahip onayı (en azından ilk aylarda).
+
+### 11.6 Sıralama ve takvim
+
+| Sıra | Ajan | Neden bu sırada |
+|---|---|---|
+| 1 | Müşteri avcısı (§10) | Tasarımı hazır; yeni aday akışı |
+| 2 | Satış takipçisi | Yalnızca CRM; maliyetsiz; fiyat aşamasındaki berberlere hemen fayda |
+| 3 | Pazar araştırmacısı (a → c → b) | Fiyat taraması satışa en doğrudan katkı; boşluk analizi en çok kaynak ister |
+| 4 | Pazarlama taslakçısı | Onaylı pazar notu birikmeden anlamsız |
+| 5 | Gönderim | En son |
+
+Takvime eklenecekler (§8): satış takipçisi 02:30 (zaten planlı), pazar araştırmacısı Pazar 05:00, pazarlama
+taslakçısı Pazartesi 05:30.
 
 ## 12. Güvenlik
 
@@ -398,6 +486,13 @@ Açık kalan:
    ayın sonuna doğru havuzu bitirip **asistanı ve sabah e-postasını durdurabilir**. Öneri: ajanlara ayrı 300k
    havuz; biri bitince yalnızca o taraf durur. Müşteri avcısı modeli çok az kullandığı için ilk ay bu havuzun
    küçük bir kısmı harcanır.
+2. **Bilinen rakipler.** Pazar araştırmacısının fiyat taraması (§11.3a) için aklındaki rakip ürünler var mı
+   (berber randevu uygulamaları, spor kulübü yazılımları)? Yoksa ajan ilk taramada listeyi kendisi çıkarıp onaya sunar.
+3. **Berberlerdeki fiyat aşaması.** O görüşmelerde verilen fiyat ve itiraz (pahalı, gerek yok, başka uygulama
+   kullanıyorum…) CRM'e yazılı mı? Yazılıysa satış takipçisi taslakları buna göre kurar; değilse önce bu alan eklenmeli.
+4. **Aracılar.** Öğretmen aracılığıyla gelen müşteri gibi aracılara bir karşılık (komisyon, indirim) verilebilir mi?
+   Kanal bulucunun ve pazarlama taslakçısının önereceği "referans programı" buna bağlı.
+5. **Mesaj tonu.** Satış takipçisi taslakları sen/siz, resmî/samimi? Mevcut mesaj şablonlarından mı türetilsin?
 
 ## 14. Uygulama adımları
 
