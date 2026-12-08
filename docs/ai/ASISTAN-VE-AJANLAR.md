@@ -222,6 +222,7 @@ venv/bin/python -m ai.eval.run_assistant_eval \
 | 2026-12-08 | Model haritası taslağı: ücretsiz sağlayıcılar (NVIDIA, Groq, Gemini, Cloudflare…), kendi GPU sunucusu adayları, 10 rol için ana/yedek model ön tahmini, "CRM verisi eğitime kullanan sağlayıcıya gitmez" kuralı | Henüz ölçülmedi; her rol için test seti kurulacak |
 | 2026-12-08 | Model haritası v0.2: kendi GPU RTX 5090 32 GB (sığan modeller), önce API, Upwork kapsam dışı. Ajan tasarımı v1.2: satış takipçisi, pazar araştırmacısı (fiyat/rakip, boşluk, kanal/aracı), pazarlama taslakçısı; ortak "ara → oku → çıkar → doğrula" hattı | Henüz ölçülmedi; uygulama sırası müşteri avcısı → satış takipçisi → pazar araştırmacısı |
 | 2026-12-08 | Model haritası v0.3: Gemini çıkarıldı (sahip kararı); Amazon Bedrock, DeepSeek, Z.ai, Qwen, Kimi, MiniMax, Cohere durumu; uydurma oranı bölümü; araştırma çıkarımı DeepSeek V4.1 Flash, doğrulayıcı yedeği Llama 3.3 70B. Orkestrasyon rehberi ve Jev değerlendirmesi (şimdilik kullanılmıyor) | Henüz ölçülmedi |
+| 2026-12-08 | Sohbetteki model seçicide sağlayıcı adının yanında modelin tam adı yazıyor (ör. "NVIDIA Nemotron · nvidia/nemotron-3.5-super-vl-120b-a12b"); ad sunucudaki ayardan geliyor | Yalnızca görünüm |
 
 ## 8. Model karşılaştırmaları
 
