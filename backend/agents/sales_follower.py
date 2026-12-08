@@ -342,8 +342,7 @@ def user_prompt(c: Candidate) -> str:
 
 # Cümle ortasında büyük harfle yazılabilecek ve bilgi taşımayan sözcükler.
 ALLOWED_CAPITALIZED = {
-    "behtech", "merhaba", "sayın", "bey", "hanım", "hanim", "iyi", "whatsapp", "instagram", "saygılarımızla", "tl",
-    "try",
+    "behtech", "merhaba", "sayın", "iyi", "whatsapp", "instagram", "saygılarımızla", "tl", "try",
 }
 INFORMAL = re.compile(
     r"\b(sen|seni|sana|senin|sende|senden|senle|istersen|olursan|musun|müsün|mısın|misin|yapabilirsin|"
@@ -355,6 +354,7 @@ PRODUCT_WORDS = re.compile(
     r"\b(çözüm|yazılım|uygulama|dijital|sistem|platform|program|otomasyon|randevu|yapay zek|hizmetlerimiz|ürün)",
     re.IGNORECASE,
 )
+GENDERED = re.compile(r"\b(bey|hanım|hanim|beyefendi|hanımefendi)\b", re.IGNORECASE)
 EVENT_WORDS = {"teklif": ("offer",), "demo": ("demo",)}
 BANNED = re.compile(r"(indirim|kampanya|referans|komisyon|https?://|www\.|\*|#|%)", re.IGNORECASE)
 WORD = re.compile(r"[A-Za-zÇĞİÖŞÜçğıöşü][A-Za-zÇĞİÖŞÜçğıöşü'’]*")
@@ -389,10 +389,12 @@ def check_draft(text: str, c: Candidate) -> Optional[str]:
     claim = PRODUCT_WORDS.search(scrubbed)
     if claim:
         return f"ürün iddiası: {claim.group(0)}"
+    if GENDERED.search(text):
+        return "cinsiyet tahmini (Bey/Hanım)"
     low = _tr_lower(text)
-    status = _tr_lower(c.lead.durum or "")
+    known = _tr_lower(" ".join(facts_for(c).values()))  # durum, son temas türü, katalog teklifi
     for word, rules in EVENT_WORDS.items():
-        if word in low and c.rule not in rules and word not in status and not (word == "teklif" and c.offer):
+        if word in low and c.rule not in rules and word not in known:
             return f"bilgide olmayan olay: {word}"
     if _tr_lower(c.lead.isletme_adi.strip()) + " olarak" in low:
         return "işletmenin ağzından yazılmış"
