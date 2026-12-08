@@ -16,7 +16,7 @@ export default function SectionTabs({ tabs, active, onSelect, label }: Props) {
     <div
       role="tablist"
       aria-label={label}
-      className="section-tabs -mx-1 mb-3 flex shrink-0 gap-5 overflow-x-auto border-b border-surface-200 px-1 max-lg:mb-2 max-lg:gap-4"
+      className="section-tabs mb-3 flex shrink-0 gap-5 overflow-x-auto border-b border-surface-200 max-lg:mb-2 max-lg:gap-4"
     >
       {tabs.map((tab) => {
         const on = tab.id === active;
