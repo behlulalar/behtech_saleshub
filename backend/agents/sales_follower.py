@@ -372,7 +372,8 @@ def check_draft(text: str, c: Candidate) -> Optional[str]:
     extra_numbers = _numbers(text) - _numbers(allowed_text)
     if extra_numbers:
         return f"bilgide olmayan sayı: {', '.join(sorted(extra_numbers))}"
-    allowed_words = {_tr_lower(w.strip("'’")) for w in WORD.findall(allowed_text)} | ALLOWED_CAPITALIZED
+    allowed_words = {_tr_lower(part) for w in WORD.findall(allowed_text) for part in re.split(r"['’]", w) if part}
+    allowed_words |= ALLOWED_CAPITALIZED
     for sentence in re.split(r"(?<=[.!?…])\s+|\n+", text):
         words = WORD.findall(sentence)
         for w in words[1:]:  # cümle başı serbest
