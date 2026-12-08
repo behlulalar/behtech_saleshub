@@ -16,22 +16,17 @@ export default function SectionTabs({ tabs, active, onSelect, label }: Props) {
     <div
       role="tablist"
       aria-label={label}
-      className="section-tabs mb-3 flex shrink-0 gap-5 overflow-x-auto border-b border-surface-200 max-lg:mb-2 max-lg:gap-4"
+      className="section-tabs tabs-primary mb-4 max-lg:mb-2"
     >
       {tabs.map((tab) => {
-        const on = tab.id === active;
         return (
           <button
             key={tab.id}
             type="button"
             role="tab"
-            aria-selected={on}
+            aria-selected={tab.id === active}
             onClick={() => onSelect(tab.id)}
-            className={`-mb-px shrink-0 whitespace-nowrap border-b-2 py-2 text-sm transition ${
-              on
-                ? 'border-surface-900 font-semibold text-surface-900'
-                : 'border-transparent text-surface-800/60 hover:text-surface-900'
-            }`}
+            className="tab-primary"
           >
             {tab.label}
           </button>
