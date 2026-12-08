@@ -235,6 +235,7 @@ venv/bin/python -m ai.eval.run_assistant_eval \
 | 2026-12-08 | Ajan ekibi adım 6 — sabah e-postasına **ajan bölümü** (`agents/digest.py`, ayrı e-posta yok): son 24 saatte ajan başına ne yaptığı (yeni öneri sayısı ve türü, kaçı doğrulandı; çalışmadı / bütçe doldu / başarısız), onay bekleyen sayısı, bu ayki Places (genel ve ajan payı), Tavily (harcandıysa) ve ajan jetonu. Gölge moddaki ajan "(gölge mod, deneme)" notuyla tek satır; aday adları e-postaya dökülmez. Kapalı ve bekleyeni olmayan ajan yazılmaz. Bölüm salt okunur, hata verirse e-posta bölümsüz gider. Model çağrısı yok | Ek maliyet yok; örnek e-posta yalnızca sahibe, onayla |
 | 2026-12-08 | Kademe 2 — **satış takipçisi** (`agents/sales_follower.py`). Yalnızca CRM. Kod seçer: teklif 5+ gün, demo ve geçmiş görüşme 3+ gün temassız, takip tarihi gelmiş, gecikmiş görevli, İletişime Geçildi / Cevap Yok 14+ gün temassız (Yeni, Olumsuz, Müşteri, duraklatılmış kategori ve ileri tarihli görevi olan dışarıda; 7 gün tekrar yok). Son temas aktivitelerden ve lead tarihlerinden; `durum_degisti`, kayıt ve ajan taslak notu sayılmaz. Gerekçe kodla yazılır. Taslağı arka plan modeli (NVIDIA) "siz" diliyle yazar; kod denetler (bilgide olmayan sayı/ad, "sen" dili, indirim/kampanya/bağlantı/markdown, 600 karakter) ve geçmezse sabit şablon koyar. Fiyat yalnızca katalogdan. Lead başına tek kart; onayda görev + "gönderilmedi" taslak notu. Günde en fazla 10; jeton ajan havuzundan | Varsayılan **kapalı**; gölge moda sahip alır. Gerçek modelle henüz çalışmadı |
 | 2026-12-08 | Satış takipçisi canlıda ilk elle çalışma (gölge): 10 öneri, 9'unun taslağı Nemotron 3.5 Super (NVIDIA, düşünme açık), 1'i şablon; 14.051 jeton (öneri başına ~1.400; günde 10 öneriyle 300k aylık ajan kotası ~21 günde biter). Taslaklarda "ben/biz" karışık ve işletme adıyla selamlama görüldü. Ayrıca CRM verisi (işletme adı, yetkili, şehir, durum) NVIDIA'ya gitti; bu, model haritası §2 kuralına aykırıydı. Düzeltme: ajan model çağrıları için `agents/llm.py` (iş başına sıralı model listesi, CRM verisi yalnızca Groq'a); satış takipçisi taslağı **Groq · Qwen3.8 27B** (sahip seçimi; Groq'ta önizleme modeli), yedeği **Groq · gpt-oss-120b**, sonra sabit şablon. Talimata "biz" ağzı ve selamlama kuralı, denetime "ben" ağzı eklendi; "Sayın" serbest. Kartta taslağı yazan model görünür (`draft_model`). RTX 5090 Sales Hub'ın parçası değil (sahip kararı) | Groq anahtarı tanımlı değil: şimdilik taslaklar şablondan, NVIDIA'ya müşteri verisi gitmiyor |
+| 2026-12-08 | Groq anahtarı eklendi; satış takipçisi taslağı canlıda Groq · Qwen3.8 27B ile ölçüldü (§8 "Satış takipçisi — mesaj taslağı"): taslak başına ~456 jeton (Nemotron'da ~1.405), 0,8 sn, 7'de 6'sı denetimden geçti; gpt-oss-120b 7'de 3. Ölçümde görülen uydurmalar için selamlamayı kod yazıyor; ürün iddiası, CRM'de olmayan teklif/demo, Bey/Hanım tahmini ve işletmenin ağzından yazma taslağı attırıyor (PR #61–#62) | Aylık tahmini harcama 300k ajan hakkının ~%46'sı (Nemotron'la %141 olurdu) |
 
 ## 8. Model karşılaştırmaları
 
@@ -295,6 +296,56 @@ Ajan eşleştirme, 41 vaka × 2 tur:
 
 Düşünme kapalıyken başka işletmenin hesabını hiç seçmedi; kaçırdığı tek şey yine emin olmadığı 2 işletme.
 **Karar: ajanda düşünme kapalı.**
+
+### Satış takipçisi — mesaj taslağı (2026-12-08)
+
+**Görev:** 140+ gündür sessiz kalan bir berbere "siz" diliyle, 2–4 cümlelik kısa bir hatırlatma mesajı yazmak.
+Modele yalnızca işletme adı, sektör, şehir, yetkili, durum ve son temasın türü verilir. Ne sattığımız verilmez.
+
+**Nasıl ölçtük:** Canlıda, gerçek müşterilerle. Nemotron'u ajanın ilk çalışmasında (10 kart) ölçtük. Groq
+modellerini aynı 7 müşteride, kart oluşturmadan ve aynı talimatla yan yana çalıştırdık. "Denetimden geçti"
+kod denetiminin sonucudur: bilgide olmayan ad, sayı ya da olay, ürün iddiası, "sen/ben" dili, cinsiyet tahmini
+ve işletmenin ağzından yazma taslağı attırır.
+
+**Jeton:** Modelin okuduğu ve yazdığı metnin miktarı. Ajanların aylık hakkı 300.000 jeton; harcama buna sayılır.
+
+| | Nemotron 3.5 Super | **Qwen3.8 27B** ✅ seçildi | gpt-oss-120b (yedek) |
+|---|---|---|---|
+| Sağlayıcı | NVIDIA | Groq | Groq |
+| Taslak başına jeton | ~1.405 (düşünme açık) | **~456** | ~523 |
+| Taslak başına süre | ölçülmedi | 0,8 sn (en uzun 2,1) | 0,6 sn (en uzun 1,0) |
+| Denetimden geçen | 9/10 (eski, gevşek denetimle) | **6/7** | 3/7 |
+| Görülen sorunlar | "ben/biz" karışık, işletme adıyla selamlama, "Sayın" | 1/7 cinsiyet tahmini ("Berkan Bey") | 2/7 cinsiyet tahmini, 2/7 işletmenin ağzından yazma ("… Kuaförü olarak"), bir kez işletme adını bozdu |
+| Türkçe | Düzgün ama kalıp | En doğal | Düzgün, biraz resmî |
+| Müşteri verisi | Kaydedilebilir → **CRM için kullanılmaz** | Kaydedilmez | Kaydedilmez |
+| Groq'ta durum | — | Önizleme (kaldırılabilir) | Kalıcı |
+
+**Ayda ne kadar harcar?** Günde en fazla 10 taslak → ayda 300 taslak (denetimde atılan taslağın jetonu da sayılır):
+
+| Model | Aylık jeton | 300.000'lik ajan hakkının | Sonuç |
+|---|---|---|---|
+| Nemotron 3.5 Super | ~421.500 | %141 | Hak ayın ~21'inde biter, ajanlar durur |
+| **Qwen3.8 27B** | ~136.800 | **%46** | Rahat yeter; kalan hak diğer ajanlara |
+| gpt-oss-120b | ~156.900 | %52 | Yeter |
+
+Groq'un kendi sınırı model başına günde 200.000 jeton ve 1.000 istek; günde 10 taslak bunun ~%2'si.
+
+**Ölçümden çıkan düzeltmeler (PR #60–#62):**
+
+| Görülen | Düzeltme |
+|---|---|
+| İşletme adıyla selamlama ("Merhaba Togi Erkek Kuaförü") | Selamlamayı kod yazar: yetkili adı varsa "Merhaba Ahmet,", yoksa "Merhaba," |
+| Uydurma ürün ("dijital tanıtım çözümlerimiz") | Ürün hiç anılmaz (sahip kararı); "çözüm, yazılım, uygulama, dijital, sistem…" geçen taslak atılır |
+| Teklif verilmemiş müşteriye "gönderdiğimiz teklif" | Teklif/demo ancak durum, son temas ya da katalog teklifinde geçiyorsa yazılabilir |
+| "Berkan Bey", "Enes Bey" | Bey/Hanım geçen taslak atılır |
+| "… Kuaförü olarak size ulaşmak istedik" | İşletmenin ağzından yazılmış taslak atılır |
+| "isterim / istedim" ile "dileriz" karışık | Talimatta "biz" ağzı; "ben" ağzı geçen taslak atılır |
+
+Atılan taslağın yerine sabit şablon konur; kart yine gelir, kartta "Taslağı yazan" satırı boş kalır.
+
+**Karar:** Taslağı **Qwen3.8 27B** yazar (en az jeton, en doğal Türkçe, en az atılan), olmazsa **gpt-oss-120b**,
+o da olmazsa sabit şablon. Müşteri verisi NVIDIA'ya gitmez. Qwen Groq'tan kaldırılırsa yedek kendiliğinden devreye
+girer. Örneklem küçük (7–10 taslak); 2 haftalık gölge dönemde onay ve düzeltme oranıyla yeniden bakılacak.
 
 ### Sonuç
 
