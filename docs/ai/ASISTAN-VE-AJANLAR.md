@@ -226,6 +226,7 @@ venv/bin/python -m ai.eval.run_assistant_eval \
 | 2026-12-08 | Seçicide kısa ad: "Sağlayıcı · kısa model adı" (ör. "NVIDIA · Nemotron 3.5 Super", "OpenAI · GPT-4o mini"); tam kimlik fareyle üzerine gelince görünür. Kısa adlar `llm_config.MODEL_SHORT_NAMES`'te; bilinmeyen modelde kuruluş öneki atılır | Yalnızca görünüm |
 | 2026-12-08 | Ajan tasarımı v1.3: sahip kararları — ajanlara ayrı 300k/ay kota, rakip listesini pazar araştırmacısı çıkarıp onaya sunar, ürün kataloğu (aylık/3/6/12 ay fiyatlar) uygulama adımı 0 oldu, aracılara karşılık yok, taslaklarda "siz" dili; ajanlar şimdilik yalnızca API ile (5090 sonra) | Henüz uygulanmadı |
 | 2026-12-08 | Ürün kataloğu (ajan tasarımı §14, adım 0): Ayarlar → Ürünler ve fiyatlar (aylık / 3 / 6 / 12 ay liste fiyatı); lead detayında "Katalogdan teklif ver" — ürün, süre, fiyat (indirim girilebilir), tarih. Teklif fiyatı teklif anında saklanır; gelir raporundaki teklif toplamı bu fiyatı kullanır. Satış takipçisi taslakta fiyatı buradan alacak | Henüz ölçülmedi; katalog boşken taslaklar fiyat yazmaz |
+| 2026-12-08 | Ajan ekibi adım 1 — ortak temel tablolar: `agent_settings` (mod, takvim, bütçe; varsayılan **kapalı**), `agent_runs`, `agent_findings` (gelen kutusu), `finding_evidence`. `agents/store.py`: kanıtsız bulgu kaydedilmez, alıntı kaynak metninde kodla aranır (Türkçe büyük/küçük harf ve boşluk farkı gözetilmez), aynı bulgu ikinci kez üretilmez, bekleyen bulgu 14 günde eskir | Henüz çalışan ajan yok |
 
 ## 8. Model karşılaştırmaları
 

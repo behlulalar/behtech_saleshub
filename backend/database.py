@@ -778,6 +778,87 @@ class ProductPrice(Base):
     price = Column(Numeric(12, 2), nullable=False)
 
 
+class AgentSetting(Base):
+    """Ajan başına ayar (ajan tasarımı §4). mode: off | shadow | on."""
+
+    __tablename__ = "agent_settings"
+    __table_args__ = (UniqueConstraint("organization_id", "agent_key", name="uq_agent_settings_org_agent"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    organization_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    agent_key = Column(String(40), nullable=False)
+    mode = Column(String(10), nullable=False, default="off")
+    schedule = Column(String(60), nullable=False, default="")  # cron ifadesi, Europe/Istanbul
+    config_json = Column(Text, nullable=False, default="{}")
+    daily_budget_json = Column(Text, nullable=False, default="{}")
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class AgentRun(Base):
+    """Bir ajanın tek çalışması. ai_runs'ın bir üst düzeyi (bir çalışma = birçok model çağrısı)."""
+
+    __tablename__ = "agent_runs"
+    __table_args__ = (Index("ix_agent_runs_org_agent_started", "organization_id", "agent_key", "started_at"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    organization_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    agent_key = Column(String(40), nullable=False)
+    mode = Column(String(10), nullable=False, default="shadow")
+    status = Column(String(20), nullable=False, default="running")  # running|success|partial|skipped_budget|failed
+    started_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    finished_at = Column(DateTime, nullable=True)
+    spent_json = Column(Text, nullable=False, default="{}")
+    findings_created = Column(Integer, nullable=False, default=0)
+    findings_skipped_duplicate = Column(Integer, nullable=False, default=0)
+    log_json = Column(Text, nullable=False, default="[]")
+    error_code = Column(String(50), nullable=True)
+
+
+class AgentFinding(Base):
+    """Ajan gelen kutusundaki bir öneri. Sahip onaylamadan CRM'e etkisi olmaz."""
+
+    __tablename__ = "agent_findings"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "agent_key", "dedupe_key", name="uq_agent_findings_dedupe"),
+        Index("ix_agent_findings_org_status_created", "organization_id", "status", "created_at"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    organization_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    agent_key = Column(String(40), nullable=False)
+    run_id = Column(Integer, ForeignKey("agent_runs.id", ondelete="SET NULL"), nullable=True, index=True)
+    type = Column(String(30), nullable=False)
+    status = Column(String(12), nullable=False, default="new")  # new|approved|edited|rejected|expired
+    title = Column(String(255), nullable=False)
+    summary = Column(Text, nullable=False, default="")
+    payload_json = Column(Text, nullable=False, default="{}")
+    dedupe_key = Column(String(255), nullable=False)
+    confidence = Column(String(10), nullable=False, default="partial")  # verified|partial
+    lead_id = Column(Integer, ForeignKey("leads.id", ondelete="SET NULL"), nullable=True, index=True)
+    decision_note = Column(Text, nullable=False, default="")
+    decision_reason = Column(String(40), nullable=False, default="")
+    decided_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    decided_at = Column(DateTime, nullable=True)
+    effect_ref = Column(String(80), nullable=False, default="")
+    expires_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class FindingEvidence(Base):
+    """Bulgunun kanıtı: kaynak + birebir alıntı. Her bulgunun en az bir kanıtı olur."""
+
+    __tablename__ = "finding_evidence"
+
+    id = Column(Integer, primary_key=True, index=True)
+    finding_id = Column(Integer, ForeignKey("agent_findings.id", ondelete="CASCADE"), nullable=False, index=True)
+    field = Column(String(40), nullable=False, default="claim")
+    source_kind = Column(String(20), nullable=False)  # places|web_page|search_result|crm
+    source_url = Column(String(1000), nullable=False, default="")
+    quote = Column(Text, nullable=False, default="")
+    verified_by_code = Column(Boolean, nullable=False, default=False)
+    fetched_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
 def init_db():
     Base.metadata.create_all(bind=engine)
     from migrate_auth import run_migrations, seed_admin_user
