@@ -134,3 +134,32 @@ export function safeHttpUrl(raw: string): { href: string; label: string } | null
     return null;
   }
 }
+
+/** Gelen kutusu tarih başlığı: "Bugün", "Dün", "8 Aralık Pazartesi" (başka yılsa yıl da yazılır). */
+export function dayGroupLabel(iso: string | null, now: Date = new Date()): string {
+  if (!iso) return 'Tarihsiz';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Tarihsiz';
+  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diffDays = Math.round((startOf(now) - startOf(d)) / 86_400_000);
+  if (diffDays === 0) return 'Bugün';
+  if (diffDays === 1) return 'Dün';
+  return d.toLocaleDateString('tr-TR', {
+    day: 'numeric',
+    month: 'long',
+    weekday: 'long',
+    ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}),
+  });
+}
+
+/** Sıralı listeyi (en yeni üstte) güne göre gruplar; sıra korunur. */
+export function groupByDay<T extends { created_at: string | null }>(items: T[]): { label: string; items: T[] }[] {
+  const groups: { label: string; items: T[] }[] = [];
+  for (const item of items) {
+    const label = dayGroupLabel(item.created_at);
+    const last = groups[groups.length - 1];
+    if (last && last.label === label) last.items.push(item);
+    else groups.push({ label, items: [item] });
+  }
+  return groups;
+}
