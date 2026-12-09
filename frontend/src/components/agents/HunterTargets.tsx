@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api';
-import { AlertTriangle, Check, Plus, Save, Trash2 } from '../../ui-icons';
-import type { AgentInfo, Category } from '../../types';
+import { AlertTriangle, Check, Loader2, Plus, Radar, Save, Trash2 } from '../../ui-icons';
+import type { AgentInfo, AgentRunItem, Category } from '../../types';
 
 export interface HunterSegment {
   sector: string;
@@ -37,6 +37,17 @@ function segmentKey(s: HunterSegment): string {
   return JSON.stringify([s.sector.trim(), s.city.trim(), s.district.trim(), s.category, s.priority]);
 }
 
+/** Elle başlatılan taramanın sonucunu sade bir cümleye çevirir. */
+function scanResultText(run: AgentRunItem): { ok: boolean; text: string } {
+  const lastLog = run.log?.length ? run.log[run.log.length - 1].msg : '';
+  if (run.status === 'skipped_locked') return { ok: false, text: 'Şu an başka bir ajan çalışıyor; birkaç dakika sonra tekrar deneyin.' };
+  if (run.status === 'skipped_budget') return { ok: false, text: lastLog || 'Bugünkü tarama hakkı bitti.' };
+  if (run.status === 'failed') return { ok: false, text: `Tarama yapılamadı${lastLog ? `: ${lastLog}` : '.'}` };
+  const n = run.findings_created;
+  const base = n ? `${n} yeni aday gelen kutusuna düştü.` : 'Yeni aday çıkmadı; bulunanlar zaten listede ya da elendi.';
+  return { ok: true, text: run.status === 'partial' ? `${base} Bugünkü Places hakkı bittiği için tarama yarım kaldı.` : base };
+}
+
 /** Müşteri avcısının hedef listesi (sektör + şehir/ilçe + CRM kategorisi + öncelik) ve günlük aday sayısı. */
 export default function HunterTargets({ agent, onChanged }: Props) {
   const [segments, setSegments] = useState<HunterSegment[]>(() => readSegments(agent.config));
@@ -45,6 +56,8 @@ export default function HunterTargets({ agent, onChanged }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
+  const [scanning, setScanning] = useState<number | null>(null);
+  const [scanResult, setScanResult] = useState<{ row: number; ok: boolean; text: string } | null>(null);
 
   // Kayıtlı hal (sunucudaki ayar) ile ekrandaki hal karşılaştırılır: değişen/yeni satır "Kaydedilmedi" olur
   const savedSegments = useMemo(() => readSegments(agent.config), [agent.config]);
@@ -83,6 +96,24 @@ export default function HunterTargets({ agent, onChanged }: Props) {
       { sector: '', city: '', district: '', category: categories[0]?.id ?? '', priority: 'orta' },
     ]);
     setSaved(false);
+  };
+
+  const scan = async (i: number) => {
+    const s = segments[i];
+    setScanning(i);
+    setScanResult(null);
+    try {
+      const run = await api.scanHunterTarget({ sector: s.sector.trim(), city: s.city.trim(), district: s.district.trim() });
+      setScanResult({ row: i, ...scanResultText(run) });
+      // Kartın "son çalışma" ve bekleyen sayısı güncellensin
+      const fresh = await api.getAgents().catch(() => null);
+      const me = fresh?.agents.find((a) => a.key === agent.key);
+      if (me) onChanged(me);
+    } catch (err) {
+      setScanResult({ row: i, ok: false, text: err instanceof Error ? err.message : 'Tarama yapılamadı' });
+    } finally {
+      setScanning(null);
+    }
   };
 
   const save = async () => {
@@ -145,7 +176,7 @@ export default function HunterTargets({ agent, onChanged }: Props) {
           {segments.map((s, i) => (
             <div
               key={i}
-              className={`grid items-center gap-2 rounded-md sm:grid-cols-[repeat(5,minmax(0,1fr))_auto] ${
+              className={`grid items-center gap-2 rounded-md sm:grid-cols-[repeat(5,minmax(0,1fr))_auto_auto] ${
                 unsavedRows[i] ? 'outline outline-2 outline-offset-4 outline-amber-400' : ''
               }`}
             >
@@ -197,16 +228,32 @@ export default function HunterTargets({ agent, onChanged }: Props) {
               </select>
               <button
                 type="button"
+                className="btn-secondary justify-self-start py-1.5 text-sm"
+                disabled={unsavedRows[i] || scanning !== null}
+                title={unsavedRows[i] ? 'Önce hedefleri kaydedin' : 'Bu hedefi şimdi tarar (en fazla 5 Places sorgusu)'}
+                onClick={() => void scan(i)}
+              >
+                {scanning === i ? <Loader2 size={15} className="animate-spin" /> : <Radar size={15} />}
+                {scanning === i ? 'Taranıyor…' : 'Şimdi tara'}
+              </button>
+              <button
+                type="button"
                 className="justify-self-center px-1 text-surface-800/45 hover:text-rose-600"
                 aria-label="Hedefi sil"
                 onClick={() => {
                   setSegments((list) => list.filter((_, j) => j !== i));
+                  setScanResult(null);
                   setSaved(false);
                   setError('');
                 }}
               >
                 <Trash2 size={16} />
               </button>
+              {scanResult?.row === i ? (
+                <p role="status" className={`col-span-full text-xs ${scanResult.ok ? 'text-emerald-700' : 'text-rose-700'}`}>
+                  {scanResult.text}
+                </p>
+              ) : null}
               {unsavedRows[i] ? (
                 <span className="col-span-full inline-flex items-center gap-1.5 justify-self-start rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
                   <span className="h-1.5 w-1.5 rounded-full bg-amber-500" /> Kaydedilmedi

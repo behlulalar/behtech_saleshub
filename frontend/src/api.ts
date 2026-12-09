@@ -421,6 +421,9 @@ export const api = {
   patchAgent: (key: AgentKey, data: AgentSettingsPatch) =>
     request<AgentInfo>(`/agents/${key}`, { method: 'PATCH', body: JSON.stringify(data) }),
 
+  scanHunterTarget: (target: { sector: string; city: string; district: string }) =>
+    request<AgentRunItem>('/agents/lead_hunter/scan', { method: 'POST', body: JSON.stringify(target) }),
+
   getAgentRuns: (agentKey?: AgentKey, limit = 20) =>
     request<AgentRunItem[]>(`/agents/runs?limit=${limit}${agentKey ? `&agent_key=${agentKey}` : ''}`),
 
