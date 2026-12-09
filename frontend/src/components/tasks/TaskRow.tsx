@@ -4,7 +4,7 @@
  */
 
 import { useState } from 'react';
-import { Check, Loader2, RefreshCw, Trash2 } from '../../ui-icons';
+import { Check, Loader2, RefreshCw, Store, Trash2 } from '../../ui-icons';
 import { api } from '../../api';
 import { useLocale } from '../../i18n/locale';
 import type { BoardColumnItem, BoardMember, TaskItem, TaskPriority, TaskRecurrence } from '../../types';
@@ -160,8 +160,14 @@ export default function TaskRow({
                 ) : null}
                 {!hideLead && task.lead_id && task.lead_name ? (
                   onOpenLead ? (
-                    <button type="button" onClick={() => onOpenLead(task.lead_id!)} className="truncate underline-offset-2 hover:underline">
-                      {task.lead_name}
+                    <button
+                      type="button"
+                      onClick={() => onOpenLead(task.lead_id!)}
+                      title="Müşteri kartını aç"
+                      className="inline-flex min-w-0 items-center gap-1 text-brand-700 underline-offset-2 hover:underline"
+                    >
+                      <Store size={12} className="shrink-0" />
+                      <span className="truncate">{task.lead_name}</span>
                     </button>
                   ) : (
                     <span className="truncate">{task.lead_name}</span>
