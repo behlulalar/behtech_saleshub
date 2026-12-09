@@ -68,6 +68,7 @@ export const FIELD_LABEL: Record<string, string> = {
   website: 'Web sitesi',
   adres: 'Adres',
   ilce: 'İlçe',
+  audience: 'Kime',
 };
 
 export function formatDateTime(iso: string | null): string {

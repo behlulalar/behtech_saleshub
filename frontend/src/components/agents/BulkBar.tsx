@@ -10,7 +10,7 @@ const APPROVE_EFFECT: Partial<Record<FindingType, string>> = {
   followup_task:
     "Her biri için görev açılır ve mesaj taslağı müşteri kaydına not düşülür; hiçbir mesaj gönderilmez.",
   market_note: "Notlar Rakipler sekmesine bilgi kartı olarak geçer.",
-  message_draft: "Taslaklar müşteri kaydına not düşülür; gönderilmez.",
+  message_draft: "Müşteriye bağlı taslaklar kaydına not düşülür; pazarlama taslakları için size görev açılır. Hiçbiri gönderilmez.",
   segment_suggestion: "Hedefler müşteri avcısının listesine eklenir.",
 };
 
