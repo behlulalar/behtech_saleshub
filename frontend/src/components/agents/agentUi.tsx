@@ -83,3 +83,54 @@ export function fieldText(value: unknown): string {
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   return JSON.stringify(value);
 }
+
+const INSTAGRAM_RESERVED = new Set(['p', 'reel', 'reels', 'explore', 'stories', 'accounts', 'tv', 'direct', 'about', 'legal']);
+
+/** instagram.com/kullanici?igshid=… → "kullanici"; profil olmayan ya da başka adreslerde null. */
+export function instagramHandle(raw: string): string | null {
+  const text = raw.trim();
+  if (!text) return null;
+  if (text.startsWith('@')) {
+    const h = text.slice(1);
+    return /^[A-Za-z0-9._]{2,30}$/.test(h) ? h.toLowerCase() : null;
+  }
+  try {
+    const url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+    const host = url.hostname.toLowerCase().replace(/^www\./, '');
+    if (host !== 'instagram.com' && host !== 'instagr.am') return null;
+    const first = url.pathname.split('/').filter(Boolean)[0]?.replace(/^@/, '') ?? '';
+    if (!/^[A-Za-z0-9._]{2,30}$/.test(first) || INSTAGRAM_RESERVED.has(first.toLowerCase())) return null;
+    return first.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Adayın web varlığını ayırır: eski bulgularda Instagram adresi "website" alanında durabilir;
+ * öyleyse Instagram olarak gösterilir, web sitesi boş kalır (onayda sunucu da aynısını yapar).
+ */
+export function splitWebPresence(payload: Record<string, unknown>): { website: string; instagram: string } {
+  const website = fieldText(payload.website).trim();
+  const instagram = fieldText(payload.instagram).trim();
+  const fromWebsite = website ? instagramHandle(website) : null;
+  const isInstagramUrl = /(^|\.|\/)instagr(am\.com|\.am)/i.test(website);
+  return {
+    website: isInstagramUrl ? '' : website,
+    instagram: instagram || (fromWebsite ? `@${fromWebsite}` : ''),
+  };
+}
+
+/** Yalnızca http(s) adresleri bağlantı olur; gösterimde protokol ve izleme ekleri atılır. */
+export function safeHttpUrl(raw: string): { href: string; label: string } | null {
+  const text = raw.trim();
+  if (!text) return null;
+  try {
+    const url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    const label = (url.hostname.replace(/^www\./, '') + url.pathname).replace(/\/$/, '');
+    return { href: url.toString(), label };
+  } catch {
+    return null;
+  }
+}

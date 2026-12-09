@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from '../../api';
 import { Check, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, Pencil, X } from '../../ui-icons';
 import type { AgentFindingItem } from '../../types';
-import { FIELD_LABEL, SOURCE_LABEL, fieldText, formatDateTime } from './agentUi';
+import { FIELD_LABEL, SOURCE_LABEL, fieldText, formatDateTime, instagramHandle, safeHttpUrl, splitWebPresence } from './agentUi';
 
 interface Props {
   finding: AgentFindingItem;
@@ -54,6 +54,34 @@ function rowDetail(f: AgentFindingItem): string {
 function rowTag(f: AgentFindingItem): string {
   if (f.type === 'lead_candidate') return fieldText(f.payload.whatsapp) ? 'Telefon var' : '';
   return fieldText(f.payload.channel);
+}
+
+function renderField(key: string, value: string) {
+  if (key === 'priority') return PRIORITY_LABEL[value] ?? value;
+  if (key === 'instagram') {
+    const handle = instagramHandle(value);
+    if (!handle) return value;
+    return (
+      <a
+        href={`https://www.instagram.com/${handle}/`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-brand-700 underline-offset-2 hover:underline"
+      >
+        @{handle}
+      </a>
+    );
+  }
+  if (key === 'website') {
+    const link = safeHttpUrl(value);
+    if (!link) return value;
+    return (
+      <a href={link.href} target="_blank" rel="noopener noreferrer" className="text-brand-700 underline-offset-2 hover:underline">
+        {link.label}
+      </a>
+    );
+  }
+  return value;
 }
 
 export default function FindingCard({ finding: f, rejectReasons, onDecided, onOpenLead, collapsible = false }: Props) {
@@ -160,7 +188,10 @@ export default function FindingCard({ finding: f, rejectReasons, onDecided, onOp
     );
   }
 
-  const shown = (SHOWN[f.type] ?? []).filter((k) => fieldText(f.payload[k]));
+  // Adaylarda web sitesi alanındaki Instagram adresi Instagram olarak gösterilir (eski bulgular)
+  const view: Record<string, unknown> =
+    f.type === 'lead_candidate' ? { ...f.payload, ...splitWebPresence(f.payload) } : f.payload;
+  const shown = (SHOWN[f.type] ?? []).filter((k) => fieldText(view[k]));
   const body = fieldText(f.payload.body || f.payload.text);
 
   return (
@@ -206,7 +237,7 @@ export default function FindingCard({ finding: f, rejectReasons, onDecided, onOp
             <div key={k} className="flex min-w-0 gap-1.5">
               <dt className="shrink-0 text-surface-800/50">{FIELD_LABEL[k] ?? k}:</dt>
               <dd className="truncate text-surface-900">
-                {k === 'priority' ? PRIORITY_LABEL[fieldText(f.payload[k])] ?? fieldText(f.payload[k]) : fieldText(f.payload[k])}
+                {renderField(k, fieldText(view[k]))}
               </dd>
             </div>
           ))}
