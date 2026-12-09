@@ -191,3 +191,44 @@ def test_skip_hosts_and_price_link():
     assert mr.skip_host("tr.instagram.com") and mr.skip_host("meb.gov.tr") and not mr.skip_host("kulupro.com.tr")
     p = PAGES["https://kulupro.com.tr/"]
     assert mr.price_link(p, "kulupro.com.tr") == "https://kulupro.com.tr/fiyatlar"
+
+
+def test_all_queries_used_with_per_query_cap(db, fakes):
+    run(db)
+    assert len(fakes["search"]) == len(mr.DEFAULT_QUERIES)
+
+
+def test_market_page_becomes_price_range_note(db, fakes, monkeypatch):
+    market = {
+        "sayfa": "piyasa",
+        "iddialar": [
+            {"tur": "fiyat", "iddia": "Başlangıç paketi aylık 1.250 TL", "alinti": "Başlangıç paketi aylık 1.250 TL"},
+            {"tur": "ozellik", "iddia": "Yoklama ve aidat", "alinti": "yoklama, aidat ve veli bildirimi"},
+        ],
+    }
+
+    def call(choice, *, system, user, max_tokens):
+        if system is mr.VERIFY_SYSTEM:
+            return json.dumps(["evet"] * user.count("İddia:")), 50
+        return json.dumps(market), 300
+
+    monkeypatch.setattr(agent_llm, "call", call)
+    run(db)
+    f = db.query(AgentFinding).one()
+    payload = json.loads(f.payload_json)
+    assert f.title == "Piyasa fiyatları: kulupro.com.tr"
+    assert payload["kind"] == "market_range"
+    assert [c["tur"] for c in payload["claims"]] == ["fiyat"]
+
+
+def test_other_page_kind_skipped(db, fakes, monkeypatch):
+    monkeypatch.setattr(agent_llm, "call", lambda choice, **kw: ('{"sayfa": "diger"}', 100))
+    run(db)
+    assert db.query(AgentFinding).count() == 0
+
+
+def test_price_without_amount_dropped():
+    kept, dropped = mr.check_claims(
+        [{"tur": "fiyat", "iddia": "Fiyat projeye özel", "alinti": "Fiyat: Projeye özel"}], "Fiyat: Projeye özel →"
+    )
+    assert kept == [] and "tutarsız fiyat" in dropped[0]
