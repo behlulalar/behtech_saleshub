@@ -92,6 +92,8 @@ class Settings(BaseSettings):
     # Ajan ekibinin ayrı aylık jeton havuzu (sahip kararı 2026-12-08): biterse yalnızca ajanlar durur.
     agent_monthly_token_quota: int = 300_000
     agent_lock_path: str = "/tmp/behtech-agents.lock"
+    # Kilit bu grupla paylaşılır (servis kullanıcısının grubu); elle başlatılan tarama da kilidi alabilsin
+    agent_lock_group: str = "behtech"
     ai_max_output_tokens: int = 600
     ai_llm_timeout_sec: int = 25
     ai_include_pii: bool = False

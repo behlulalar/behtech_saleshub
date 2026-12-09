@@ -12,6 +12,7 @@ Sıra: mod kontrolü → kilit (aynı anda tek ajan) → eskimiş bulguları kap
 from __future__ import annotations
 
 import fcntl
+import grp
 import logging
 import os
 from contextlib import contextmanager
@@ -105,17 +106,30 @@ def register(agent_key: str) -> Callable[[Runner], Runner]:
     return deco
 
 
+def _share_lock(fd: int) -> None:
+    """Zamanlayıcı (root) ile uygulama (servis kullanıcısı) aynı kilidi kullanır: dosya yalnız servis grubuna açılır."""
+    try:
+        gid = grp.getgrnam(settings.agent_lock_group).gr_gid if settings.agent_lock_group else None
+    except KeyError:
+        gid = None  # geliştirme makinesinde grup yok
+    if gid is None:
+        return
+    try:
+        if os.geteuid() == 0:
+            os.fchown(fd, -1, gid)
+        if os.fstat(fd).st_gid == gid:
+            os.fchmod(fd, 0o660)
+    except PermissionError:
+        pass
+
+
 @contextmanager
 def agent_lock(path: Optional[str] = None) -> Iterator[bool]:
     """Sunucu genelinde tek ajan: dosya kilidi (bloklamadan). Alınamazsa False verir."""
     path = path or settings.agent_lock_path
     fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
     try:
-        # Zamanlayıcı (root) ile uygulama (servis kullanıcısı) aynı kilidi paylaşır: dosyayı oluşturan herkese açar.
-        try:
-            os.fchmod(fd, 0o666)
-        except PermissionError:
-            pass
+        _share_lock(fd)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
