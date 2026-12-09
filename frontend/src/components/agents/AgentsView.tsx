@@ -4,6 +4,7 @@ import { Inbox, Loader2, RefreshCw } from '../../ui-icons';
 import type { AgentFindingItem, AgentInfo, AgentKey, AgentsOverview } from '../../types';
 import AgentCard from './AgentCard';
 import FindingCard from './FindingCard';
+import { groupByDay } from './agentUi';
 
 interface Props {
   onOpenLead: (leadId: number) => void;
@@ -210,16 +211,26 @@ export default function AgentsView({ onOpenLead }: Props) {
                 : 'Henüz karar verilmiş öneri yok.'}
             </div>
           ) : (
-            <div className="space-y-1.5">
-              {findings.map((f) => (
-                <FindingCard
-                  key={f.id}
-                  collapsible
-                  finding={f}
-                  rejectReasons={overview?.reject_reasons ?? []}
-                  onDecided={onDecided}
-                  onOpenLead={onOpenLead}
-                />
+            <div className="space-y-5">
+              {groupByDay(findings).map((g) => (
+                <div key={g.label}>
+                  <div className="mb-2 flex items-baseline gap-2 border-b border-surface-200 pb-1.5">
+                    <p className="text-sm font-semibold text-surface-900">{g.label}</p>
+                    <p className="font-mono text-xs text-surface-800/55">{g.items.length} öneri</p>
+                  </div>
+                  <div className="space-y-1.5">
+                    {g.items.map((f) => (
+                      <FindingCard
+                        key={f.id}
+                        collapsible
+                        finding={f}
+                        rejectReasons={overview?.reject_reasons ?? []}
+                        onDecided={onDecided}
+                        onOpenLead={onOpenLead}
+                      />
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
           )}
