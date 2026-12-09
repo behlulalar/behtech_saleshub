@@ -3,6 +3,7 @@
  * Başlığa tıklayınca satır içinde düzenleme açılır.
  */
 
+import PriorityMark from './PriorityMark';
 import { useState } from 'react';
 import { Check, Loader2, RefreshCw, Store, Trash2 } from '../../ui-icons';
 import { api } from '../../api';
@@ -152,6 +153,7 @@ export default function TaskRow({
                     {task.due_time ? ` · ${task.due_time}` : ''}
                   </span>
                 ) : null}
+                <PriorityMark priority={task.priority} />
                 {task.recurrence !== 'none' ? (
                   <span className="inline-flex items-center gap-1 text-xs" title={t.recurrences[task.recurrence]}>
                     <RefreshCw size={11} />

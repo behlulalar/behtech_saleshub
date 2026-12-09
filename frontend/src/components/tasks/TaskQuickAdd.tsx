@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Loader2, Plus } from '../../ui-icons';
 import { api } from '../../api';
 import { useLocale } from '../../i18n/locale';
-import type { TaskItem } from '../../types';
+import type { TaskItem, TaskPriority } from '../../types';
 import { addDays, localISO } from './taskDates';
 
 type DueChoice = 'today' | 'tomorrow' | 'none' | 'pick';
@@ -27,6 +27,7 @@ export default function TaskQuickAdd({
   const [title, setTitle] = useState('');
   const [due, setDue] = useState<DueChoice>(defaultDue);
   const [picked, setPicked] = useState(localISO());
+  const [priority, setPriority] = useState<TaskPriority>('orta');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -38,8 +39,9 @@ export default function TaskQuickAdd({
     setBusy(true);
     setErr('');
     try {
-      const task = await api.createTask({ title: clean, due_date: dueDate, ...(leadId ? { lead_id: leadId } : {}) });
+      const task = await api.createTask({ title: clean, due_date: dueDate, priority, ...(leadId ? { lead_id: leadId } : {}) });
       setTitle('');
+      setPriority('orta');
       onCreated(task);
     } catch {
       setErr(t.failed);
@@ -100,6 +102,25 @@ export default function TaskQuickAdd({
             aria-label={t.date}
           />
         ) : null}
+        <span className="mx-1 h-3 w-px bg-surface-300" aria-hidden />
+        {(['dusuk', 'orta', 'yuksek'] as const).map((p) => (
+          <button
+            key={p}
+            type="button"
+            onClick={() => setPriority(p)}
+            aria-pressed={priority === p}
+            title={t.priority}
+            className={`rounded-full border px-2.5 py-0.5 text-xs transition ${
+              priority === p
+                ? p === 'yuksek'
+                  ? 'border-red-600 bg-red-600 text-white'
+                  : 'border-surface-900 bg-surface-900 text-white dark:border-surface-100 dark:bg-surface-100 dark:text-surface-900'
+                : 'border-surface-200 text-surface-800/70 hover:border-surface-400'
+            }`}
+          >
+            {t.priorities[p]}
+          </button>
+        ))}
         {err ? <span className="text-xs text-red-700">{err}</span> : null}
       </div>
     </div>
