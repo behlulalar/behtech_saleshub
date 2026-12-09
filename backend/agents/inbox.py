@@ -5,6 +5,7 @@ Onay etkileri (bulgu türüne göre):
                        sahibin kararıyla (mevcut "Zenginleştir" düğmesi).
 - followup_task      → sahibe atanmış görev (kaynak: agent), lead'e bağlı; taslağı varsa geçmişe "gönderilmedi" notu.
 - message_draft      → lead'in aktivite geçmişine "gönderilmedi" notuyla taslak; hiçbir şey gönderilmez.
+                       Lead'e bağlı olmayan pazarlama taslağı → sahibe "paylaş" görevi (metin açıklamada).
 - market_note        → yalnızca "onaylı" olarak arşivde kalır.
 - segment_suggestion → müşteri avcısının hedef listesine eklenir.
 
@@ -150,7 +151,30 @@ def _apply_followup(db: Session, owner: User, org_id: int, f: AgentFinding, data
     return ref
 
 
+def _apply_marketing_draft(db: Session, owner: User, org_id: int, f: AgentFinding, data: dict) -> str:
+    """Pazarlama taslağı bir müşteriye ait değil: kopyalanıp paylaşılsın diye sahibe tarihsiz görev açılır."""
+    body = str(data.get("body") or "").strip()
+    if not body:
+        raise HTTPException(status_code=400, detail="Taslak metni boş")
+    channel = str(data.get("channel") or "").strip()
+    task = Task(
+        organization_id=org_id,
+        created_by_user_id=owner.id,
+        assignee_user_id=owner.id,
+        title=f"Pazarlama taslağı: {f.title}"[:255],
+        description=(f"Kanal: {channel}\n\n" if channel and channel != "Not" else "") + body + "\n\n(Gönderilmedi)",
+        due_date=None,
+        priority="orta",
+        source="agent",
+    )
+    db.add(task)
+    db.flush()
+    return f"task:{task.id}"
+
+
 def _apply_message_draft(db: Session, owner: User, org_id: int, f: AgentFinding, data: dict) -> str:
+    if not (data.get("lead_id") or f.lead_id):
+        return _apply_marketing_draft(db, owner, org_id, f, data)
     lead = _lead_of_org(db, org_id, data.get("lead_id") or f.lead_id)
     body = str(data.get("body") or "").strip()
     if not body:
