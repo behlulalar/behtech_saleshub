@@ -213,3 +213,56 @@ def test_candidate_payload_separates_instagram(db, monkeypatch):
 def test_instagram_only_business_is_not_dropped():
     p = _place("x", "Insta Yüzme", phone="", website="https://instagram.com/insta_yuzme")
     assert hunter.inactive_reason(p, {}) is None
+
+
+LOW = {"sector": "yüzme kulübü", "city": "Sakarya", "district": "", "category": "yuzme", "priority": "dusuk"}
+
+
+def test_manual_scan_runs_only_the_chosen_target(db, monkeypatch):
+    calls: list[str] = []
+    monkeypatch.setattr(hunter, "search_text", _fake_search([_place("p1", "Dalga Yüzme")], calls))
+    _configure(db, [SEG, LOW])
+    # Düşük öncelikli hedef dün tarandı: sıraya göre bugün gelmezdi, elle başlatınca yine taranır.
+    db.add(LeadDiscoveryScan(user_id=ORG, region_key=hunter.segment_key(LOW), city="Sakarya", district="",
+                             sector_keyword="yüzme kulübü", scanned_at=datetime.utcnow() - timedelta(hours=30)))
+    db.commit()
+
+    run = run_agent(db, ORG, "lead_hunter", force=True, options={"only_segment": hunter.segment_key(LOW)})
+
+    assert run.status == "success", run.log_json
+    assert calls and all("yüzme" in q.lower() for q in calls)  # berber hedefi taranmadı
+    assert "Elle başlatıldı" in run.log_json
+    assert db.query(AgentFinding).one().title == "Dalga Yüzme"
+    # Kayıtlı ayar değişmedi
+    assert "only_segment" not in get_settings(db, ORG, "lead_hunter").config_json
+
+
+def test_scan_now_endpoint(db, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from auth import verify_token
+    from database import get_db
+    from main import app
+
+    monkeypatch.setattr(hunter, "search_text", _fake_search([_place("p1", "Alaz Berber")], []))
+    _configure(db, [SEG])
+    db.add(User(id=2, username="emp", email="e@x.test", password_hash="x", role="employee", owner_id=ORG))
+    db.commit()
+    who = {"id": ORG}
+    app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[verify_token] = lambda: db.get(User, who["id"])
+    try:
+        c = TestClient(app)
+        key = {k: SEG[k] for k in ("sector", "city", "district")}
+        who["id"] = 2
+        assert c.post("/api/agents/lead_hunter/scan", json=key).status_code == 403
+        who["id"] = ORG
+        assert c.post("/api/agents/lead_hunter/scan", json={"sector": "kasap", "city": "Sakarya"}).status_code == 404
+        r = c.post("/api/agents/lead_hunter/scan", json=key)
+        assert r.status_code == 200 and r.json()["status"] == "success" and r.json()["findings_created"] == 1
+        # Aynı gün ikinci kez: hak boşa gitmesin diye reddedilir
+        r2 = c.post("/api/agents/lead_hunter/scan", json=key)
+        assert r2.status_code == 409 and "saat sonra" in r2.json()["detail"]
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        app.dependency_overrides.pop(verify_token, None)

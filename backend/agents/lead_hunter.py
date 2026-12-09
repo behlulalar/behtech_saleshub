@@ -9,6 +9,7 @@ Ajan CRM'e yazmaz; tek çıktısı `ctx.add_finding(...)`. Places sorguları hem
 
 from __future__ import annotations
 
+import math
 import re
 from datetime import datetime, timedelta
 from typing import Any, Optional
@@ -121,6 +122,18 @@ def _last_scans(db: Session, org_id: int, segments: list[dict]) -> dict[str, dat
         if key not in out or at > out[key]:
             out[key] = at
     return out
+
+
+def scan_block_reason(db: Session, org_id: int, seg: dict, now: Optional[datetime] = None) -> Optional[str]:
+    """Elle taramadan önce: 24 saat içinde taranmış hedef yeniden taranmaz (aynı işletmeler gelir, hak boşa gider)."""
+    last = _last_scans(db, org_id, [seg]).get(segment_key(seg))
+    if last is None:
+        return None
+    wait = timedelta(hours=settings.places_rescan_hours) - ((now or datetime.utcnow()) - last)
+    if wait <= timedelta(0):
+        return None
+    hours = max(1, math.ceil(wait.total_seconds() / 3600))
+    return f"Bu hedef son {settings.places_rescan_hours} saat içinde tarandı; yaklaşık {hours} saat sonra yeniden taranabilir"
 
 
 def pick_segments(
@@ -392,8 +405,15 @@ def run(ctx: AgentContext) -> None:
         return
     limit = ctx.config.get("daily_candidates") or DEFAULT_DAILY_CANDIDATES
 
-    chosen, notes = pick_segments(segments, _last_scans(ctx.db, ctx.org_id, segments),
-                                  paused_category_ids(ctx.db, ctx.org_id), datetime.utcnow())
+    only = ctx.config.get("only_segment")
+    if only:
+        # Sahip "Şimdi tara" dedi: sıraya bakılmaz, yalnız bu hedef taranır (24 saat kuralını uç kontrol eder).
+        chosen = [s for s in segments if segment_key(s) == only]
+        notes = [] if chosen else ["Seçilen hedef listede yok"]
+        ctx.log(f"Elle başlatıldı: {segment_label(chosen[0])}" if chosen else "Elle başlatıldı")
+    else:
+        chosen, notes = pick_segments(segments, _last_scans(ctx.db, ctx.org_id, segments),
+                                      paused_category_ids(ctx.db, ctx.org_id), datetime.utcnow())
     for n in notes:
         ctx.log(n)
     if not chosen:
