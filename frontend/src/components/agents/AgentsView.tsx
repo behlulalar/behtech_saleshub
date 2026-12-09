@@ -4,6 +4,7 @@ import { Inbox, Loader2, RefreshCw } from '../../ui-icons';
 import type { AgentFindingItem, AgentInfo, AgentKey, AgentsOverview } from '../../types';
 import AgentCard from './AgentCard';
 import FindingCard from './FindingCard';
+import BulkBar from './BulkBar';
 import { groupByDay } from './agentUi';
 
 interface Props {
@@ -29,7 +30,7 @@ export default function AgentsView({ onOpenLead }: Props) {
   const [findings, setFindings] = useState<AgentFindingItem[] | null>(null);
   const [inboxTab, setInboxTab] = useState<InboxTab | null>(null);
   const [error, setError] = useState('');
-  const [bulkBusy, setBulkBusy] = useState(false);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
 
   const loadOverview = useCallback(async () => {
     try {
@@ -42,6 +43,7 @@ export default function AgentsView({ onOpenLead }: Props) {
   const loadFindings = useCallback(async () => {
     if (inboxTab === null) return;
     setFindings(null);
+    setSelected(new Set());
     try {
       setFindings(
         inboxTab === 'decided'
@@ -76,6 +78,12 @@ export default function AgentsView({ onOpenLead }: Props) {
   }, [overview, inboxTab, tabs]);
 
   const onDecided = (updated: AgentFindingItem) => {
+    setSelected((sel) => {
+      if (!sel.has(updated.id)) return sel;
+      const next = new Set(sel);
+      next.delete(updated.id);
+      return next;
+    });
     // Bekleyen sekmesinde karar verilen öneri listeden kalkar (Karar verilenler'e geçer).
     setFindings((list) =>
       list
@@ -93,25 +101,23 @@ export default function AgentsView({ onOpenLead }: Props) {
 
   const agentFilter = inboxTab && inboxTab !== 'decided' ? inboxTab : null;
 
-  const rejectAllFromAgent = async () => {
-    if (!agentFilter || !overview) return;
-    const agent = overview.agents.find((a) => a.key === agentFilter);
-    if (!window.confirm(`${agent?.label ?? 'Bu ajan'} için bekleyen tüm öneriler reddedilsin mi? Bunlar bir daha önerilmez.`)) return;
-    setBulkBusy(true);
-    try {
-      await api.rejectPendingFromAgent(agentFilter, 'diger', 'Toplu ret');
-      await Promise.all([loadFindings(), loadOverview()]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Reddedilemedi');
-    } finally {
-      setBulkBusy(false);
-    }
+  const toggle = (id: number) =>
+    setSelected((sel) => {
+      const next = new Set(sel);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const onBulkDone = async (doneIds: number[]) => {
+    setFindings((list) => (list ? list.filter((f) => !doneIds.includes(f.id)) : list));
+    setSelected((sel) => new Set([...sel].filter((id) => !doneIds.includes(id))));
+    await loadOverview();
   };
 
   const pendingTotal = overview?.agents.reduce((n, a) => n + a.pending, 0) ?? 0;
   const tokens = overview?.tokens;
   const tokenPct = tokens && tokens.quota ? Math.min(100, Math.round((tokens.used / tokens.quota) * 100)) : 0;
-  const pendingOfFilter = agentFilter ? overview?.agents.find((a) => a.key === agentFilter)?.pending ?? 0 : 0;
 
   return (
     <div className="min-w-0 space-y-4">
@@ -186,17 +192,14 @@ export default function AgentsView({ onOpenLead }: Props) {
               </button>
             ))}
           </div>
-          {agentFilter && pendingOfFilter > 0 ? (
-            <div className="flex justify-end">
-              <button
-                type="button"
-                className="text-xs text-rose-700 hover:underline disabled:opacity-50"
-                onClick={() => void rejectAllFromAgent()}
-                disabled={bulkBusy}
-              >
-                Bu sekmedekilerin hepsini reddet ({pendingOfFilter})
-              </button>
-            </div>
+          {agentFilter && findings ? (
+            <BulkBar
+              findings={findings}
+              selected={selected}
+              onSelect={setSelected}
+              rejectReasons={overview?.reject_reasons ?? []}
+              onDone={onBulkDone}
+            />
           ) : null}
 
           {findings === null ? (
@@ -219,16 +222,37 @@ export default function AgentsView({ onOpenLead }: Props) {
                     <p className="font-mono text-xs text-surface-800/55">{g.items.length} öneri</p>
                   </div>
                   <div className="space-y-1.5">
-                    {g.items.map((f) => (
-                      <FindingCard
-                        key={f.id}
-                        collapsible
-                        finding={f}
-                        rejectReasons={overview?.reject_reasons ?? []}
-                        onDecided={onDecided}
-                        onOpenLead={onOpenLead}
-                      />
-                    ))}
+                    {g.items.map((f) =>
+                      agentFilter ? (
+                        <div key={f.id} className="flex items-start gap-2.5">
+                          <input
+                            type="checkbox"
+                            className="mt-[15px] h-4 w-4 shrink-0 accent-surface-900"
+                            checked={selected.has(f.id)}
+                            onChange={() => toggle(f.id)}
+                            aria-label={`${f.title} seç`}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <FindingCard
+                              collapsible
+                              finding={f}
+                              rejectReasons={overview?.reject_reasons ?? []}
+                              onDecided={onDecided}
+                              onOpenLead={onOpenLead}
+                            />
+                          </div>
+                        </div>
+                      ) : (
+                        <FindingCard
+                          key={f.id}
+                          collapsible
+                          finding={f}
+                          rejectReasons={overview?.reject_reasons ?? []}
+                          onDecided={onDecided}
+                          onOpenLead={onOpenLead}
+                        />
+                      ),
+                    )}
                   </div>
                 </div>
               ))}

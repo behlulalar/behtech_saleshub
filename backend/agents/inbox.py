@@ -239,6 +239,41 @@ def reject(db: Session, owner: User, org_id: int, finding_id: int, reason: str, 
     return f
 
 
+BULK_MAX = 100
+
+
+def bulk_decide(db: Session, owner: User, org_id: int, action: str, finding_ids: list[int],
+                reason: str = "", note: str = "") -> dict:
+    """Seçilen bekleyen önerileri tek tek onaylar ya da reddeder. Biri olmazsa diğerleri sürer.
+
+    Dönüş: {"done": [id...], "failed": [{"id", "title", "detail"}...]}. Onayda her önerinin kendi etkisi uygulanır
+    (aday → müşteri listesi, takip → görev …); düzeltme yapılmaz.
+    """
+    if action not in ("approve", "reject"):
+        raise HTTPException(status_code=400, detail="Geçersiz işlem")
+    if action == "reject" and reason not in REJECT_REASONS:
+        raise HTTPException(status_code=400, detail="Geçersiz ret nedeni")
+    ids = list(dict.fromkeys(int(i) for i in finding_ids))
+    if not ids or len(ids) > BULK_MAX:
+        raise HTTPException(status_code=400, detail=f"1 ile {BULK_MAX} arasında öneri seçin")
+    done: list[int] = []
+    failed: list[dict] = []
+    for fid in ids:
+        title = ""
+        try:
+            f = _finding_or_404(db, org_id, fid)
+            title = f.title
+            if action == "approve":
+                approve(db, owner, org_id, fid, None, note)
+            else:
+                reject(db, owner, org_id, fid, reason, note)
+            done.append(fid)
+        except HTTPException as exc:
+            db.rollback()
+            failed.append({"id": fid, "title": title, "detail": str(exc.detail)})
+    return {"done": done, "failed": failed}
+
+
 ARCHIVE_TYPES = ("market_note",)
 REMOVED_NOTE = "Rakipler sekmesinden kaldırıldı"
 

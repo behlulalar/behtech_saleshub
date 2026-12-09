@@ -228,3 +228,33 @@ def test_old_hunter_finding_moves_instagram_from_website_on_approve(as_user, db)
     assert as_user(1).post(f"/api/agents/findings/{f.id}/approve", json={}).status_code == 200
     lead = db.query(Lead).filter(Lead.google_place_id == "olympia").one()
     assert lead.instagram == "@olympiaswimm"
+
+
+def test_bulk_approve_continues_past_failures(as_user, db):
+    db.add(Lead(user_id=1, category="berber", isletme_adi="Kılıç Berber", google_place_id="place:dup"))
+    db.commit()
+    ok1 = _candidate(db, key="place:b1")
+    dup = _candidate(db, key="place:dup")  # zaten müşteri listesinde → onaylanamaz
+    ok2 = _followup(db)
+    other = _candidate(db, key="place:other", org=2)  # başka kuruluş
+    c = as_user(1)
+    r = c.post("/api/agents/findings/bulk", json={"action": "approve", "ids": [ok1.id, dup.id, ok2.id, other.id]})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["done"] == [ok1.id, ok2.id]
+    assert {x["id"] for x in out["failed"]} == {dup.id, other.id}
+    assert any("zaten müşteri listesinde" in x["detail"] for x in out["failed"])
+    assert db.get(AgentFinding, dup.id).status == "new"
+    assert db.get(AgentFinding, other.id).status == "new"
+    assert db.query(Lead).filter(Lead.google_place_id == "place:b1").count() == 1
+
+
+def test_bulk_reject_needs_reason_and_limits(as_user, db):
+    a, b = _candidate(db, key="place:r1"), _candidate(db, key="place:r2")
+    c = as_user(1)
+    assert c.post("/api/agents/findings/bulk", json={"action": "reject", "ids": [a.id]}).status_code == 400
+    assert c.post("/api/agents/findings/bulk", json={"action": "sil", "ids": [a.id]}).status_code == 400
+    assert c.post("/api/agents/findings/bulk", json={"action": "reject", "ids": []}).status_code == 422
+    r = c.post("/api/agents/findings/bulk", json={"action": "reject", "ids": [a.id, b.id, a.id], "reason": "ilgisiz"})
+    assert r.json() == {"done": [a.id, b.id], "failed": []}
+    assert db.get(AgentFinding, b.id).decision_reason == "ilgisiz"

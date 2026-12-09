@@ -435,6 +435,12 @@ export const api = {
       body: JSON.stringify({ edits: edits && Object.keys(edits).length ? edits : undefined, note }),
     }),
 
+  bulkDecideFindings: (action: 'approve' | 'reject', ids: number[], reason = '', note = '') =>
+    request<{ done: number[]; failed: { id: number; title: string; detail: string }[] }>('/agents/findings/bulk', {
+      method: 'POST',
+      body: JSON.stringify({ action, ids, reason, note }),
+    }),
+
   removeArchivedFindings: (ids: number[]) =>
     request<{ removed: number }>('/agents/findings/remove-archived', { method: 'POST', body: JSON.stringify({ ids }) }),
 

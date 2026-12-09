@@ -71,6 +71,13 @@ class ApproveIn(BaseModel):
     note: str = Field("", max_length=2000)
 
 
+class BulkIn(BaseModel):
+    action: str
+    ids: list[int] = Field(..., min_length=1, max_length=100)
+    reason: str = ""
+    note: str = Field("", max_length=2000)
+
+
 class RemoveIn(BaseModel):
     ids: list[int] = Field(..., min_length=1, max_length=50)
 
@@ -300,6 +307,11 @@ def approve_finding(finding_id: int, data: ApproveIn, db: Session = Depends(get_
 def reject_finding(finding_id: int, data: RejectIn, db: Session = Depends(get_db), user: User = Depends(require_owner)):
     f = inbox.reject(db, user, get_org_id(user), finding_id, data.reason, data.note)
     return _findings_out(db, [f])[0]
+
+
+@router.post("/findings/bulk")
+def bulk_findings(data: BulkIn, db: Session = Depends(get_db), user: User = Depends(require_owner)):
+    return inbox.bulk_decide(db, user, get_org_id(user), data.action, data.ids, data.reason, data.note)
 
 
 @router.post("/findings/remove-archived")
