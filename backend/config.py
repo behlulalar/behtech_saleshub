@@ -148,6 +148,10 @@ class Settings(BaseSettings):
     groq_timeout_sec: float = 30.0
     # Satış takipçisi taslağı: sırayla denenir. Qwen Groq'ta "önizleme", gpt-oss-120b kalıcı model (yedek).
     agent_draft_models: str = "groq:qwen/qwen3.8-27b,groq:openai/gpt-oss-120b"
+    # Pazar araştırmacısı: yalnızca herkese açık web metni gider (CRM verisi yok), NVIDIA da kullanılabilir.
+    # Çıkarma ilk modelle; doğrulama listeden çıkarandan farklı ilk modelle yapılır (MODEL-HARITASI.md §5, 6. satır).
+    agent_research_models: str = "groq:openai/gpt-oss-120b,nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b"
+    agent_verify_models: str = "groq:qwen/qwen3.8-27b,nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b,groq:openai/gpt-oss-120b"
 
     # Tavily web araması (lead zenginleştirme ajanı) ve sayfa getirme sınırları
     tavily_api_key: str = ""
