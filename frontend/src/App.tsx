@@ -82,6 +82,7 @@ const TasksPage = lazy(() => import('./components/tasks/TasksPage'));
 const RevenuePage = lazy(() => import('./components/RevenuePage'));
 
 import { getPublicRoute, navigateTo, type PublicRoute } from './utils/navigation';
+import { readViewFromHash, writeViewToHash } from './utils/viewHash';
 
 function isAnalyticsView(view: string): view is AnalyticsView {
   return ANALYTICS_VIEWS.includes(view as AnalyticsView);
@@ -122,7 +123,7 @@ function AppInner() {
   const [requests, setRequests] = useState<LeadRequest[]>([]);
   const [requestsLoading, setRequestsLoading] = useState(false);
   const [pendingRequestCount, setPendingRequestCount] = useState(0);
-  const [activeView, setActiveView] = useState('dashboard');
+  const [activeView, setActiveView] = useState(() => (isAuthenticated() ? readViewFromHash() || 'dashboard' : 'dashboard'));
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [dashboardLoading, setDashboardLoading] = useState(false);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
@@ -172,6 +173,11 @@ function AppInner() {
   useEffect(() => {
     setMobileNavOpen(false);
   }, [activeView]);
+
+  // Yenileyince aynı sayfada kalmak için açık sayfa adres çubuğunda tutulur
+  useEffect(() => {
+    if (authenticated) writeViewToHash(activeView);
+  }, [authenticated, activeView]);
 
   useEffect(() => {
     if (!mobileNavOpen) return;
@@ -472,6 +478,18 @@ function AppInner() {
       setActiveView(categories[0].id);
     }
   }, [authenticated, userRole, categories, activeView]);
+
+  // Adreste tanınmayan bir sayfa kalmışsa (silinmiş kategori vb.) ana sayfaya dön
+  useEffect(() => {
+    if (!authenticated || categories.length === 0) return;
+    const known =
+      !activeView
+      || ['dashboard', 'gelir', 'talepler', 'raporlar', 'gorevler'].includes(activeView)
+      || isAnalyticsView(activeView)
+      || isIntelligenceView(activeView)
+      || isCategoryView(activeView, categories);
+    if (!known) setActiveView('dashboard');
+  }, [authenticated, categories, activeView]);
 
   useEffect(() => {
     setLeadsPage(1);

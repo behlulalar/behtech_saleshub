@@ -3,6 +3,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { useTasksChanged } from './taskEvents';
 import { Plus } from '../../ui-icons';
 import { api } from '../../api';
 import { useLocale } from '../../i18n/locale';
@@ -45,6 +46,7 @@ function ListView({ onOpenLead, onChanged }: { onOpenLead?: (leadId: number) => 
     setTasks(null);
     void load();
   }, [load]);
+  useTasksChanged(() => void load());
 
   const changed = () => {
     void load();

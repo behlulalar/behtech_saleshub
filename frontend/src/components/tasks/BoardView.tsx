@@ -5,6 +5,8 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
+import PriorityMark from './PriorityMark';
+import { useTasksChanged } from './taskEvents';
 import { Check, Loader2, Plus, RefreshCw, Store, Trash2, X } from '../../ui-icons';
 import { api } from '../../api';
 import { useLocale } from '../../i18n/locale';
@@ -73,9 +75,10 @@ function Card({
         {task.completed ? <Check size={12} className="mr-1 inline text-emerald-600" /> : null}
         {task.title}
       </p>
-      {due || task.lead_name || task.recurrence !== 'none' || memberName ? (
+      {due || task.lead_name || task.recurrence !== 'none' || memberName || task.priority !== 'orta' ? (
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-surface-800/60">
           {due ? <span className={`font-mono text-[11px] ${late > 0 ? 'text-red-700' : ''}`}>{due}</span> : null}
+          <PriorityMark priority={task.priority} />
           {task.recurrence !== 'none' ? <RefreshCw size={11} aria-label={t.recurrences[task.recurrence]} /> : null}
           {task.lead_name ? (
             task.lead_id && onOpenLead ? (
@@ -297,6 +300,7 @@ export default function BoardView({
     setOpenTaskId(null);
     void load();
   }, [load]);
+  useTasksChanged(() => void load());
 
   if (!board) {
     return <p className="py-6 text-sm text-surface-800/50">{error || '…'}</p>;
