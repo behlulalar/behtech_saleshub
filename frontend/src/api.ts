@@ -435,6 +435,9 @@ export const api = {
       body: JSON.stringify({ edits: edits && Object.keys(edits).length ? edits : undefined, note }),
     }),
 
+  removeArchivedFindings: (ids: number[]) =>
+    request<{ removed: number }>('/agents/findings/remove-archived', { method: 'POST', body: JSON.stringify({ ids }) }),
+
   rejectFinding: (id: number, reason: string, note = '') =>
     request<AgentFindingItem>(`/agents/findings/${id}/reject`, { method: 'POST', body: JSON.stringify({ reason, note }) }),
 

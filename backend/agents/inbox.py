@@ -239,6 +239,33 @@ def reject(db: Session, owner: User, org_id: int, finding_id: int, reason: str, 
     return f
 
 
+ARCHIVE_TYPES = ("market_note",)
+REMOVED_NOTE = "Rakipler sekmesinden kaldırıldı"
+
+
+def remove_from_archive(db: Session, owner: User, org_id: int, finding_ids: list[int]) -> int:
+    """Onaylanmış pazar notlarını arşivden (Rakipler sekmesi) kaldırır: "reddedildi" olur, nedeni not düşülür.
+
+    Silinmez; tekrar anahtarı korunur, aynı not yeniden önerilmez. Fiyat değişirse yeni not gelir.
+    """
+    ids = sorted({int(i) for i in finding_ids})
+    if not ids or len(ids) > 50:
+        raise HTTPException(status_code=400, detail="Kaldırılacak kart seçilmedi")
+    rows = [_finding_or_404(db, org_id, i) for i in ids]
+    for f in rows:
+        if f.type not in ARCHIVE_TYPES or f.status not in ("approved", "edited"):
+            raise HTTPException(status_code=400, detail="Yalnızca onaylanmış pazar notları kaldırılabilir")
+    now = datetime.utcnow()
+    for f in rows:
+        f.status = "rejected"
+        f.decision_reason = "diger"
+        f.decision_note = REMOVED_NOTE
+        f.decided_by = owner.id
+        f.decided_at = now
+    db.commit()
+    return len(rows)
+
+
 def reject_all_from_agent(db: Session, owner: User, org_id: int, agent_key: str, reason: str, note: str = "") -> int:
     if agent_key not in AGENTS:
         raise HTTPException(status_code=404, detail="Ajan bulunamadı")

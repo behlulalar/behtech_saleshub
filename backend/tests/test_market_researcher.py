@@ -253,3 +253,24 @@ def test_fallback_model_logged_and_page_kept(db, fakes, monkeypatch):
     assert db.query(AgentFinding).filter_by(type="market_note").count() == 1
     log = [e["msg"] for e in json.loads(r.log_json)]
     assert any("hata verdi" in m and "Nemotron 3.5 Super ile devam edildi" in m for m in log)
+
+
+def test_remove_approved_note_from_archive(db, fakes):
+    from fastapi import HTTPException
+
+    from agents.inbox import approve, remove_from_archive
+
+    run(db)
+    f = db.query(AgentFinding).filter_by(type="market_note").one()
+    owner = db.get(User, ORG)
+    with pytest.raises(HTTPException):  # onaylanmamış not kaldırılamaz
+        remove_from_archive(db, owner, ORG, [f.id])
+    approve(db, owner, ORG, f.id)
+    assert remove_from_archive(db, owner, ORG, [f.id]) == 1
+    db.refresh(f)
+    assert f.status == "rejected" and f.decision_note == "Rakipler sekmesinden kaldırıldı"
+    # Silinmedi: aynı not bir sonraki çalışmada yeniden önerilmez
+    r2 = run_agent(db, ORG, "market_researcher")
+    assert r2.findings_skipped_duplicate == 1
+    with pytest.raises(HTTPException):  # başka kuruluşun notu
+        remove_from_archive(db, owner, 999, [f.id])

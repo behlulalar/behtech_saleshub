@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api';
-import { ChevronDown, ChevronUp, ExternalLink, Loader2, Store } from '../../ui-icons';
+import { ChevronDown, ChevronUp, ExternalLink, Loader2, Store, Trash2 } from '../../ui-icons';
 import type { AgentFindingItem } from '../../types';
 import { fieldText, safeHttpUrl } from './agentUi';
 
@@ -80,8 +80,30 @@ function SourceList({ f }: { f: AgentFindingItem }) {
   );
 }
 
-function CompetitorCard({ latest, older }: { latest: AgentFindingItem; older: AgentFindingItem[] }) {
+interface CardProps {
+  latest: AgentFindingItem;
+  older: AgentFindingItem[];
+  onRemoved: (ids: number[]) => void;
+}
+
+function CompetitorCard({ latest, older, onRemoved }: CardProps) {
   const [showSources, setShowSources] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState('');
+
+  const remove = async () => {
+    const ids = [latest.id, ...older.map((f) => f.id)];
+    setRemoving(true);
+    setRemoveError('');
+    try {
+      await api.removeArchivedFindings(ids);
+      onRemoved(ids);
+    } catch (e: unknown) {
+      setRemoveError(e instanceof Error ? e.message : 'Kaldırılamadı');
+      setRemoving(false);
+    }
+  };
   const claims = claimsOf(latest);
   const website = safeHttpUrl(fieldText(latest.payload.website));
   const vendor = fieldText(latest.payload.vendor);
@@ -145,19 +167,61 @@ function CompetitorCard({ latest, older }: { latest: AgentFindingItem; older: Ag
             {edited ? 'Düzeltilerek onaylandı' : 'Onaylandı'} · {formatDay(latest.decided_at)}
             {older.length ? ` · ${older.length} önceki kayıt` : ''}
           </span>
-          {latest.evidence.length ? (
+          <span className="flex items-center gap-3">
+            {latest.evidence.length ? (
+              <button
+                type="button"
+                onClick={() => setShowSources((v) => !v)}
+                aria-expanded={showSources}
+                className="inline-flex items-center gap-1 text-surface-800/70 hover:text-surface-900"
+              >
+                Kaynaklar ({latest.evidence.length})
+                {showSources ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              </button>
+            ) : null}
             <button
               type="button"
-              onClick={() => setShowSources((v) => !v)}
-              aria-expanded={showSources}
-              className="inline-flex items-center gap-1 text-surface-800/70 hover:text-surface-900"
+              onClick={() => setConfirming(true)}
+              aria-label="Kartı kaldır"
+              title="Kartı kaldır"
+              className="inline-flex items-center text-surface-800/50 hover:text-rose-700"
             >
-              Kaynaklar ({latest.evidence.length})
-              {showSources ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              <Trash2 size={14} />
             </button>
-          ) : null}
+          </span>
         </div>
         {showSources ? <SourceList f={latest} /> : null}
+        {confirming ? (
+          <div role="alertdialog" aria-label="Kartı kaldır" className="mt-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm">
+            <p className="text-surface-900">
+              Bu kart Rakipler'den kaldırılsın mı?
+              {older.length ? ` ${older.length} önceki kaydıyla birlikte kalkar.` : ''}
+            </p>
+            <p className="mt-0.5 text-xs text-surface-800/65">
+              Ajan aynı bilgiyi yeniden önermez; fiyatı değişirse yeni not olarak gelir.
+            </p>
+            {removeError ? <p className="mt-1 text-xs text-rose-700">{removeError}</p> : null}
+            <div className="mt-2 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirming(false)}
+                disabled={removing}
+                className="rounded-md px-2.5 py-1 text-surface-800/75 hover:bg-white"
+              >
+                Vazgeç
+              </button>
+              <button
+                type="button"
+                onClick={remove}
+                disabled={removing}
+                className="inline-flex items-center gap-1.5 rounded-md bg-rose-700 px-2.5 py-1 font-medium text-white hover:bg-rose-800 disabled:opacity-60"
+              >
+                {removing ? <Loader2 size={13} className="animate-spin" /> : null}
+                Kaldır
+              </button>
+            </div>
+          </div>
+        ) : null}
       </footer>
     </article>
   );
@@ -174,6 +238,7 @@ export default function CompetitorsView() {
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Yüklenemedi'));
   }, []);
 
+  const onRemoved = (ids: number[]) => setNotes((prev) => (prev ?? []).filter((f) => !ids.includes(f.id)));
   const groups = useMemo(() => groupBySite(notes ?? []), [notes]);
   const competitors = groups.filter((g) => fieldText(g.latest.payload.kind) !== 'market_range');
   const market = groups.filter((g) => fieldText(g.latest.payload.kind) === 'market_range');
@@ -206,7 +271,7 @@ export default function CompetitorsView() {
           </div>
           <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
             {competitors.map((g) => (
-              <CompetitorCard key={g.latest.id} latest={g.latest} older={g.older} />
+              <CompetitorCard key={g.latest.id} latest={g.latest} older={g.older} onRemoved={onRemoved} />
             ))}
           </div>
         </section>
@@ -219,7 +284,7 @@ export default function CompetitorsView() {
           </div>
           <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
             {market.map((g) => (
-              <CompetitorCard key={g.latest.id} latest={g.latest} older={g.older} />
+              <CompetitorCard key={g.latest.id} latest={g.latest} older={g.older} onRemoved={onRemoved} />
             ))}
           </div>
         </section>
