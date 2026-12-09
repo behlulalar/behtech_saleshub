@@ -84,9 +84,11 @@ interface CardProps {
   latest: AgentFindingItem;
   older: AgentFindingItem[];
   onRemoved: (ids: number[]) => void;
+  /** Toplu seçim açıkken kartın başında seçim kutusu görünür. */
+  selection?: { checked: boolean; onToggle: () => void };
 }
 
-function CompetitorCard({ latest, older, onRemoved }: CardProps) {
+function CompetitorCard({ latest, older, onRemoved, selection }: CardProps) {
   const [showSources, setShowSources] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -114,7 +116,16 @@ function CompetitorCard({ latest, older, onRemoved }: CardProps) {
   return (
     <article className="flex flex-col rounded-xl border border-surface-200 bg-white p-4">
       <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+        {selection ? (
+          <input
+            type="checkbox"
+            className="mt-1 h-4 w-4 shrink-0 accent-surface-900"
+            checked={selection.checked}
+            onChange={selection.onToggle}
+            aria-label={`${latest.title} seç`}
+          />
+        ) : null}
+        <div className="min-w-0 flex-1">
           <p role="heading" aria-level={3} className="text-base font-semibold text-surface-900">
             {market ? hostOf(latest) : product}
           </p>
@@ -238,10 +249,51 @@ export default function CompetitorsView() {
       .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Yüklenemedi'));
   }, []);
 
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+
   const onRemoved = (ids: number[]) => setNotes((prev) => (prev ?? []).filter((f) => !ids.includes(f.id)));
+  const togglePick = (id: number) =>
+    setPicked((p) => {
+      const next = new Set(p);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const stopSelecting = () => {
+    setSelecting(false);
+    setPicked(new Set());
+    setConfirming(false);
+  };
   const groups = useMemo(() => groupBySite(notes ?? []), [notes]);
   const competitors = groups.filter((g) => fieldText(g.latest.payload.kind) !== 'market_range');
   const market = groups.filter((g) => fieldText(g.latest.payload.kind) === 'market_range');
+
+  const pickedGroups = groups.filter((g) => picked.has(g.latest.id));
+  const removePicked = async () => {
+    const ids = pickedGroups.flatMap((g) => [g.latest.id, ...g.older.map((f) => f.id)]);
+    setBusy(true);
+    try {
+      await api.removeArchivedFindings(ids);
+      onRemoved(ids);
+      stopSelecting();
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Kaldırılamadı');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const card = (g: { latest: AgentFindingItem; older: AgentFindingItem[] }) => (
+    <CompetitorCard
+      key={g.latest.id}
+      latest={g.latest}
+      older={g.older}
+      onRemoved={onRemoved}
+      selection={selecting ? { checked: picked.has(g.latest.id), onToggle: () => togglePick(g.latest.id) } : undefined}
+    />
+  );
 
   if (error) return <p className="py-8 text-sm text-rose-700">{error}</p>;
   if (notes === null) {
@@ -261,8 +313,80 @@ export default function CompetitorsView() {
     );
   }
 
+  const allPicked = picked.size > 0 && picked.size === groups.length;
+
   return (
     <div className="space-y-6">
+      <div className="space-y-2">
+        <div className="flex min-h-[34px] flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+          {selecting ? (
+            <>
+              <label className="inline-flex cursor-pointer items-center gap-2 text-surface-800/75">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-surface-900"
+                  checked={allPicked}
+                  onChange={() => setPicked(allPicked ? new Set() : new Set(groups.map((g) => g.latest.id)))}
+                />
+                {picked.size ? `${picked.size} kart seçili` : 'Tümünü seç'}
+              </label>
+              <div className="ml-auto flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={stopSelecting}
+                  className="rounded-md px-3 py-1.5 text-surface-800/75 hover:bg-surface-100"
+                >
+                  Vazgeç
+                </button>
+                <button
+                  type="button"
+                  disabled={!picked.size}
+                  onClick={() => setConfirming(true)}
+                  className="rounded-md border border-rose-200 bg-white px-3 py-1.5 text-rose-700 hover:border-rose-300 disabled:opacity-50"
+                >
+                  Kaldır ({picked.size})
+                </button>
+              </div>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSelecting(true)}
+              className="ml-auto rounded-md border border-surface-200 bg-white px-3 py-1.5 text-surface-900 hover:border-surface-300"
+            >
+              Seç
+            </button>
+          )}
+        </div>
+        {confirming && picked.size ? (
+          <div role="alertdialog" aria-label="Kartları kaldır" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm">
+            <p className="font-medium text-surface-900">{picked.size} kart Rakipler'den kaldırılsın mı?</p>
+            <p className="mt-0.5 text-xs text-surface-800/65">
+              Önceki kayıtlarıyla birlikte kalkarlar. Notlar silinmez; ajan aynı bilgiyi yeniden önermez, fiyat
+              değişirse yeni not gelir.
+            </p>
+            <div className="mt-2 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirming(false)}
+                disabled={busy}
+                className="rounded-md px-2.5 py-1 text-surface-800/75 hover:bg-white"
+              >
+                Vazgeç
+              </button>
+              <button
+                type="button"
+                onClick={() => void removePicked()}
+                disabled={busy}
+                className="inline-flex items-center gap-1.5 rounded-md bg-rose-700 px-2.5 py-1 font-medium text-white hover:bg-rose-800 disabled:opacity-60"
+              >
+                {busy ? <Loader2 size={13} className="animate-spin" /> : null}
+                Kaldır
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </div>
       {competitors.length ? (
         <section>
           <div className="mb-2 flex items-baseline gap-2 border-b border-surface-200 pb-1.5">
@@ -270,9 +394,7 @@ export default function CompetitorsView() {
             <p className="font-mono text-xs text-surface-800/55">{competitors.length}</p>
           </div>
           <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {competitors.map((g) => (
-              <CompetitorCard key={g.latest.id} latest={g.latest} older={g.older} onRemoved={onRemoved} />
-            ))}
+            {competitors.map(card)}
           </div>
         </section>
       ) : null}
@@ -283,9 +405,7 @@ export default function CompetitorsView() {
             <p className="font-mono text-xs text-surface-800/55">{market.length}</p>
           </div>
           <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {market.map((g) => (
-              <CompetitorCard key={g.latest.id} latest={g.latest} older={g.older} onRemoved={onRemoved} />
-            ))}
+            {market.map(card)}
           </div>
         </section>
       ) : null}
