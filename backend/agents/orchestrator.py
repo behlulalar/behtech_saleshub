@@ -111,6 +111,11 @@ def agent_lock(path: Optional[str] = None) -> Iterator[bool]:
     path = path or settings.agent_lock_path
     fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
     try:
+        # Zamanlayıcı (root) ile uygulama (servis kullanıcısı) aynı kilidi paylaşır: dosyayı oluşturan herkese açar.
+        try:
+            os.fchmod(fd, 0o666)
+        except PermissionError:
+            pass
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -160,8 +165,13 @@ def _record_skip(db: Session, org_id: int, agent_key: str, mode: str, status: st
     return run
 
 
-def run_agent(db: Session, org_id: int, agent_key: str, *, force: bool = False) -> Optional[AgentRun]:
-    """Ajanı bir kez çalıştırır. Mod `off` ise (force değilse) hiçbir şey yapmaz, None döner."""
+def run_agent(
+    db: Session, org_id: int, agent_key: str, *, force: bool = False, options: Optional[dict] = None
+) -> Optional[AgentRun]:
+    """Ajanı bir kez çalıştırır. Mod `off` ise (force değilse) hiçbir şey yapmaz, None döner.
+
+    `options` yalnız bu çalışmanın ayarına eklenir (ör. elle başlatılan tek hedef); kayıtlı ayar değişmez.
+    """
     row = get_settings(db, org_id, agent_key)
     db.commit()
     if row.mode == "off" and not force:
@@ -192,7 +202,7 @@ def run_agent(db: Session, org_id: int, agent_key: str, *, force: bool = False) 
         run = AgentRun(organization_id=org_id, agent_key=agent_key, mode=mode, status="running")
         db.add(run)
         db.commit()
-        ctx = AgentContext(db, run, budgets, load_json(row.config_json, {}))
+        ctx = AgentContext(db, run, budgets, {**load_json(row.config_json, {}), **(options or {})})
         try:
             runner(ctx)
             run.status = "partial" if ctx.partial else "success"

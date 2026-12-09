@@ -78,6 +78,12 @@ class BulkIn(BaseModel):
     note: str = Field("", max_length=2000)
 
 
+class ScanIn(BaseModel):
+    sector: str = Field(..., min_length=1, max_length=80)
+    city: str = Field(..., min_length=1, max_length=60)
+    district: str = Field("", max_length=60)
+
+
 class RemoveIn(BaseModel):
     ids: list[int] = Field(..., min_length=1, max_length=50)
 
@@ -323,3 +329,30 @@ def remove_archived(data: RemoveIn, db: Session = Depends(get_db), user: User = 
 def reject_pending(agent_key: str, data: RejectIn, db: Session = Depends(get_db), user: User = Depends(require_owner)):
     count = inbox.reject_all_from_agent(db, user, get_org_id(user), agent_key, data.reason, data.note)
     return {"rejected": count}
+
+
+@router.post("/lead_hunter/scan")
+def scan_segment_now(data: ScanIn, db: Session = Depends(get_db), user: User = Depends(require_owner)):
+    """Sahibin seçtiği tek hedefi hemen tarar; sonuç gelen kutusuna düşer. Mod kapalıysa da çalışır (gölge gibi)."""
+    from agents.lead_hunter import clean_segment, scan_block_reason, segment_key
+    from agents.orchestrator import run_agent
+
+    org_id = get_org_id(user)
+    config = load_json(get_settings(db, org_id, "lead_hunter").config_json, {})
+    wanted = segment_key({"sector": data.sector, "city": data.city, "district": data.district})
+    seg = None
+    for raw in config.get("segments") or []:
+        try:
+            cand = clean_segment(raw)
+        except ValueError:
+            continue
+        if segment_key(cand) == wanted:
+            seg = cand
+            break
+    if seg is None:
+        raise HTTPException(status_code=404, detail="Hedef bulunamadı; önce hedefleri kaydedin")
+    reason = scan_block_reason(db, org_id, seg)
+    if reason:
+        raise HTTPException(status_code=409, detail=reason)
+    run = run_agent(db, org_id, "lead_hunter", force=True, options={"only_segment": wanted})
+    return _run_out(run, with_log=True)
