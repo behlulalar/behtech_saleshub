@@ -546,5 +546,6 @@ Her adım ayrı PR; her PR'da ana belgedeki değişiklik günlüğü güncelleni
 | 6 | Sabah özeti bölümü ✅ (2026-12-08) | Ajan özeti + bütçe durumu | E-posta önizlemesi (yalnızca sahibe) |
 | 7 | 2 hafta gözlem | Onay oranı, yanlış oranı, maliyet | Ana belgeye ölçümler → açık moda geçiş kararı |
 | 8 | Satış takipçisi (gölge mod) ✅ kod (2026-12-08) | §11.2: CRM'den seçim kuralları, model taslağı + kod denetimi, şablona düşme, lead başına tek kart (görev + gönderilmedi notu) | Sahte modelle testler; canlıda gölge mod |
+| 9 | Pazar araştırmacısı 3a (gölge mod) ✅ kod (2026-12-09) | §11.3a fiyat ve rakip taraması; yalnızca yüzme / spor kulübü (sahip kararı); Tavily çalışma başına ≤40, ayda 170; dört adımlı boru hattı (§11.1) | Sahte arama/sayfa/modelle testler; canlıda gölge mod |
 
 Sonra kademe 2 (satış takipçisi) için bu belgenin §11 kısmı ayrıntılandırılır ve aynı döngü tekrarlanır.
