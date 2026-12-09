@@ -32,11 +32,13 @@ AGENTS: dict[str, dict] = {
     },
     "market_researcher": {
         "label": "Pazar araştırmacısı",
-        "description": "Rakipleri, fiyatları ve boşta kalan sektörleri araştırır; kaynaklı not çıkarır.",
+        "description": "Rakiplerin ürünlerini ve fiyatlarını araştırır; kaynaklı not çıkarır.",
         "schedule": "0 5 * * 0",
-        "config": {},
-        "daily_budget": {"places": 0, "tavily": 10, "model_calls": 80},
-        "monthly_budget": {"tavily": 200},
+        "config": {"sector": "Yüzme / spor kulübü"},
+        # Haftalık ajan: günlük sınır aylık hakkın güne bölünmesiyle değil, çalışma başına uygulanır (sahip: ~40/hafta)
+        "daily_budget": {"places": 0, "tavily": 40, "model_calls": 40},
+        "monthly_budget": {"tavily": 170},
+        "budget_per_run": True,
     },
     "marketing_drafter": {
         "label": "Pazarlama taslakçısı",

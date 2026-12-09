@@ -85,7 +85,9 @@ def daily_budget(db: Session, org_id: int, agent_key: str, today: Optional[date]
         if res in monthly and limit > 0:
             used_before_today = _sum_spent(runs_month, res) - _sum_spent(runs_today, res)
             month_left = max(0, int(monthly[res]) - used_before_today)
-            limit = min(limit, math.ceil(month_left / days_left))
+            # Haftalık ajanlar ayın kalanını güne bölmez; yalnızca aylık kalanla sınırlanır
+            per_run = (AGENTS.get(agent_key) or {}).get("budget_per_run")
+            limit = min(limit, month_left if per_run else math.ceil(month_left / days_left))
         out[res] = ResourceBudget(limit=limit, used_today=_sum_spent(runs_today, res))
     return out
 
