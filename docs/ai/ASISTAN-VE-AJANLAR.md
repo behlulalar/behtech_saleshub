@@ -4,7 +4,7 @@
 > aynı PR içinde buraya işlenir. Özellikle "neyi değiştirdik → ne kazandık / ne kaybettik" bilgisi
 > [Değişiklik günlüğü](#7-değişiklik-günlüğü-ve-etkisi) bölümünde ölçümüyle birlikte tutulur.
 >
-> Son güncelleme: 2026-12-08
+> Son güncelleme: 2026-12-10
 
 ## İçindekiler
 
@@ -248,6 +248,7 @@ venv/bin/python -m ai.eval.run_assistant_eval \
 | 2026-12-09 | Toplu işlemler (sahip isteği): gelen kutusunda her öneri satırında seçim kutusu ve "Tümünü seç"; seçilenler toplu onaylanır ya da nedeniyle reddedilir (onay kutusu, onayda türe göre ne olacağı yazar). Biri olmazsa (ör. aday zaten müşteri listesinde) diğerleri sürer, olmayanlar nedeniyle listelenir ve listede kalır. Eski "Bu sekmedekilerin hepsini reddet" bağlantısı bunun yerine geçti. Rakipler'de "Seç" ile kartlar toplu kaldırılır. Uç: `POST /agents/findings/bulk` (en fazla 100) | Testler; yerelde ekranda denendi |
 | 2026-12-09 | Müşteri avcısı "Şimdi tara" (sahip isteği): kayıtlı her hedefin yanında düğme; sıraya bakmadan yalnız o hedefi hemen tarar, adaylar gelen kutusuna düşer, sonuç satırın altında yazar. Mod kapalıysa da gölge gibi çalışır; günlük Places hakkından düşer (en fazla 5 sorgu). Son 24 saatte taranmış hedef yeniden taranmaz (aynı işletmeler gelir). Başka ajan çalışıyorsa "birazdan tekrar deneyin" der. Uç: `POST /agents/lead_hunter/scan`; ajan kilidi artık zamanlayıcı ve uygulama arasında paylaşılır (yalnız servis grubuna açık, 660) | Testler; yerelde taklit Places ile ekranda denendi |
 | 2026-12-10 | "Şimdi tara" canlıda hata veriyordu: uygulama servisi yalnız kendi klasörüne yazabiliyor (`/tmp` salt okunur), kilit `/tmp`teydi. Ajan kilidi `backend/.agents.lock`a taşındı (zamanlayıcı da aynısını kullanır); kilit açılamazsa sahip anlaşılır mesaj görür | Testler; canlıda servis içinden denendi |
+| 2026-12-10 | **Pazarlama taslakçısı** (kademe 3b) yazıldı: haftalık (Pazartesi 06:00), sektör başına dört tür taslak (ilk tanıtım, aracıya rica, Instagram gönderisi, kampanya fikri), haftada en fazla 5. Girdi: katalog (ürünü olmayan sektör atlanır), müşteri sayısı ve şehirleri (ad yok), onaylı pazar notlarının yalnızca özellik/hedef satırları (rakip adı ve fiyatı yok). Model Groq (`agent_draft_models`); kod denetimi: sayı, ad, rakip adı, "sen" dili, indirim/ücretsiz/bağlantı. Onayda sahibe tarihsiz görev açılır | Sahte modelle testler; canlıda henüz çalışmadı (kapalı) |
 
 ## 8. Model karşılaştırmaları
 
@@ -396,7 +397,7 @@ mevcut 08:00 e-postasına eklenir.
 | 1 | Müşteri avcısı | Hedef sektör/şehirde aday işletme bulur → "önerilen lead" olarak onaya sunar | Sırada |
 | 2 | Satış takipçisi | Takip zamanı gelenler (önce fiyat aşamasında kalanlar), bekleyen teklifler, mesaj taslakları | Ayrıntılandı |
 | 3 | Pazar araştırmacısı | Fiyat/rakip taraması, sektör boşluğu, satış kanalı ve aracı bulucu; haftalık kaynaklı rapor | Ayrıntılandı |
-| 3b | Pazarlama taslakçısı | Onaylı pazar notlarından kanal mesajı, tanıtım metni, kampanya fikri | Ayrıntılandı |
+| 3b | Pazarlama taslakçısı | Onaylı pazar notlarından kanal mesajı, tanıtım metni, kampanya fikri | Kod yazıldı (kapalı) |
 | 4 | Gönderim | Onaylı taslakları WhatsApp/e-posta ile gönderir | En son |
 
 ### Yurtdışı (Upwork)

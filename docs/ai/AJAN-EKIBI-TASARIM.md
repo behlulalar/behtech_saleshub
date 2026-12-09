@@ -475,6 +475,25 @@ Haftalık çalışır (Pazar 05:00). Hedef sektörler sahip listesinden gelir (�
 - **Çıktı:** `message_draft` (kanal hedefli); haftada en fazla 5.
 - **Ölçüt:** onay oranı, düzeltme oranı; gönderilen taslaklardan gelen lead sayısı (lead kaynağı alanından).
 
+Sahip kararları ve uygulama (2026-12-10, `agents/marketing_drafter.py`):
+- **Dört tür:** ilk tanıtım mesajı (WhatsApp), aracıya rica mesajı (WhatsApp; aracı sektörden: spor → antrenör ve
+  öğretmenler, berber/güzellik → esnaf odaları ve tedarikçiler), Instagram gönderisi, kampanya fikri (Kime / Kanal /
+  Mesaj, gönderilecek metin değil).
+- **Sektör** = duraklatılmamış CRM kategorisi; **katalogda ürünü yoksa atlanır** (ne sattığımızı uyduramayız).
+  Kategorisiz ürün her sektöre sayılır.
+- **Müşteriler yalnızca sayıyla** ve şehirle geçer; işletme adı modele hiç gitmez.
+- **Rakip notları:** yalnızca "özellik" ve "kime satıyor" satırları "sektörün ihtiyaçları" olarak verilir; rakip adı,
+  alan adı ve fiyatı metinde geçerse taslak atılır. Model bu ihtiyaçları ürünümüzde varmış gibi yazmamalı (talimatta;
+  kodla tam denetlenemez, sahip onayında bakılır).
+- **Sıra:** tür önce, sektör sonra (ilk haftalar her sektöre tanıtım mesajı). Aynı sektör + tür + bilgiler bir kez
+  önerilir; yeni müşteri, yeni onaylı not ya da fiyat değişince yeniden önerilir.
+- **Model:** müşteri sayısı CRM verisi olduğu için Groq (`agent_draft_models`). Şablon yok: denetimden geçmeyen
+  taslak atılır, günlüğe neden yazılır.
+- **Denetim (kod):** her sayı ve cümle ortasındaki her büyük harfli ad bizim bilgilerimizde (katalog, sektör,
+  müşteri şehirleri) geçmeli; "sen" dili, Bey/Hanım, indirim/ücretsiz/hediye/komisyon/referans, bağlantı, @, #, %
+  yasak; "kampanya" yalnızca fikir türünde. Selamlama ve imzayı kod yazar.
+- **Onay:** sahibe tarihsiz görev açılır ("Pazarlama taslağı: …", metin açıklamada, "Gönderilmedi"); hiçbir şey gönderilmez.
+
 ### 11.5 Kademe 4 — Gönderim
 
 - Onaylı taslakları WhatsApp/e-posta ile gönderir; model kullanmaz.
@@ -547,5 +566,6 @@ Her adım ayrı PR; her PR'da ana belgedeki değişiklik günlüğü güncelleni
 | 7 | 2 hafta gözlem | Onay oranı, yanlış oranı, maliyet | Ana belgeye ölçümler → açık moda geçiş kararı |
 | 8 | Satış takipçisi (gölge mod) ✅ kod (2026-12-08) | §11.2: CRM'den seçim kuralları, model taslağı + kod denetimi, şablona düşme, lead başına tek kart (görev + gönderilmedi notu) | Sahte modelle testler; canlıda gölge mod |
 | 9 | Pazar araştırmacısı 3a (gölge mod) ✅ kod (2026-12-09) | §11.3a fiyat ve rakip taraması; yalnızca yüzme / spor kulübü (sahip kararı); Tavily çalışma başına ≤40, ayda 170; dört adımlı boru hattı (§11.1) | Sahte arama/sayfa/modelle testler; canlıda gölge mod |
+| 10 | Pazarlama taslakçısı ✅ kod (2026-12-10) | §11.4: dört tür taslak, katalog + müşteri sayısı + onaylı notlar, Groq, kod denetimi, onayda sahibe görev | Sahte modelle testler; canlıda kapalı, gölge modda denenecek |
 
 Sonra kademe 2 (satış takipçisi) için bu belgenin §11 kısmı ayrıntılandırılır ve aynı döngü tekrarlanır.
