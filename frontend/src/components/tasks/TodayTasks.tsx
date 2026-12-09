@@ -3,6 +3,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { useTasksChanged } from './taskEvents';
 import { ArrowRight } from '../../ui-icons';
 import { api } from '../../api';
 import { useLocale } from '../../i18n/locale';
@@ -40,6 +41,7 @@ export default function TodayTasks({
   useEffect(() => {
     void load();
   }, [load]);
+  useTasksChanged(() => void load());
 
   const changed = () => {
     void load();

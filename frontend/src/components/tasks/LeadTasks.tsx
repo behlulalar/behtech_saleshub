@@ -8,6 +8,7 @@ import { useLocale } from '../../i18n/locale';
 import type { TaskItem } from '../../types';
 import TaskQuickAdd from './TaskQuickAdd';
 import TaskRow from './TaskRow';
+import { notifyTasksChanged } from './taskEvents';
 
 export default function LeadTasks({ leadId, readOnly = false }: { leadId: number; readOnly?: boolean }) {
   const { app } = useLocale();
@@ -31,12 +32,12 @@ export default function LeadTasks({ leadId, readOnly = false }: { leadId: number
 
   return (
     <div className="space-y-4" data-testid="lead-tasks">
-      {!readOnly ? <TaskQuickAdd leadId={leadId} defaultDue="none" onCreated={() => void load()} /> : null}
+      {!readOnly ? <TaskQuickAdd leadId={leadId} defaultDue="none" onCreated={() => { void load(); notifyTasksChanged(); }} /> : null}
       {tasks && tasks.length === 0 ? <p className="text-sm text-surface-800/60">{t.emptyLead}</p> : null}
       {open.length > 0 ? (
         <ul>
           {open.map((task) => (
-            <TaskRow key={task.id} task={task} onChanged={() => void load()} hideLead />
+            <TaskRow key={task.id} task={task} onChanged={() => { void load(); notifyTasksChanged(); }} hideLead />
           ))}
         </ul>
       ) : null}
@@ -45,7 +46,7 @@ export default function LeadTasks({ leadId, readOnly = false }: { leadId: number
           <h4 className="eyebrow mb-1">{t.done}</h4>
           <ul>
             {done.map((task) => (
-              <TaskRow key={task.id} task={task} onChanged={() => void load()} hideLead />
+              <TaskRow key={task.id} task={task} onChanged={() => { void load(); notifyTasksChanged(); }} hideLead />
             ))}
           </ul>
         </div>

@@ -5,6 +5,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
+import { useTasksChanged } from './taskEvents';
 import { Check, Loader2, Plus, RefreshCw, Store, Trash2, X } from '../../ui-icons';
 import { api } from '../../api';
 import { useLocale } from '../../i18n/locale';
@@ -297,6 +298,7 @@ export default function BoardView({
     setOpenTaskId(null);
     void load();
   }, [load]);
+  useTasksChanged(() => void load());
 
   if (!board) {
     return <p className="py-6 text-sm text-surface-800/50">{error || '…'}</p>;
