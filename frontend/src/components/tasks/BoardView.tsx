@@ -5,7 +5,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
-import { Check, Loader2, Plus, RefreshCw, Trash2, X } from '../../ui-icons';
+import { Check, Loader2, Plus, RefreshCw, Store, Trash2, X } from '../../ui-icons';
 import { api } from '../../api';
 import { useLocale } from '../../i18n/locale';
 import type { BoardColumnItem, BoardDetail, TaskItem } from '../../types';
@@ -26,6 +26,7 @@ function Card({
   task,
   memberName,
   onOpen,
+  onOpenLead,
   onDragStart,
   onDragEnd,
   dragging,
@@ -33,7 +34,8 @@ function Card({
   task: TaskItem;
   memberName?: string;
   onOpen: () => void;
-  onDragStart: (e: DragEvent<HTMLButtonElement>) => void;
+  onOpenLead?: (leadId: number) => void;
+  onDragStart: (e: DragEvent<HTMLDivElement>) => void;
   onDragEnd: () => void;
   dragging: boolean;
 }) {
@@ -49,12 +51,19 @@ function Card({
         : shortDate(task.due_date, locale)
     : null;
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       draggable
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
       data-card-id={task.id}
       className={`board-card block w-full rounded-lg border bg-white p-3 text-left shadow-[0_1px_0_rgba(0,0,0,0.04)] transition hover:border-surface-400 dark:bg-surface-100 ${
         task.priority === 'yuksek' ? 'border-l-2 border-l-red-500 border-surface-200' : 'border-surface-200'
@@ -68,7 +77,25 @@ function Card({
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-surface-800/60">
           {due ? <span className={`font-mono text-[11px] ${late > 0 ? 'text-red-700' : ''}`}>{due}</span> : null}
           {task.recurrence !== 'none' ? <RefreshCw size={11} aria-label={t.recurrences[task.recurrence]} /> : null}
-          {task.lead_name ? <span className="truncate">{task.lead_name}</span> : null}
+          {task.lead_name ? (
+            task.lead_id && onOpenLead ? (
+              <button
+                type="button"
+                draggable={false}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenLead(task.lead_id!);
+                }}
+                title="Müşteri kartını aç"
+                className="inline-flex min-w-0 items-center gap-1 text-brand-700 underline-offset-2 hover:underline"
+              >
+                <Store size={11} className="shrink-0" />
+                <span className="truncate">{task.lead_name}</span>
+              </button>
+            ) : (
+              <span className="truncate">{task.lead_name}</span>
+            )
+          ) : null}
           {memberName ? (
             <span
               className="ml-auto flex h-5 w-5 items-center justify-center rounded-full bg-surface-900 text-[9px] font-semibold text-white dark:bg-surface-800 dark:text-surface-50"
@@ -79,7 +106,7 @@ function Card({
           ) : null}
         </div>
       ) : null}
-    </button>
+    </div>
   );
 }
 
@@ -429,6 +456,7 @@ export default function BoardView({
                       memberName={board.kind === 'team' ? memberName(task.assignee_user_id) : undefined}
                       dragging={dragId === task.id}
                       onOpen={() => setOpenTaskId(task.id)}
+                      onOpenLead={onOpenLead}
                       onDragStart={(e) => {
                         e.dataTransfer.effectAllowed = 'move';
                         e.dataTransfer.setData('text/plain', String(task.id));
