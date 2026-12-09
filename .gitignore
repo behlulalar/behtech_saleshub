@@ -26,3 +26,6 @@ backend/uploads/
 deploy/backups/
 *.sql
 *.sql.gz
+
+# Ajan kilidi (zamanlayıcı ve uygulama paylaşır)
+backend/.agents.lock

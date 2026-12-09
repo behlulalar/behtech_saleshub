@@ -266,3 +266,30 @@ def test_scan_now_endpoint(db, monkeypatch):
     finally:
         app.dependency_overrides.pop(get_db, None)
         app.dependency_overrides.pop(verify_token, None)
+
+
+def test_scan_now_reports_lock_problem(db, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from auth import verify_token
+    from database import get_db
+    from main import app
+
+    _configure(db, [SEG])
+    monkeypatch.setattr(settings, "agent_lock_path", "/proc/yazilamaz/agents.lock")
+    app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[verify_token] = lambda: db.get(User, ORG)
+    try:
+        r = TestClient(app).post("/api/agents/lead_hunter/scan", json={k: SEG[k] for k in ("sector", "city", "district")})
+        assert r.status_code == 503 and "kilidi" in r.json()["detail"]
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        app.dependency_overrides.pop(verify_token, None)
+
+
+def test_default_lock_lives_in_app_folder():
+    from pathlib import Path
+
+    import config
+
+    assert Path(config.Settings().agent_lock_path).parent == Path(config.__file__).resolve().parent

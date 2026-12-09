@@ -14,6 +14,8 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Any, Literal, Optional
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func
@@ -29,6 +31,8 @@ from app_timezone import local_now
 from config import settings
 from database import AgentFinding, AgentRun, FindingEvidence, User, get_db
 from roles import get_org_id, require_owner
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -354,5 +358,9 @@ def scan_segment_now(data: ScanIn, db: Session = Depends(get_db), user: User = D
     reason = scan_block_reason(db, org_id, seg)
     if reason:
         raise HTTPException(status_code=409, detail=reason)
-    run = run_agent(db, org_id, "lead_hunter", force=True, options={"only_segment": wanted})
+    try:
+        run = run_agent(db, org_id, "lead_hunter", force=True, options={"only_segment": wanted})
+    except OSError:
+        logger.exception("agent lock unavailable")
+        raise HTTPException(status_code=503, detail="Ajan kilidi açılamadı; tarama başlatılamadı. Lütfen bize bildirin.") from None
     return _run_out(run, with_log=True)

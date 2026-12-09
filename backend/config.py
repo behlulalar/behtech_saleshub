@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 WEAK_SECRET_KEYS = frozenset({
@@ -91,7 +93,8 @@ class Settings(BaseSettings):
     ai_monthly_token_quota: int = 400_000
     # Ajan ekibinin ayrı aylık jeton havuzu (sahip kararı 2026-12-08): biterse yalnızca ajanlar durur.
     agent_monthly_token_quota: int = 300_000
-    agent_lock_path: str = "/tmp/behtech-agents.lock"
+    # Uygulama klasöründe: servis yalnız bu klasöre yazabilir (systemd ProtectSystem=strict), zamanlayıcı da burayı kullanır
+    agent_lock_path: str = str(Path(__file__).resolve().parent / ".agents.lock")
     # Kilit bu grupla paylaşılır (servis kullanıcısının grubu); elle başlatılan tarama da kilidi alabilsin
     agent_lock_group: str = "behtech"
     ai_max_output_tokens: int = 600
