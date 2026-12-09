@@ -232,3 +232,7 @@ def test_price_without_amount_dropped():
         [{"tur": "fiyat", "iddia": "Fiyat projeye özel", "alinti": "Fiyat: Projeye özel"}], "Fiyat: Projeye özel →"
     )
     assert kept == [] and "tutarsız fiyat" in dropped[0]
+
+
+def test_prompt_excludes_clubs_own_pages():
+    assert "yazılımın müşterisidir" in mr.EXTRACT_SYSTEM and '"diger"' in mr.EXTRACT_SYSTEM
