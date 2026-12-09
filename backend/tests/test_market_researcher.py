@@ -236,3 +236,20 @@ def test_price_without_amount_dropped():
 
 def test_prompt_excludes_clubs_own_pages():
     assert "yazılımın müşterisidir" in mr.EXTRACT_SYSTEM and '"diger"' in mr.EXTRACT_SYSTEM
+
+
+def test_fallback_model_logged_and_page_kept(db, fakes, monkeypatch):
+    monkeypatch.setattr(settings, "nvidia_api_key", "test")
+
+    def call(choice, *, system, user, max_tokens):
+        if system is mr.VERIFY_SYSTEM:
+            return json.dumps(["evet"] * user.count("İddia:")), 50
+        if choice.model == "openai/gpt-oss-120b":
+            raise RuntimeError("rate limit")
+        return json.dumps(EXTRACT), 400
+
+    monkeypatch.setattr(agent_llm, "call", call)
+    r = run(db)
+    assert db.query(AgentFinding).filter_by(type="market_note").count() == 1
+    log = [e["msg"] for e in json.loads(r.log_json)]
+    assert any("hata verdi" in m and "Nemotron 3.5 Super ile devam edildi" in m for m in log)

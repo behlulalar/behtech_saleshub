@@ -226,8 +226,8 @@ def _call(ctx: AgentContext, models: str, *, system: str, user: str, max_tokens:
                                                      max_tokens=max_tokens)
     ctx.spend("model_calls", 1 + len(notes))
     ctx.spend("tokens", tokens)
-    for n in notes:
-        ctx.log(n)
+    for n in notes:  # ilk model olmadı ama yedek cevap verdi: iş kaybolmadı
+        ctx.log(f"{n}; {choice.label} ile devam edildi")
     return text, choice
 
 
