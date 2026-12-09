@@ -27,7 +27,7 @@ export default function TaskQuickAdd({
   const [title, setTitle] = useState('');
   const [due, setDue] = useState<DueChoice>(defaultDue);
   const [picked, setPicked] = useState(localISO());
-  const [priority, setPriority] = useState<TaskPriority>('orta');
+  const [priority, setPriority] = useState<TaskPriority | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -39,9 +39,9 @@ export default function TaskQuickAdd({
     setBusy(true);
     setErr('');
     try {
-      const task = await api.createTask({ title: clean, due_date: dueDate, priority, ...(leadId ? { lead_id: leadId } : {}) });
+      const task = await api.createTask({ title: clean, due_date: dueDate, ...(priority ? { priority } : {}), ...(leadId ? { lead_id: leadId } : {}) });
       setTitle('');
-      setPriority('orta');
+      setPriority(null);
       onCreated(task);
     } catch {
       setErr(t.failed);
@@ -107,7 +107,7 @@ export default function TaskQuickAdd({
           <button
             key={p}
             type="button"
-            onClick={() => setPriority(p)}
+            onClick={() => setPriority(priority === p ? null : p)}
             aria-pressed={priority === p}
             title={t.priority}
             className={`rounded-full border px-2.5 py-0.5 text-xs transition ${
