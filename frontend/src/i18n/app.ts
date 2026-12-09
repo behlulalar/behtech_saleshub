@@ -843,6 +843,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'intel-ai-usage': 'Yapay zekâ bağlantısı',
         'intel-agent': 'Araştırmacı',
         'intel-agents': 'Ajanlar',
+        'intel-competitors': 'Rakipler',
       },
     },
     header: {
@@ -974,6 +975,10 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'intel-agents': {
           title: 'Asistan',
           description: 'Ajanların bulduğu öneriler: kaynağına bak, onayla, düzelt ya da reddet',
+        },
+        'intel-competitors': {
+          title: 'Asistan',
+          description: 'Onayladığınız rakip ve fiyat notları',
         },
       },
     },
@@ -1759,6 +1764,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'intel-ai-usage': 'AI connection',
         'intel-agent': 'Agent',
         'intel-agents': 'Agents',
+        'intel-competitors': 'Competitors',
       },
     },
     header: {
@@ -1890,6 +1896,10 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'intel-agents': {
           title: 'Assistant',
           description: 'What the agents found: check the source, approve, edit or reject',
+        },
+        'intel-competitors': {
+          title: 'Assistant',
+          description: 'Competitor and price notes you approved',
         },
       },
     },

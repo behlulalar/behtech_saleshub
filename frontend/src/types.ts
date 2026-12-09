@@ -1062,13 +1062,15 @@ export type IntelligenceView =
   | 'intel-assistant'
   | 'intel-ai-usage'
   | 'intel-agent'
-  | 'intel-agents';
+  | 'intel-agents'
+  | 'intel-competitors';
 
 export const INTELLIGENCE_VIEWS: IntelligenceView[] = [
   'intel-assistant',
   'intel-ai-usage',
   'intel-agent',
   'intel-agents',
+  'intel-competitors',
 ];
 
 export interface DashboardData {
