@@ -177,6 +177,42 @@ def test_correct_feedback_keeps_signal_and_shows_in_lead_signals(db):
     assert shown[0]["feedback"] == "correct"
 
 
+def test_correct_feedback_fills_empty_lead_field(db):
+    lead = add_lead(db)
+    ig = add_signal(db, lead, "@sultan.berber")
+    assert er.get_lead_signals(lead.id, db=db, user=USER)["signals"][0]["lead_status"] == "empty"
+    out = er.post_signal_feedback(ig.id, er.FeedbackRequest(verdict="correct"), db=db, user=USER)
+    assert out["applied_field"] == "instagram"
+    db.refresh(lead)
+    assert lead.instagram == "sultan.berber"
+    shown = er.get_lead_signals(lead.id, db=db, user=USER)["signals"][0]
+    assert (shown["lead_field"], shown["lead_status"], shown["feedback"]) == ("instagram", "same", "correct")
+
+
+def test_correct_feedback_marks_same_value_and_keeps_different_one(db):
+    lead = add_lead(db)  # kayıtta 0532 111 22 33
+    same = add_signal(db, lead, "905321112233", "verified", "phone")
+    other = add_signal(db, lead, "05449998877", "verified", "whatsapp")
+    nolink = add_signal(db, lead, "bağlantı", "verified", "whatsapp")
+    site = add_signal(db, lead, "https://sultan.example", "verified", "website")
+    status = {s["id"]: s["lead_status"] for s in er.get_lead_signals(lead.id, db=db, user=USER)["signals"]}
+    assert status == {same.id: "same", other.id: "different", nolink.id: None, site.id: None}
+    out = er.post_signal_feedback(other.id, er.FeedbackRequest(verdict="correct"), db=db, user=USER)
+    db.refresh(lead)
+    assert out["applied_field"] is None and lead.whatsapp == "0532 111 22 33"
+    out = er.post_signal_feedback(other.id, er.FeedbackRequest(verdict="correct", replace=True), db=db, user=USER)
+    db.refresh(lead)
+    assert out["applied_field"] == "whatsapp" and lead.whatsapp == "05449998877"
+
+
+def test_wrong_feedback_never_touches_lead(db):
+    lead = add_lead(db)
+    ig = add_signal(db, lead, "@baska")
+    er.post_signal_feedback(ig.id, er.FeedbackRequest(verdict="wrong"), db=db, user=USER)
+    db.refresh(lead)
+    assert lead.instagram in ("", None)
+
+
 def test_feedback_rejects_not_found_unknown_and_other_org(db):
     lead = add_lead(db)
     nf = add_signal(db, lead, "tespit edilmedi", "not_found", "website")
