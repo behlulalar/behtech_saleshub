@@ -1,5 +1,5 @@
 import type { EnrichPreview, AiProvidersResponse, ActionProposalItem, Activity, ActivityFormData, AiActionExecuteResponse, AiActionItem, AiActionListResponse, AiChatRequest, AiChatResponse, AiRunCreateRequest, AiRunCreateResponse, AiRunDetail, AiRunListResponse, AiStatusResponse, AssistantConversation, AssistantConversationDetailResponse, AssistantFeedbackResponse, AssistantConversationListResponse, CompanyProfile, CustomMessageTemplate, AnalyticsData, Category, CategoryFormData, DashboardData, DeleteAccountData, DailyContactAnalytics, DiagnosisHistoryInterpretRequest, DiagnosisHistoryInterpretResponse, DiagnosisHistoryResponse, DiagnosisInterpretRequest, DiagnosisInterpretResponse, DiagnosisListResponse, DiagnosisSyncResponse, Employee, EmployeeFormData, FunnelData, Lead, LeadAttachment, LeadBulkUpdateData, LeadDiscoveryImportResult, LeadDiscoveryRequestResult, LeadDiscoveryResponse, LeadFormData, LeadImportBatch, LeadImportResult, LeadRequest, LeadRequestFormData, EnrichResultItem, EnrichRunRequest, EnrichRunResponse, EnrichStatus, LeadSignalsResponse,
-  SignalFeedbackSummary, BoardColumnItem, BoardDetail, BoardSummary, TaskCreateData, TaskItem, TasksTodayResponse, TaskUpdateData, MessageActivityMeta, MessageVariantStats, NvidiaTestResult, NvidiaUsage, PaginatedLeads, PlacesUsage, PrioritiesResponse, ReportData, ReportPeriod, RevenueData, Stats, SuggestMessageRequest, SuggestMessageResponse, SummarizeLeadRequest, SummarizeLeadResponse, Product, ProductInput, LeadOffer, LeadOfferInput, AgentFindingItem, AgentInfo, AgentKey, AgentRunItem, AgentSettingsPatch, AgentsOverview, Tag, TagFormData, UpdateProfileData, UserProfile } from './types';
+  SignalFeedbackSummary, BoardColumnItem, BoardDetail, BoardSummary, TaskCreateData, TaskItem, TasksTodayResponse, TaskUpdateData, MessageActivityMeta, MessageVariantStats, NvidiaTestResult, NvidiaUsage, PaginatedLeads, PlacesUsage, PrioritiesResponse, ReportData, ReportPeriod, RevenueData, Stats, SuggestMessageRequest, SuggestMessageResponse, SummarizeLeadRequest, SummarizeLeadResponse, Product, ProductInput, LeadOffer, LeadOfferInput, AgentAlert, AgentFindingItem, AgentInfo, AgentKey, AgentRunItem, AgentSettingsPatch, AgentsOverview, Tag, TagFormData, UpdateProfileData, UserProfile } from './types';
 import { clearSessionExpired, getToken, isRememberMe, setIdleTimeoutMinutes, setRememberPreference, setToken } from './auth';
 
 const API_BASE = '/api';
@@ -423,6 +423,8 @@ export const api = {
 
   scanHunterTarget: (target: { sector: string; city: string; district: string }) =>
     request<AgentRunItem>('/agents/lead_hunter/scan', { method: 'POST', body: JSON.stringify(target) }),
+
+  getAgentAlerts: () => request<{ alerts: AgentAlert[] }>('/agents/alerts'),
 
   getAgentRuns: (agentKey?: AgentKey, limit = 20) =>
     request<AgentRunItem[]>(`/agents/runs?limit=${limit}${agentKey ? `&agent_key=${agentKey}` : ''}`),

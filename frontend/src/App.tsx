@@ -1020,6 +1020,7 @@ function AppInner() {
               onAddTask={handleAddTask}
               onSeeAllTasks={goToTasks}
               userName={userProfile?.display_name || username}
+              onOpenAgents={isOwner ? () => setActiveView('intel-agents') : undefined}
             />
             </div>
           ) : isTasks ? (

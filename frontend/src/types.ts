@@ -1685,6 +1685,16 @@ export type AgentResource = 'places' | 'tavily' | 'model_calls';
 export type FindingStatus = 'new' | 'approved' | 'edited' | 'rejected' | 'expired';
 export type FindingType = 'lead_candidate' | 'followup_task' | 'market_note' | 'message_draft' | 'segment_suggestion';
 
+export interface AgentAlert {
+  agent_key: AgentKey;
+  label: string;
+  level: 'error' | 'warning' | 'info';
+  title: string;
+  reasons: string[];
+  at: string | null;
+  run_id?: number;
+}
+
 export interface AgentRunItem {
   id: number;
   agent_key: AgentKey;
