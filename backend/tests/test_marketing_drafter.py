@@ -95,7 +95,7 @@ GOOD = {
     "intro": "BerberPanelim ile randevu ve kasa takibini tek yerden yapabilirsiniz. Birçok berber "
              "ürünümüzü kullanıyor. Uygun olduğunuzda kısa bir tanıtım yapabilir miyiz?",
     "social": "Randevu defteri dolunca işler karışıyor mu? BerberPanelim randevu ve kasayı tek ekranda toplar. "
-              "Aylık 500 TL. Bilgi için bize mesaj atabilirsiniz.",
+              "Bilgi için bize mesaj atabilirsiniz.",
     "intermediary": "Berberlerle çalıştığınızı biliyoruz. BerberPanelim randevu ve kasa takibini kolaylaştırır. "
                     "Tanıdığınız işletmelere bizden söz ederseniz çok seviniriz.",
     "idea": "Kime: Sakarya'daki berberler\nKanal: WhatsApp\nMesaj: Randevu ve kasa takibini tek yerden yapın.",
@@ -192,6 +192,34 @@ def test_competitor_name_dropped(db):
 def test_idea_needs_three_lines(db):
     d = _draft(db, "idea")
     assert "biçimi" in md.check_text("Berberlere WhatsApp'tan yazın.", d)
+
+
+def test_description_drops_link_and_distribution_sentences():
+    raw = "Berberler için geliştirilmiş SAAS ürünü. \n\nhttps://berberpanelim.com/ uzantısı üzerinden dağıtım yapılmakta."
+    assert md._clean_description(raw) == "Berberler için geliştirilmiş uygulama."
+    assert md._clean_description("Randevu ve kasa takibi. Alan adı berber.app.") == "Randevu ve kasa takibi."
+
+
+def test_technical_terms_dropped(db):
+    d = _draft(db, "intro")
+    for text in ("BerberPanelim berberler için bir SaaS çözümüdür.", "BerberPanelim uzantı üzerinden dağıtılır."):
+        assert "teknik" in md.check_text(md.finish(text, d), d)
+
+
+def test_prices_only_in_intro(db):
+    intro, social = _draft(db, "intro"), _draft(db, "social")
+    assert "aylık 500 TL" in intro.facts and "500" not in social.facts
+    problem = md.check_text("BerberPanelim aylık 500 TL. Bize yazın.", social)
+    assert problem and "sayı" in problem
+
+
+@pytest.mark.parametrize("text, reason", [
+    ("Kime: Sakarya'daki berberler\nKanal: Not\nMesaj: Randevu ve kasa takibini tek yerden yapın.", "kanal"),
+    ("Kime: Sakarya'daki berberler\nKanal: WhatsApp\nMesaj: BerberPanelim.", "kısa"),
+])
+def test_idea_channel_and_message_checked(db, text, reason):
+    d = _draft(db, "idea")
+    assert reason in md.check_text(text, d)
 
 
 def test_greeting_and_signature_written_by_code(db):

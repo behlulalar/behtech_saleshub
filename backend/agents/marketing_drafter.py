@@ -58,36 +58,46 @@ KINDS: dict[str, dict[str, Any]] = {
         "channel": "WhatsApp",
         "max_chars": 600,
         "greeting": True,
+        "prices": True,
         "purpose": "Sektördeki, bizi tanımayan bir işletmeye ilk kısa tanıtım mesajı. 3-5 cümle. Ürünün ne işe "
-                   "yaradığını söyle ve kısa bir tanıtım görüşmesi rica et.",
+                   "yaradığını yalnızca verilen açıklama kadarıyla söyle ve kısa bir tanıtım görüşmesi rica et. "
+                   "Fiyatı en fazla bir cümlede an.",
     },
     "intermediary": {
         "label": "Aracıya rica mesajı",
         "channel": "WhatsApp",
         "max_chars": 700,
         "greeting": True,
+        "prices": False,
         "purpose": "Sektördeki işletmelerle çalışan bir aracıya ({audience}) kısa tanıtım ve rica mesajı: "
-                   "tanıdığı işletmelere bizden söz etmesini rica et. 3-5 cümle. Karşılığında hiçbir şey vaat etme.",
+                   "tanıdığı işletmelere bizden söz etmesini rica et. 3-5 cümle. Karşılığında hiçbir şey vaat etme. "
+                   "Fiyat yazma.",
     },
     "social": {
         "label": "Sosyal medya gönderisi",
         "channel": "Instagram",
         "max_chars": 900,
         "greeting": False,
+        "prices": False,
         "purpose": "Bu sektördeki işletme sahiplerine yönelik bir Instagram gönderisi metni. 4-6 kısa cümle; "
-                   "sektörün bir sıkıntısıyla başla, ürünün bunu nasıl kolaylaştırdığını söyle, sonda bize "
-                   "mesaj atmaya davet et. Etiket (#) kullanma.",
+                   "sektörün günlük işleriyle ilgili bir soruyla başla, ürünü yalnızca verilen açıklama kadarıyla "
+                   "tanıt, sonda bize mesaj atmaya davet et. Fiyat ve etiket (#) yazma.",
     },
     "idea": {
         "label": "Kampanya fikri",
         "channel": "Not",
         "max_chars": 700,
         "greeting": False,
-        "purpose": "Bu sektör için uygulanabilir tek bir tanıtım fikri. Tam olarak üç satır yaz:\n"
-                   "Kime: ...\nKanal: ...\nMesaj: ...\nFikir; indirim, ücretsiz deneme ya da hediye içermesin.",
+        "prices": False,
+        "purpose": "Bu sektör için bu hafta uygulanabilecek tek, somut bir tanıtım fikri. Tam olarak üç satır yaz:\n"
+                   "Kime: hangi işletmelere ya da kişilere\n"
+                   "Kanal: şunlardan biri: WhatsApp, Instagram, Telefon, Yüz yüze, E-posta\n"
+                   "Mesaj: o kanaldan söylenecek ya da gönderilecek 1-2 cümlelik metin\n"
+                   "Fiyat yazma. Fikir; indirim, ücretsiz deneme ya da hediye içermesin.",
     },
 }
 KIND_ORDER = ("intro", "social", "intermediary", "idea")
+IDEA_CHANNELS = ("whatsapp", "instagram", "telefon", "yüz yüze", "e-posta", "eposta")
 
 # Aracı türü sektörden çıkarılır (kategori adında geçen sözcükle); yoksa genel ifade.
 AUDIENCES = (
@@ -107,6 +117,7 @@ SYSTEM_PROMPT = (
     "- Fiyat yalnızca verildiyse ve aynen yazılabilir. İndirim, ücretsiz deneme, hediye, komisyon, referans "
     "programı önerme.\n"
     "- Bağlantı, e-posta adresi, telefon, markdown, yıldız, etiket (#) ve emoji kullanma.\n"
+    "- Teknik terim yazma (SaaS, uzantı, dağıtım, alan adı, yazılım lisansı); ürüne \"uygulama\" de.\n"
     "- Selamlama yazma; gerekiyorsa onu sistem ekler. Sadece metni yaz, açıklama ekleme."
 )
 
@@ -144,7 +155,7 @@ class Draft:
 
     @property
     def facts(self) -> str:
-        return facts_text(self.sector)
+        return facts_text(self.sector, prices=self.spec.get("prices", False))
 
     @property
     def dedupe_key(self) -> str:
@@ -188,10 +199,23 @@ def validate_config(config: dict) -> dict:
 _URL = re.compile(r"(https?://\S+|www\.\S+|\S+\.(com|net|org|tr|io)\S*)", re.IGNORECASE)
 
 
+# Müşteriye anlamsız gelen teknik dağıtım bilgisi ("... uzantısı üzerinden dağıtım yapılmakta")
+TECH_TERMS = re.compile(r"(\bsaas\b|uzant[ıi]|da[ğg][ıi]t[ıi]m|alan ad[ıi]|domain|lisans)", re.IGNORECASE)
+
+
 def _clean_description(text: str) -> str:
-    text = _URL.sub("", text or "")
-    text = re.sub(r"\s+", " ", text).strip()
-    return text[:300]
+    """Bağlantı ya da teknik dağıtım bilgisi içeren cümleler bütünüyle atılır (yalnız bağlantıyı silmek
+    "uzantısı üzerinden dağıtım yapılmakta" gibi yarım cümle bırakıyordu); "SaaS ürünü" "uygulama" olur."""
+    sentences = re.split(r"(?<=[.!?])\s+|\n+", text or "")
+    kept = []
+    for sent in sentences:
+        sent = sent.strip()
+        if not sent or _URL.search(sent) or re.search(r"uzant[ıi]|da[ğg][ıi]t[ıi]m|alan ad[ıi]|domain", sent, re.I):
+            continue
+        sent = re.sub(r"\bsaas\s+(ürünü|ürün|çözümü|çözüm|uygulaması|yazılımı)", "uygulama", sent, flags=re.IGNORECASE)
+        sent = re.sub(r"\s*\bsaas\b\s*", " ", sent, flags=re.IGNORECASE)
+        kept.append(re.sub(r"\s+", " ", sent).strip())
+    return " ".join(kept)[:300]
 
 
 def _price_label(months: int, price: Any, currency: str) -> str:
@@ -306,14 +330,14 @@ def load_sectors(db, org_id: int, only: Optional[list[str]] = None) -> tuple[lis
     return out, skipped
 
 
-def facts_text(sector: Sector) -> str:
+def facts_text(sector: Sector, prices: bool = True) -> str:
     lines = [f"Sektör: {sector.label}"]
     for p in sector.products:
         line = f"Ürünümüz: {p['name']}"
         if p["description"]:
             line += f" — {p['description']}"
         lines.append(line)
-        if p["prices"]:
+        if prices and p["prices"]:
             lines.append(f"Liste fiyatları ({p['name']}): " + ", ".join(p["prices"]))
     if sector.customers:
         where = f" ({', '.join(sector.cities)})" if sector.cities else ""
@@ -355,6 +379,8 @@ def check_text(text: str, d: Draft) -> Optional[str]:
         return "taslak çok uzun"
     if BANNED.search(text):
         return "yasak ifade (indirim/ücretsiz/bağlantı/işaret)"
+    if TECH_TERMS.search(text):
+        return "teknik terim (SaaS/uzantı/dağıtım)"
     if d.kind != "idea" and re.search(r"kampanya", text, re.IGNORECASE):
         return "kampanya vaadi"
     if INFORMAL.search(text) or INFORMAL_COND.search(text):
@@ -372,6 +398,12 @@ def check_text(text: str, d: Draft) -> Optional[str]:
         heads = [line.split(":")[0].strip().lower() for line in text.splitlines() if line.strip()]
         if heads[:3] != ["kime", "kanal", "mesaj"]:
             return "fikir biçimi (Kime / Kanal / Mesaj) yok"
+        lines = [line for line in text.splitlines() if line.strip()]
+        channel = _tr_lower(lines[1].split(":", 1)[1].strip().rstrip("."))
+        if channel not in IDEA_CHANNELS:
+            return f"fikirde geçersiz kanal: {channel or 'boş'}"
+        if len(lines[2].split(":", 1)[1].split()) < 5:
+            return "fikirde mesaj çok kısa"
     own = _own_facts(d.facts)
     extra = _numbers(text) - _numbers(own)
     if extra:
