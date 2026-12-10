@@ -1161,6 +1161,10 @@ export interface LeadSignalItem {
   quote: string | null;
   created_at: string | null;
   feedback?: 'correct' | null;
+  /** Bulgunun yazılabileceği lead alanı (instagram | whatsapp | eposta); yoksa null. */
+  lead_field?: 'instagram' | 'whatsapp' | 'eposta' | null;
+  /** same: kayıtta aynısı var · empty: alan boş · different: kayıtta başka değer var */
+  lead_status?: 'same' | 'empty' | 'different' | null;
 }
 
 export interface AiProviderInfo {

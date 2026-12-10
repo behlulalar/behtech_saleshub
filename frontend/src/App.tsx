@@ -1186,6 +1186,7 @@ function AppInner() {
           onClose={() => setViewingLead(null)}
           onAddPayment={isOwner ? handleAddLeadPayment : undefined}
           onOfferChanged={isOwner ? handleLeadOfferChanged : undefined}
+          onLeadChanged={isOwner ? handleLeadOfferChanged : undefined}
           readOnly={!isOwner}
         />
       )}

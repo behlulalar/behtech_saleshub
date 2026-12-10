@@ -676,11 +676,11 @@ export const api = {
   getEnrichResults: (limit = 100) =>
     request<{ items: EnrichResultItem[] }>(`/agent/enrich/results?limit=${limit}`),
 
-  sendSignalFeedback: (signalId: number, verdict: 'correct' | 'wrong', reason = '') =>
-    request<{ ok: boolean; verdict: string; removed: boolean }>(`/agent/signals/${signalId}/feedback`, {
-      method: 'POST',
-      body: JSON.stringify({ verdict, reason }),
-    }),
+  sendSignalFeedback: (signalId: number, verdict: 'correct' | 'wrong', reason = '', replace = false) =>
+    request<{ ok: boolean; verdict: string; removed: boolean; applied_field: string | null }>(
+      `/agent/signals/${signalId}/feedback`,
+      { method: 'POST', body: JSON.stringify({ verdict, reason, replace }) },
+    ),
 
   getAiProviders: () => request<AiProvidersResponse>('/ai/providers'),
 
