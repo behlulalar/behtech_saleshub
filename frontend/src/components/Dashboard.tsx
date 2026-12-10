@@ -18,6 +18,7 @@ import type { DashboardData, DashboardItem, DashboardTaskItem, ReminderItem, Aut
 import { useLocale } from '../i18n/locale';
 import StatusBadge from './StatusBadge';
 import TodayTasks from './tasks/TodayTasks';
+import AgentAlerts from './agents/AgentAlerts';
 import { readDashboardSectionOpen, writeDashboardSectionOpen } from '../utils/dashboardSectionPrefs';
 
 interface Props {
@@ -32,6 +33,8 @@ interface Props {
   onAddTask: (type?: TaskType, date?: string) => void;
   onSeeAllTasks?: () => void;
   userName?: string | null;
+  /** Verilirse (şirket sahibi) panoda ajan bildirimleri kutusu gösterilir. */
+  onOpenAgents?: () => void;
 }
 
 /** Şablondaki {anahtar} yerlerine kalın değer koyar: "En acili {name}" → En acili <b>Fatih</b> */
@@ -89,6 +92,7 @@ export default function Dashboard({
   onAddTask,
   onSeeAllTasks,
   userName,
+  onOpenAgents,
 }: Props) {
   const [showAllNext, setShowAllNext] = useState(false);
   const [todoCount, setTodoCount] = useState(0);
@@ -360,6 +364,8 @@ export default function Dashboard({
           <p className="mt-3 text-xs text-surface-800/45">{d.dailyContactsEmpty}</p>
         )}
       </div>
+
+      {onOpenAgents ? <AgentAlerts onOpenAgents={onOpenAgents} /> : null}
 
       <AutomationList
         title={d.automationTitle}

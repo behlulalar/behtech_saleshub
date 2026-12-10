@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Building2,
   Calendar,
+  Check,
   CircleDollarSign,
   Clock,
   Edit2,
@@ -13,7 +14,7 @@ import {
   User,
   X,
 } from '../ui-icons';
-import type { Lead, UserRole } from '../types';
+import type { Lead, LeadSignalItem, UserRole } from '../types';
 import { formatCurrency, parseOfferAmount, toInstagramUrl } from '../utils';
 import LeadCommunicationPanel from './LeadCommunicationPanel';
 import AiLeadSummary from './ai/AiLeadSummary';
@@ -37,14 +38,33 @@ interface Props {
   onAddPayment?: (amount: number) => Promise<void>;
   /** Verilirse teklif katalogdan seçilebilir (yalnızca şirket sahibi). */
   onOfferChanged?: () => Promise<void> | void;
+  /** Araştırmacının doğru bulgusu lead alanına yazılınca lead'i yeniden yükler. */
+  onLeadChanged?: () => Promise<void> | void;
   readOnly?: boolean;
 }
 
-function DetailItem({ label, value }: { label: string; value?: string | null }) {
+/** Araştırmacının bulduğu ve sahibin "doğru" dediği değer kayıttakiyle aynıysa küçük tik. */
+function VerifiedTick({ show }: { show?: boolean }) {
+  if (!show) return null;
+  return (
+    <span
+      className="ml-1 inline-flex items-center gap-0.5 normal-case tracking-normal text-emerald-700"
+      title="Araştırmacı buldu, siz doğruladınız"
+      data-testid="field-verified"
+    >
+      <Check size={11} /> doğrulandı
+    </span>
+  );
+}
+
+function DetailItem({ label, value, verified }: { label: string; value?: string | null; verified?: boolean }) {
   const display = value?.trim();
   return (
     <div>
-      <p className="text-[11px] font-medium uppercase tracking-wide text-surface-800/45">{label}</p>
+      <p className="text-[11px] font-medium uppercase tracking-wide text-surface-800/45">
+        {label}
+        <VerifiedTick show={verified && Boolean(display)} />
+      </p>
       <p className="mt-0.5 text-sm text-surface-900">{display || '—'}</p>
     </div>
   );
@@ -73,8 +93,18 @@ export default function LeadDetail({
   onClose,
   onAddPayment,
   onOfferChanged,
+  onLeadChanged,
   readOnly = false,
 }: Props) {
+  const [verifiedFields, setVerifiedFields] = useState<Set<string>>(new Set());
+  const handleSignals = (signals: LeadSignalItem[]) =>
+    setVerifiedFields(
+      new Set(
+        signals
+          .filter((sg) => sg.feedback === 'correct' && sg.lead_status === 'same' && sg.lead_field)
+          .map((sg) => sg.lead_field as string),
+      ),
+    );
   const [tab, setTab] = useState<'bilgiler' | 'gorevler' | 'aktiviteler' | 'dosyalar'>('bilgiler');
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentSaving, setPaymentSaving] = useState(false);
@@ -186,7 +216,13 @@ export default function LeadDetail({
 
               <AiLeadSummary leadId={lead.id} />
 
-              {!readOnly && <LeadSignalsPanel leadId={lead.id} />}
+              {!readOnly && (
+                <LeadSignalsPanel
+                  leadId={lead.id}
+                  onSignals={handleSignals}
+                  onLeadChanged={onLeadChanged ? () => void onLeadChanged() : undefined}
+                />
+              )}
 
               <LeadCommunicationPanel
                 leadId={lead.id}
@@ -203,7 +239,10 @@ export default function LeadDetail({
                 </h3>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-surface-800/45">Instagram</p>
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-surface-800/45">
+                      Instagram
+                      <VerifiedTick show={verifiedFields.has('instagram') && Boolean(lead.instagram)} />
+                    </p>
                     {lead.instagram ? (
                       instagramUrl ? (
                         <a
@@ -223,8 +262,8 @@ export default function LeadDetail({
                       <p className="mt-0.5 text-sm text-surface-900">—</p>
                     )}
                   </div>
-                  <DetailItem label="WhatsApp / Telefon" value={lead.whatsapp} />
-                  <DetailItem label="E-posta" value={lead.eposta} />
+                  <DetailItem label="WhatsApp / Telefon" value={lead.whatsapp} verified={verifiedFields.has('whatsapp')} />
+                  <DetailItem label="E-posta" value={lead.eposta} verified={verifiedFields.has('eposta')} />
                   <DetailItem label="İlk İletişim Kanalı" value={lead.ilk_iletisim_kanali} />
                   <DetailItem
                     label="İlk Mesaj"

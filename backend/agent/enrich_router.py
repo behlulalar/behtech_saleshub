@@ -12,7 +12,9 @@ from sqlalchemy.orm import Session
 
 from agent import enrich as en
 from agent import tavily_client as tv
+from agent.signals import instagram_handle
 from database import Lead, LeadEnrichment, LeadSignal, SessionLocal, SignalFeedback, User, get_db
+from lead_discovery import normalize_phone
 from roles import require_owner
 
 logger = logging.getLogger("behtech.agent")
@@ -33,8 +35,52 @@ def _iso(value) -> str | None:
     return value.replace(tzinfo=None).isoformat(timespec="seconds") + "Z" if value else None
 
 
-def _signal_dict(row: LeadSignal, feedback: str | None = None) -> dict:
+# "Doğru" işaretlenen bulgunun yazılabileceği lead alanı (web sitesi ve randevu sistemi için alan yok)
+LEAD_FIELD = {"instagram": "instagram", "phone": "whatsapp", "whatsapp": "whatsapp", "email": "eposta"}
+
+
+def _norm(kind: str, value: str | None) -> str:
+    """Karşılaştırma için sade biçim; kullanılamayan değer (ör. "bağlantı") boş döner."""
+    value = (value or "").strip()
+    if not value:
+        return ""
+    if kind == "instagram":
+        if "instagram.com" in value.lower() or "instagr.am" in value.lower():
+            url = value if value.lower().startswith("http") else f"https://{value}"
+            return instagram_handle(url) or ""
+        return value.lstrip("@").strip().lower()
+    if kind in ("phone", "whatsapp"):
+        digits = normalize_phone(value)
+        return digits if len(digits) == 10 else ""
+    if kind == "email":
+        return value.lower() if "@" in value else ""
+    return ""
+
+
+def _lead_value(kind: str, value: str) -> str:
+    """Lead alanına yazılacak biçim: Instagram için kullanıcı adı, telefon için 0'lı 11 hane."""
+    n = _norm(kind, value)
+    if kind in ("phone", "whatsapp"):
+        return f"0{n}"
+    return n
+
+
+def lead_status(lead: Lead | None, row: LeadSignal) -> str | None:
+    """Bulgu lead'in kaydıyla nasıl ilişkili: same (kayıtta aynısı var) | empty (alan boş) | different | None."""
+    field = LEAD_FIELD.get(row.signal_type)
+    found = _norm(row.signal_type, row.value) if field and row.confidence != "not_found" else ""
+    if lead is None or not found:
+        return None
+    current = _norm(row.signal_type, getattr(lead, field) or "")
+    if not (getattr(lead, field) or "").strip():
+        return "empty"
+    return "same" if current == found else "different"
+
+
+def _signal_dict(row: LeadSignal, feedback: str | None = None, lead: Lead | None = None) -> dict:
     return {
+        "lead_field": LEAD_FIELD.get(row.signal_type),
+        "lead_status": lead_status(lead, row),
         "feedback": feedback,
         "id": row.id,
         "type": row.signal_type,
@@ -201,20 +247,25 @@ def get_lead_signals(lead_id: int, db: Session = Depends(get_db), user: User = D
         "status": enr.status if enr else None,
         "enriched_at": _iso(enr.finished_at) if enr else None,
         "last_error": enr.last_error if enr else None,
-        "signals": [_signal_dict(r, verdicts.get(r.id)) for r in rows],
+        "signals": [_signal_dict(r, verdicts.get(r.id), lead) for r in rows],
     }
 
 
 class FeedbackRequest(BaseModel):
     verdict: str = Field(pattern="^(correct|wrong)$")
     reason: str = Field(default="", max_length=300)
+    # Doğru dendiğinde kayıtta farklı bir değer varsa, sahip isterse bulguyla değiştirilir
+    replace: bool = False
 
 
 @router.post("/signals/{signal_id}/feedback")
 def post_signal_feedback(
     signal_id: int, data: FeedbackRequest, db: Session = Depends(get_db), user: User = Depends(require_owner)
 ):
-    """Bulguyu "doğru" veya "yanlış" işaretler. Yanlış bulgu silinir; özeti öğrenme hafızasına yazılır."""
+    """Bulguyu "doğru" veya "yanlış" işaretler. Yanlış bulgu silinir; özeti öğrenme hafızasına yazılır.
+
+    Doğru bulgu lead'in boş alanına (Instagram, telefon, e-posta) yazılır; dolu alan yalnız `replace` ile değişir.
+    """
     signal = db.query(LeadSignal).filter(LeadSignal.id == signal_id, LeadSignal.user_id == user.id).first()
     if not signal:
         raise HTTPException(status_code=404, detail="Bulgu bulunamadı")
@@ -236,10 +287,16 @@ def post_signal_feedback(
     row.quote = signal.quote
     if not existing:
         db.add(row)
+    applied = None
     if data.verdict == "wrong":
         db.delete(signal)
+    elif lead is not None:
+        status = lead_status(lead, signal)
+        if status == "empty" or (status == "different" and data.replace):
+            setattr(lead, LEAD_FIELD[signal.signal_type], _lead_value(signal.signal_type, signal.value))
+            applied = LEAD_FIELD[signal.signal_type]
     db.commit()
-    return {"ok": True, "verdict": data.verdict, "removed": data.verdict == "wrong"}
+    return {"ok": True, "verdict": data.verdict, "removed": data.verdict == "wrong", "applied_field": applied}
 
 
 @router.get("/feedback/summary")

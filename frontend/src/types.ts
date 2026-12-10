@@ -1161,6 +1161,10 @@ export interface LeadSignalItem {
   quote: string | null;
   created_at: string | null;
   feedback?: 'correct' | null;
+  /** Bulgunun yazılabileceği lead alanı (instagram | whatsapp | eposta); yoksa null. */
+  lead_field?: 'instagram' | 'whatsapp' | 'eposta' | null;
+  /** same: kayıtta aynısı var · empty: alan boş · different: kayıtta başka değer var */
+  lead_status?: 'same' | 'empty' | 'different' | null;
 }
 
 export interface AiProviderInfo {
@@ -1684,6 +1688,16 @@ export type AgentKey = 'lead_hunter' | 'sales_follower' | 'market_researcher' | 
 export type AgentResource = 'places' | 'tavily' | 'model_calls';
 export type FindingStatus = 'new' | 'approved' | 'edited' | 'rejected' | 'expired';
 export type FindingType = 'lead_candidate' | 'followup_task' | 'market_note' | 'message_draft' | 'segment_suggestion';
+
+export interface AgentAlert {
+  agent_key: AgentKey;
+  label: string;
+  level: 'error' | 'warning' | 'info';
+  title: string;
+  reasons: string[];
+  at: string | null;
+  run_id?: number;
+}
 
 export interface AgentRunItem {
   id: number;

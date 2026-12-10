@@ -3,6 +3,7 @@
 - GET    /api/agents                         ajanlar: görev tanımı, mod, takvim, bütçe, bu ayki harcama, onay oranı
 - PATCH  /api/agents/{key}                   mod / takvim / günlük bütçe / ayar
 - GET    /api/agents/runs                    son çalışmalar (günlüğüyle)
+- GET    /api/agents/alerts                  panodaki bildirimler: çalışmayan / öneri çıkarmayan ajanlar ve nedeni
 - GET    /api/agents/findings                gelen kutusu (varsayılan: bekleyenler)
 - POST   /api/agents/findings/{id}/approve   onayla (isteğe bağlı düzeltmeyle)
 - POST   /api/agents/findings/{id}/reject    reddet (neden zorunlu)
@@ -288,6 +289,13 @@ def list_runs(
         q = q.filter(AgentRun.agent_key == agent_key)
     rows = q.order_by(AgentRun.started_at.desc(), AgentRun.id.desc()).limit(limit).all()
     return [_run_out(r, with_log=True) for r in rows]
+
+
+@router.get("/alerts")
+def list_alerts(db: Session = Depends(get_db), user: User = Depends(require_owner)):
+    from agents.alerts import agent_alerts
+
+    return {"alerts": agent_alerts(db, get_org_id(user))}
 
 
 @router.get("/findings")

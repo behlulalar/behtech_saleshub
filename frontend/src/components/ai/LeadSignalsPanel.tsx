@@ -9,17 +9,36 @@ const MAX_POLLS = 60;
 
 const WRONG_REASONS = ['Başka işletme', 'Başka şehir', 'Hesap/site artık yok', 'Diğer'];
 
-function FeedbackButtons({ s, onDone }: { s: LeadSignalItem; onDone: () => void }) {
+const FIELD_LABEL: Record<string, string> = { instagram: 'Instagram', whatsapp: 'telefon', eposta: 'e-posta' };
+
+/** Bulgunun lead kaydıyla ilişkisi: kayıtta aynısı var mı, boş mu, farklı mı. */
+function LeadFieldNote({ s }: { s: LeadSignalItem }) {
+  if (!s.lead_field || !s.lead_status) return null;
+  const field = FIELD_LABEL[s.lead_field] ?? s.lead_field;
+  if (s.lead_status === 'same') {
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700" data-testid="signal-in-lead">
+        <Check size={12} /> Kayıttaki {field} ile aynı
+      </span>
+    );
+  }
+  if (s.lead_status === 'different') {
+    return <span className="text-[11px] text-amber-800">Kayıtta farklı bir {field} var</span>;
+  }
+  return <span className="text-[11px] text-surface-800/55">Kayıtta {field} yok; doğru derseniz eklenir</span>;
+}
+
+function FeedbackButtons({ s, onDone }: { s: LeadSignalItem; onDone: (applied: boolean) => void }) {
   const [busy, setBusy] = useState(false);
   const [askReason, setAskReason] = useState(false);
   const [err, setErr] = useState('');
 
-  const send = async (verdict: 'correct' | 'wrong', reason = '') => {
+  const send = async (verdict: 'correct' | 'wrong', reason = '', replace = false) => {
     setBusy(true);
     setErr('');
     try {
-      await api.sendSignalFeedback(s.id, verdict, reason);
-      onDone();
+      const res = await api.sendSignalFeedback(s.id, verdict, reason, replace);
+      onDone(Boolean(res.applied_field));
     } catch (e) {
       setErr(e instanceof Error && e.message ? e.message : 'Kaydedilemedi');
       setBusy(false);
@@ -27,7 +46,19 @@ function FeedbackButtons({ s, onDone }: { s: LeadSignalItem; onDone: () => void 
   };
 
   if (s.feedback === 'correct') {
-    return <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700"><Check size={12} /> Doğru işaretlendi</span>;
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700"><Check size={12} /> Doğru işaretlendi</span>
+        {s.lead_status === 'different' && s.lead_field ? (
+          <button type="button" disabled={busy} onClick={() => void send('correct', '', true)}
+            className="rounded border border-surface-200 bg-white px-2 py-0.5 text-[11px] font-medium text-surface-800 hover:bg-surface-50 disabled:opacity-50"
+            data-testid="signal-replace">
+            Kayıttakini bununla değiştir
+          </button>
+        ) : null}
+        {err ? <span className="text-[11px] text-red-700">{err}</span> : null}
+      </div>
+    );
   }
   return (
     <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid="signal-feedback">
@@ -61,7 +92,7 @@ function FeedbackButtons({ s, onDone }: { s: LeadSignalItem; onDone: () => void 
   );
 }
 
-function SignalRow({ s, onFeedback }: { s: LeadSignalItem; onFeedback: () => void }) {
+function SignalRow({ s, onFeedback }: { s: LeadSignalItem; onFeedback: (applied: boolean) => void }) {
   const muted = s.confidence === 'not_found';
   return (
     <li className={`rounded-lg border px-3 py-2 ${muted ? 'border-surface-100 bg-surface-50/60' : 'border-surface-200 bg-white'}`}>
@@ -95,17 +126,34 @@ function SignalRow({ s, onFeedback }: { s: LeadSignalItem; onFeedback: () => voi
           ) : null}
         </p>
       ) : null}
+      {!muted && s.lead_status ? (
+        <div className="mt-1">
+          <LeadFieldNote s={s} />
+        </div>
+      ) : null}
       {!muted ? <FeedbackButtons s={s} onDone={onFeedback} /> : null}
     </li>
   );
 }
 
-export default function LeadSignalsPanel({ leadId }: { leadId: number }) {
+export default function LeadSignalsPanel({
+  leadId,
+  onLeadChanged,
+  onSignals,
+}: {
+  leadId: number;
+  /** Doğru bulgu lead alanına yazıldığında lead'i yeniden yüklemek için. */
+  onLeadChanged?: () => void;
+  /** Yüklenen sinyaller (iletişim kartındaki doğrulama tikleri için). */
+  onSignals?: (signals: LeadSignalItem[]) => void;
+}) {
   const [data, setData] = useState<LeadSignalsResponse | null>(null);
   const [error, setError] = useState('');
   const [running, setRunning] = useState(false);
   const [notice, setNotice] = useState('');
   const mounted = useRef(true);
+  const onSignalsRef = useRef(onSignals);
+  onSignalsRef.current = onSignals;
 
   const load = useCallback(async () => {
     try {
@@ -113,6 +161,7 @@ export default function LeadSignalsPanel({ leadId }: { leadId: number }) {
       if (mounted.current) {
         setData(res);
         setError('');
+        onSignalsRef.current?.(res.signals);
       }
     } catch (err) {
       if (mounted.current) setError(err instanceof Error && err.message ? err.message : 'Sinyaller alınamadı');
@@ -181,7 +230,14 @@ export default function LeadSignalsPanel({ leadId }: { leadId: number }) {
         <>
           <ul className="space-y-2">
             {data.signals.map((s) => (
-              <SignalRow key={s.id} s={s} onFeedback={() => void load()} />
+              <SignalRow
+                key={s.id}
+                s={s}
+                onFeedback={(applied) => {
+                  void load();
+                  if (applied) onLeadChanged?.();
+                }}
+              />
             ))}
           </ul>
           {data.enriched_at ? (
