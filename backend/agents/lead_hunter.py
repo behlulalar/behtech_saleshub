@@ -136,6 +136,18 @@ def scan_block_reason(db: Session, org_id: int, seg: dict, now: Optional[datetim
     return f"Bu hedef son {settings.places_rescan_hours} saat içinde tarandı; yaklaşık {hours} saat sonra yeniden taranabilir"
 
 
+SCHEDULE_SLACK = timedelta(hours=1)
+
+
+def _not_due_note(seg: dict, since: timedelta, days: int) -> str:
+    """Hedefin bugün neden taranmadığı (çalışma günlüğü ve bildirim kutusu için)."""
+    hours = max(1, round(since.total_seconds() / 3600))
+    ago = f"{hours} saat önce" if hours < 48 else f"{hours // 24} gün önce"
+    every = "her gün" if days == 1 else f"{days} günde bir"
+    return (f"{segment_label(seg)}: son tarama {ago}; {PRIORITY_LABELS.get(seg.get('priority', 'orta'), 'orta')} "
+            f"öncelik {every} taranır, sırası gelmedi")
+
+
 def pick_segments(
     segments: list[dict], last_scans: dict[str, datetime], paused: set[str], now: datetime, limit: int = SEGMENTS_PER_RUN
 ) -> tuple[list[dict], list[str]]:
@@ -145,14 +157,18 @@ def pick_segments(
     """
     due: list[tuple[int, datetime, dict]] = []
     notes: list[str] = []
-    rescan = timedelta(hours=settings.places_rescan_hours)
+    # Takvim her gün aynı dakikada tetiklenir ama çalışma birkaç saniye oynar; dünkü tarama 24 saati
+    # birkaç saniyeyle doldurmadığı için hedef atlanmasın diye seçimde bir saat pay bırakılır.
+    rescan = timedelta(hours=settings.places_rescan_hours) - SCHEDULE_SLACK
     for seg in segments:
         if seg["category"] in paused:
             notes.append(f"{segment_label(seg)}: kategori beklemede, atlandı")
             continue
         last = last_scans.get(segment_key(seg))
-        interval = timedelta(days=PRIORITIES.get(seg.get("priority", "orta"), 2))
-        if last and (now - last < rescan or now - last < interval - timedelta(hours=1)):
+        days = PRIORITIES.get(seg.get("priority", "orta"), 2)
+        interval = timedelta(days=days) - SCHEDULE_SLACK
+        if last and (now - last < rescan or now - last < interval):
+            notes.append(_not_due_note(seg, now - last, days))
             continue
         due.append((PRIORITIES.get(seg.get("priority", "orta"), 2), last or datetime.min, seg))
     due.sort(key=lambda t: (t[0], t[1]))

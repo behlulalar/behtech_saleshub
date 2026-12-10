@@ -170,8 +170,22 @@ def test_priority_order_and_rotation():
     chosen, _ = hunter.pick_segments([low, mid, high], scans, set(), now)
     assert [s["city"] for s in chosen] == ["Sakarya", "Kocaeli"]
     scans[hunter.segment_key(low)] = now - timedelta(days=2)  # düşük öncelik 4 günde bir
-    chosen, _ = hunter.pick_segments([low], scans, set(), now)
+    chosen, notes = hunter.pick_segments([low], scans, set(), now)
     assert chosen == []
+    assert notes == ["berber / Bolu: son tarama 2 gün önce; düşük öncelik 4 günde bir taranır, sırası gelmedi"]
+
+
+def test_daily_target_is_not_skipped_by_a_few_seconds():
+    """Gece 04:00 çalışması dün 04:00:05'te taranan günlük hedefi 1 saniye farkla atlamamalı."""
+    high = {**SEG, "priority": "yuksek"}
+    now = datetime(2026, 12, 10, 1, 0, 4)
+    scans = {hunter.segment_key(high): datetime(2026, 12, 9, 1, 0, 5)}
+    chosen, notes = hunter.pick_segments([high], scans, set(), now)
+    assert chosen == [high] and notes == []
+    # Aynı gün elle taranmışsa (8 saat önce) sırası gelmez ve gerekçesi yazılır
+    scans = {hunter.segment_key(high): now - timedelta(hours=8)}
+    chosen, notes = hunter.pick_segments([high], scans, set(), now)
+    assert chosen == [] and "son tarama 8 saat önce" in notes[0]
 
 
 def test_keyword_stuffed_duplicate_phone_is_dropped():
