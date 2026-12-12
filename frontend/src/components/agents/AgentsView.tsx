@@ -218,6 +218,28 @@ export default function AgentsView({ onOpenLead }: Props) {
               {groupByDay(findings).map((g) => (
                 <div key={g.label}>
                   <div className="mb-2 flex items-baseline gap-2 border-b border-surface-200 pb-1.5">
+                    {agentFilter ? (
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 shrink-0 translate-y-[2px] accent-surface-900"
+                        checked={g.items.every((f) => selected.has(f.id))}
+                        ref={(el) => {
+                          if (el) {
+                            const n = g.items.filter((f) => selected.has(f.id)).length;
+                            el.indeterminate = n > 0 && n < g.items.length;
+                          }
+                        }}
+                        onChange={(e) => {
+                          const next = new Set(selected);
+                          for (const f of g.items) {
+                            if (e.target.checked) next.add(f.id);
+                            else next.delete(f.id);
+                          }
+                          setSelected(next);
+                        }}
+                        aria-label={`${g.label} gününün tüm önerilerini seç`}
+                      />
+                    ) : null}
                     <p className="text-sm font-semibold text-surface-900">{g.label}</p>
                     <p className="font-mono text-xs text-surface-800/55">{g.items.length} öneri</p>
                   </div>
