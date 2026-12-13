@@ -146,6 +146,65 @@ function SidebarCollapsibleSection({
   );
 }
 
+interface SubItem {
+  id: string;
+  label: string;
+}
+
+interface NavGroupProps {
+  groupId: string;
+  active: boolean;
+  activeSub: string;
+  icon: ReactNode;
+  label: string;
+  items: SubItem[];
+  onOpen: () => void;
+  onSelectSub: (id: string) => void;
+}
+
+/** Alt sayfası olan kapı: tıklayınca altında alt sayfalar açılır, etkin grup açık kalır. */
+function NavGroup({ groupId, active, activeSub, icon, label, items, onOpen, onSelectSub }: NavGroupProps) {
+  const [open, toggle] = useSidebarSection(`group-${groupId}`, false, active);
+  const panelId = `sidebar-group-${groupId}`;
+  return (
+    <div>
+      <NavItem
+        active={active}
+        icon={icon}
+        label={label}
+        onClick={active ? toggle : onOpen}
+        badge={
+          <ChevronDown
+            size={14}
+            className={`rail-hide ml-auto shrink-0 text-surface-400 transition ${open ? '' : '-rotate-90'}`}
+            aria-hidden
+          />
+        }
+      />
+      <div className={`sidebar-collapse ${open ? 'open' : ''}`}>
+        <div className="sidebar-collapse-inner">
+          <div id={panelId} className="sidebar-collapse-content space-y-0.5 pb-1 pl-5">
+            {items.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSelectSub(item.id)}
+                aria-current={active && item.id === activeSub ? 'page' : undefined}
+                tabIndex={open ? 0 : -1}
+                className={`nav-item flex w-full items-center rounded-lg px-3 py-1.5 text-left text-xs lg:text-sm ${
+                  active && item.id === activeSub ? 'nav-active font-medium' : 'nav-inactive'
+                }`}
+              >
+                <span className="nav-label min-w-0 flex-1 truncate">{item.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 interface Props {
   categories: Category[];
   active: string;
@@ -166,6 +225,9 @@ interface Props {
   onSelectTasks?: () => void;
   onSelectAnalytics: (view: AnalyticsView) => void;
   onSelectIntelligence: (view: IntelligenceView) => void;
+  assistantItems: SubItem[];
+  numbersItems: SubItem[];
+  onSelectNumbersTab: (id: string) => void;
   onSelect: (id: string) => void;
   onManageCategories: () => void;
   onManageTags: () => void;
@@ -211,6 +273,9 @@ function SidebarPanel({
   onSelectTasks,
   onSelectAnalytics,
   onSelectIntelligence,
+  assistantItems,
+  numbersItems,
+  onSelectNumbersTab,
   onSelect,
   onManageCategories,
   onManageTags,
@@ -270,11 +335,15 @@ function SidebarPanel({
               onClick={go(onSelectDashboard)}
               badge={<CountBadge value={todayCount} strong />}
             />
-            <NavItem
+            <NavGroup
+              groupId="assistant"
               active={isAssistantView(active)}
+              activeSub={active}
               icon={<MessageSquareText size={iconSize} />}
               label={app.sidebar.intelligence}
-              onClick={go(() => onSelectIntelligence('intel-assistant'))}
+              items={assistantItems}
+              onOpen={go(() => onSelectIntelligence('intel-assistant'))}
+              onSelectSub={(id) => go(() => onSelectIntelligence(id as IntelligenceView))()}
             />
           </>
         ) : (
@@ -326,11 +395,15 @@ function SidebarPanel({
             <NavItem icon={<Compass size={iconSize} />} label={app.sidebar.leadDiscovery} onClick={go(onSelectLeadDiscovery)} />
           ) : null}
           {isOwner ? (
-            <NavItem
+            <NavGroup
+              groupId="numbers"
               active={isNumbersView(active)}
+              activeSub={active}
               icon={<BarChart3 size={iconSize} />}
               label={app.sidebar.analytics}
-              onClick={go(() => onSelectAnalytics('satis-hunisi'))}
+              items={numbersItems}
+              onOpen={go(() => onSelectAnalytics('satis-hunisi'))}
+              onSelectSub={(id) => go(() => onSelectNumbersTab(id))()}
             />
           ) : null}
           {showCompanyFeatures ? (
