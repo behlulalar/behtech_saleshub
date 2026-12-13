@@ -920,6 +920,12 @@ function AppInner() {
     else goToAnalytics(tab);
   };
 
+  const assistantItems = ASSISTANT_TABS.map((id) => ({ id, label: app.sidebar.intelligenceItems[id] }));
+  const numbersItems = numbersTabs(isCompanyAccount).map((id) => ({
+    id,
+    label: id === 'gelir' ? app.sidebar.revenue : id === 'raporlar' ? app.sidebar.reports : app.sidebar.analyticsItems[id],
+  }));
+
   const groupTabs = !isOwner
     ? null
     : isNumbersView(activeView)
@@ -973,6 +979,9 @@ function AppInner() {
         onSelectTasks={goToTasks}
         onSelectAnalytics={goToAnalytics}
         onSelectIntelligence={goToIntelligence}
+        assistantItems={assistantItems}
+        numbersItems={numbersItems}
+        onSelectNumbersTab={(id) => goToNumbersTab(id as NumbersTab)}
         onSelect={goToCategory}
         onManageCategories={() => setShowCategoryManager(true)}
         onManageTags={() => setShowTagManager(true)}
