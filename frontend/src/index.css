@@ -261,6 +261,16 @@
     grid-template-rows: 1fr;
   }
 
+  /* Alt sayfa listeleri dar menüde yer almaz; etkin kapı kutuyla gösterilir */
+  .app-sidebar.rail .nav-subgroup {
+    display: none !important;
+  }
+
+  .app-sidebar.rail .nav-group-current {
+    background-color: rgb(var(--card, 255 255 255));
+    box-shadow: 0 0 0 1px rgb(var(--surface-200));
+  }
+
   .app-sidebar.rail .sidebar-collapse-content {
     opacity: 1;
     transform: none;
