@@ -71,9 +71,11 @@ interface NavItemProps {
   onClick: () => void;
   badge?: ReactNode;
   muted?: boolean;
+  /** Etkin grubun başlığı: kutu çizmez, yalnızca koyu yazı (kutu etkin alt sayfada). */
+  groupCurrent?: boolean;
 }
 
-function NavItem({ active = false, icon, label, onClick, badge, muted = false }: NavItemProps) {
+function NavItem({ active = false, icon, label, onClick, badge, muted = false, groupCurrent = false }: NavItemProps) {
   return (
     <button
       type="button"
@@ -82,7 +84,7 @@ function NavItem({ active = false, icon, label, onClick, badge, muted = false }:
       aria-label={label}
       className={`nav-item relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-xs font-medium transition lg:text-sm ${
         active ? 'nav-active' : 'nav-inactive'
-      } ${muted ? 'opacity-60' : ''}`}
+      } ${groupCurrent ? 'nav-group-current font-semibold text-surface-900' : ''} ${muted ? 'opacity-60' : ''}`}
     >
       {icon}
       <span className="nav-label min-w-0 flex-1 truncate">{label}</span>
@@ -164,12 +166,17 @@ interface NavGroupProps {
 
 /** Alt sayfası olan kapı: tıklayınca altında alt sayfalar açılır, etkin grup açık kalır. */
 function NavGroup({ groupId, active, activeSub, icon, label, items, onOpen, onSelectSub }: NavGroupProps) {
-  const [open, toggle] = useSidebarSection(`group-${groupId}`, false, active);
+  // Etkin kapı açık başlar; başka kapıya geçilince kendiliğinden kapanır. Durum saklanmaz.
+  const [open, setOpen] = useState(active);
+  useEffect(() => {
+    setOpen(active);
+  }, [active]);
+  const toggle = () => setOpen((prev) => !prev);
   const panelId = `sidebar-group-${groupId}`;
   return (
     <div>
       <NavItem
-        active={active}
+        groupCurrent={active}
         icon={icon}
         label={label}
         onClick={active ? toggle : onOpen}
@@ -181,9 +188,9 @@ function NavGroup({ groupId, active, activeSub, icon, label, items, onOpen, onSe
           />
         }
       />
-      <div className={`sidebar-collapse ${open ? 'open' : ''}`}>
+      <div className={`sidebar-collapse nav-subgroup ${open ? 'open' : ''}`}>
         <div className="sidebar-collapse-inner">
-          <div id={panelId} className="sidebar-collapse-content space-y-0.5 pb-1 pl-5">
+          <div id={panelId} className="sidebar-collapse-content ml-6 mt-0.5 space-y-0.5 border-l border-surface-200 py-0.5 pl-2">
             {items.map((item) => (
               <button
                 key={item.id}
@@ -192,7 +199,9 @@ function NavGroup({ groupId, active, activeSub, icon, label, items, onOpen, onSe
                 aria-current={active && item.id === activeSub ? 'page' : undefined}
                 tabIndex={open ? 0 : -1}
                 className={`nav-item flex w-full items-center rounded-lg px-3 py-1.5 text-left text-xs lg:text-sm ${
-                  active && item.id === activeSub ? 'nav-active font-medium' : 'nav-inactive'
+                  active && item.id === activeSub
+                    ? 'bg-surface-900/[0.07] font-medium text-surface-900'
+                    : 'nav-inactive'
                 }`}
               >
                 <span className="nav-label min-w-0 flex-1 truncate">{item.label}</span>
