@@ -197,7 +197,7 @@ def test_keyword_stuffed_duplicate_phone_is_dropped():
 
 def test_validate_config(db):
     ok = hunter.validate_config(db, ORG, {"segments": [SEG], "daily_candidates": 10})
-    assert ok["segments"] == [SEG]
+    assert ok["segments"] == [{**SEG, "active": True}]
     with pytest.raises(ValueError, match="Kategori bulunamadı"):
         hunter.validate_config(db, ORG, {"segments": [{**SEG, "category": "yok"}]})
     with pytest.raises(ValueError, match="iki kez"):
@@ -307,3 +307,13 @@ def test_default_lock_lives_in_app_folder():
     import config
 
     assert Path(config.Settings().agent_lock_path).parent == Path(config.__file__).resolve().parent
+
+
+def test_inactive_segment_is_never_picked():
+    now = datetime(2026, 12, 14, 12, 0)
+    passive = {**SEG, "sector": "dövme", "active": False}
+    active = {**SEG, "active": True}
+    assert hunter.clean_segment({**SEG, "active": False})["active"] is False
+    assert hunter.clean_segment(SEG)["active"] is True
+    chosen, _ = hunter.pick_segments([passive, active], {}, set(), now)
+    assert chosen == [active]
