@@ -178,3 +178,14 @@ def test_client_connect_qr_and_logout():
     assert r["qr"] == "data:image/png;base64,AAA" and r["pairing_code"] == "ABCD1234"
     c.logout()
     assert ("DELETE", "/instance/logout/i") in seen
+
+
+def test_client_phone_for_lid_reads_remote_jid_alt():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=[
+            {"key": {"fromMe": False, "remoteJid": "1@lid"}},
+            {"key": {"fromMe": True, "remoteJid": "1@lid", "remoteJidAlt": "905305885409@s.whatsapp.net"}},
+        ])
+
+    c = EvolutionClient("http://evo", "i", "K", http=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert c.phone_for_lid("1@lid") == "905305885409"

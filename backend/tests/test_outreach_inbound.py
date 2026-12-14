@@ -70,3 +70,16 @@ def test_garbage_and_other_events_never_raise(db):
     for bad in (None, [], "x", {"data": 5}, {"event": "connection.update", "data": {"state": "open"}}, {"data": {"key": 3}}):
         inbound.handle_payload(db, bad)
     assert db.get(Lead, 10).durum == "Yeni"
+
+
+def test_lid_without_alt_is_resolved_via_resolver(db):
+    p = payload(jid="223651932672007@lid")
+    assert inbound.handle_payload(db, p)["matched"] == 0
+    assert inbound.handle_payload(db, payload(jid="223651932672007@lid"), lambda lid: "905305885409")["matched"] == 1
+
+
+def test_resolver_failure_is_swallowed(db):
+    def boom(lid):
+        raise RuntimeError("evolution down")
+
+    assert inbound.handle_payload(db, payload(jid="1@lid"), boom)["matched"] == 0

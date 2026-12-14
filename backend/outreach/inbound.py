@@ -15,7 +15,7 @@ from __future__ import annotations
 import logging
 import re
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from sqlalchemy.orm import Session
 
@@ -57,7 +57,10 @@ def _phone_from_jid(jid: Any) -> Optional[str]:
     return to_msisdn(user.split(":")[0])
 
 
-def _sender_phone(item: dict) -> Optional[str]:
+Resolver = Callable[[str], Optional[str]]
+
+
+def _sender_phone(item: dict, resolver: Optional[Resolver] = None) -> Optional[str]:
     key = item.get("key") if isinstance(item.get("key"), dict) else {}
     for cand in (
         key.get("remoteJid"), key.get("remoteJidAlt"), key.get("senderPn"),
@@ -66,6 +69,12 @@ def _sender_phone(item: dict) -> Optional[str]:
         phone = _phone_from_jid(cand)
         if phone:
             return phone
+    lid = key.get("remoteJid")
+    if resolver and isinstance(lid, str) and lid.endswith("@lid"):
+        try:
+            return to_msisdn(resolver(lid) or "")
+        except Exception:  # noqa: BLE001 - çözülemezse mesaj yok sayılır
+            logger.info("outreach inbound: LID çözülemedi")
     return None
 
 
@@ -81,7 +90,7 @@ def _text(item: dict) -> str:
     return ""
 
 
-def handle_payload(db: Session, payload: Any) -> dict[str, int]:
+def handle_payload(db: Session, payload: Any, resolver: Optional[Resolver] = None) -> dict[str, int]:
     """Kaç mesajın ilgili bir gönderime eşlendiğini döndürür."""
     event = str((payload or {}).get("event", "")) if isinstance(payload, dict) else ""
     out = {"seen": 0, "matched": 0}
@@ -92,7 +101,7 @@ def handle_payload(db: Session, payload: Any) -> dict[str, int]:
         if key.get("fromMe") is True:
             continue
         out["seen"] += 1
-        phone = _sender_phone(item)
+        phone = _sender_phone(item, resolver)
         if not phone:
             logger.info("outreach inbound: numara çözülemedi (anahtarlar=%s)", sorted(key.keys()))
             continue
