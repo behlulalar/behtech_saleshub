@@ -60,6 +60,16 @@ def test_lid_with_alt_phone_matches(db):
     assert inbound.handle_payload(db, p)["matched"] == 1
 
 
+def test_only_first_reply_is_logged_but_later_refusal_is_applied(db):
+    inbound.handle_payload(db, payload("Merhaba"))
+    assert inbound.handle_payload(db, payload("yarın bakarız"))["matched"] == 0
+    assert db.query(LeadActivity).filter_by(activity_type="cevap_geldi").count() == 1
+    assert db.get(Lead, 10).durum == "İletişime Geçildi"
+    assert inbound.handle_payload(db, payload("aslında ilgilenmiyorum"))["matched"] == 1
+    assert db.get(Lead, 10).durum == "Olumsuz"
+    assert db.query(LeadActivity).filter_by(activity_type="cevap_geldi").count() == 2
+
+
 def test_retry_does_not_duplicate_and_does_not_reopen_status(db):
     inbound.handle_payload(db, payload())
     assert inbound.handle_payload(db, payload())["matched"] == 0
