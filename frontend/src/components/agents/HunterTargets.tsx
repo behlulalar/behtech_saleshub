@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api';
-import { AlertTriangle, Check, Loader2, Plus, Radar, Save, Trash2 } from '../../ui-icons';
+import { AlertTriangle, Check, Loader2, PauseCircle, Play, Plus, Radar, Save, Trash2 } from '../../ui-icons';
 import type { AgentInfo, AgentRunItem, Category } from '../../types';
 
 export interface HunterSegment {
@@ -9,6 +9,7 @@ export interface HunterSegment {
   district: string;
   category: string;
   priority: 'yuksek' | 'orta' | 'dusuk';
+  active: boolean;
 }
 
 interface Props {
@@ -30,11 +31,12 @@ function readSegments(config: Record<string, unknown>): HunterSegment[] {
     district: String(s.district ?? ''),
     category: String(s.category ?? ''),
     priority: (s.priority as HunterSegment['priority']) ?? 'orta',
+    active: s.active !== false,
   }));
 }
 
 function segmentKey(s: HunterSegment): string {
-  return JSON.stringify([s.sector.trim(), s.city.trim(), s.district.trim(), s.category, s.priority]);
+  return JSON.stringify([s.sector.trim(), s.city.trim(), s.district.trim(), s.category, s.priority, s.active]);
 }
 
 /** Elle başlatılan taramanın sonucunu sade bir cümleye çevirir. */
@@ -93,7 +95,7 @@ export default function HunterTargets({ agent, onChanged }: Props) {
   const add = () => {
     setSegments((list) => [
       ...list,
-      { sector: '', city: '', district: '', category: categories[0]?.id ?? '', priority: 'orta' },
+      { sector: '', city: '', district: '', category: categories[0]?.id ?? '', priority: 'orta', active: true },
     ]);
     setSaved(false);
   };
@@ -176,7 +178,9 @@ export default function HunterTargets({ agent, onChanged }: Props) {
           {segments.map((s, i) => (
             <div
               key={i}
-              className={`grid items-center gap-2 rounded-md sm:grid-cols-[repeat(5,minmax(0,1fr))_auto_auto] ${
+              className={`grid items-center gap-2 rounded-md sm:grid-cols-[repeat(5,minmax(0,1fr))_auto_auto_auto] ${
+                s.active ? '' : 'opacity-60'
+              } ${
                 unsavedRows[i] ? 'outline outline-2 outline-offset-4 outline-amber-400' : ''
               }`}
             >
@@ -229,12 +233,21 @@ export default function HunterTargets({ agent, onChanged }: Props) {
               <button
                 type="button"
                 className="btn-secondary justify-self-start py-1.5 text-sm"
-                disabled={unsavedRows[i] || scanning !== null}
-                title={unsavedRows[i] ? 'Önce hedefleri kaydedin' : 'Bu hedefi şimdi tarar (en fazla 5 Places sorgusu)'}
+                disabled={unsavedRows[i] || scanning !== null || !s.active}
+                title={!s.active ? 'Pasif hedef taranmaz' : unsavedRows[i] ? 'Önce hedefleri kaydedin' : 'Bu hedefi şimdi tarar (en fazla 5 Places sorgusu)'}
                 onClick={() => void scan(i)}
               >
                 {scanning === i ? <Loader2 size={15} className="animate-spin" /> : <Radar size={15} />}
                 {scanning === i ? 'Taranıyor…' : 'Şimdi tara'}
+              </button>
+              <button
+                type="button"
+                className="justify-self-center px-1 text-surface-800/60 hover:text-surface-900"
+                aria-label={s.active ? 'Hedefi pasife al' : 'Hedefi aktife al'}
+                title={s.active ? 'Pasife al (taranmaz, listede kalır)' : 'Aktife al'}
+                onClick={() => update(i, { active: !s.active })}
+              >
+                {s.active ? <PauseCircle size={16} /> : <Play size={16} />}
               </button>
               <button
                 type="button"
@@ -249,6 +262,7 @@ export default function HunterTargets({ agent, onChanged }: Props) {
               >
                 <Trash2 size={16} />
               </button>
+              {!s.active ? <span className="col-span-full text-xs text-surface-800/60">Pasif: taranmaz.</span> : null}
               {scanResult?.row === i ? (
                 <p role="status" className={`col-span-full text-xs ${scanResult.ok ? 'text-emerald-700' : 'text-rose-700'}`}>
                   {scanResult.text}
