@@ -186,3 +186,21 @@ def test_auto_plan_approves_manually_prepared_batch_when_auto_approve(db):
     res = planner.auto_plan(db, ORG, now_utc=utc(DAY, 18, 40), rng=random.Random(2))
     assert res["action"] == "onaylandı" and res["approved"]["approved"] == 1
     assert db.query(OutreachMessage).filter_by(status="approved").count() == 1
+
+
+def test_feed_log_and_tomorrow_preview(db):
+    from outreach import feed
+
+    for i in range(3):
+        lead(db, f"Salon {i}", phone=f"0532 111 22 3{i}")
+    planner.save_settings(db, ORG, config={"auto_approve": True})
+    planner.auto_plan(db, ORG, now_utc=utc(DAY, 18, 40), rng=random.Random(1))
+    log = feed.build_log(db, ORG, DAY)
+    kinds = {e["kind"] for e in log}
+    assert {"batch", "approve"} <= kinds
+    assert log[0]["at"] >= log[-1]["at"]
+    prev = feed.tomorrow_preview(db, ORG, planner.get_settings(db, ORG)[1], DAY)
+    assert prev["cap"] == 5 and prev["eligible"] == 0 and prev["next"] == []  # hepsi bugünün partisinde
+    lead(db, "Yeni Salon", phone="0532 111 22 99")
+    prev = feed.tomorrow_preview(db, ORG, planner.get_settings(db, ORG)[1], DAY)
+    assert prev["eligible"] == 1 and prev["next"] == ["Yeni Salon"] and prev["count"] == 1
