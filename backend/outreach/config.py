@@ -24,6 +24,7 @@ DEFAULTS: dict[str, Any] = {
     "min_delay_min": 4,
     "max_delay_min": 10,
     "paused": False,
+    "auto_approve": False,  # açıksa hazırlanan parti sahibi onayı beklemeden onaylanır
 }
 
 HARD_MAX_DAILY_CAP = 40
@@ -71,4 +72,5 @@ def validate_config(cfg: dict[str, Any]) -> dict[str, Any]:
     out["categories"] = [str(c) for c in out["categories"]]
     out["template_ids"] = [int(t) for t in out["template_ids"]]
     out["paused"] = bool(out["paused"])
+    out["auto_approve"] = bool(out["auto_approve"])
     return out

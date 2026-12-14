@@ -200,6 +200,30 @@ def approve(
     return {"approved": approved, "skipped": skipped}
 
 
+def auto_plan(db: Session, org_id: int, *, now_utc: Optional[datetime] = None, rng: Optional[random.Random] = None) -> dict[str, Any]:
+    """Günde bir kez (o gün hiç kayıt yoksa) partiyi kendiliğinden hazırlar; "auto_approve" açıksa onaylar da.
+    Cron her dakika çağırır; pencere dışında, duraklatılmışken ya da bugün zaten parti varsa bir şey yapmaz."""
+    now_utc = now_utc or datetime.utcnow()
+    local = now_utc.replace(tzinfo=timezone.utc).astimezone(APP_TZ)
+    _, cfg = get_settings(db, org_id)
+    if cfg["paused"] or not cfg["categories"] or not cfg["template_ids"]:
+        return {"action": "yok"}
+    now_min = local.hour * 60 + local.minute
+    if not minutes(cfg["window_start"]) <= now_min < minutes(cfg["window_end"]):
+        return {"action": "pencere dışı"}
+    today = db.query(OutreachMessage.id).filter(
+        OutreachMessage.organization_id == org_id, OutreachMessage.batch_date == local.date().isoformat()
+    ).first()
+    if today:
+        return {"action": "bugün hazırlandı"}
+    result = prepare_batch(db, org_id, now_utc=now_utc, rng=rng)
+    out: dict[str, Any] = {"action": "hazırlandı", **result}
+    if result.get("created") and cfg.get("auto_approve"):
+        out["approved"] = approve(db, org_id, now_utc=now_utc, rng=rng)
+        out["action"] = "hazırlandı ve onaylandı"
+    return out
+
+
 def cancel(db: Session, org_id: int, ids: list[int]) -> int:
     n = (
         db.query(OutreachMessage)
