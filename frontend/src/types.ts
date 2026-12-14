@@ -1794,6 +1794,7 @@ export interface OutreachConfig {
   min_delay_min: number;
   max_delay_min: number;
   paused: boolean;
+  auto_approve?: boolean;
 }
 
 export interface OutreachItem {

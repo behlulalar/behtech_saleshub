@@ -224,7 +224,7 @@ export default function OutreachView() {
           <p className="py-6 text-sm text-surface-800/60">
             {data.mode === 'off'
               ? 'Mesaj hattı kapalı, bu yüzden hiçbir şey hazırlanmaz. Yukarıda ayarları kaydedin, sonra modu Deneme (göndermeden dene) ya da Açık yapın.'
-              : `Bugün için hazırlanmış mesaj yok. Önce "Bugünün mesajlarını hazırla", sonra çıkan listeyi görüp "Hepsini onayla" deyin. Onaylananlar ${config.window_start}–${config.window_end} arasına yayılarak gider.`}
+              : `Bugün için hazırlanmış mesaj yok. Mod Açıkken parti her gün ${config.window_start}'da kendiliğinden hazırlanır${config.auto_approve ? ' ve onaylanır' : '; çıkan listeyi görüp "Hepsini onayla" demeniz yeterli'}. Hemen denemek için "Bugünün mesajlarını hazırla"ya basabilirsiniz.`}
           </p>
         ) : (
           <ul>
@@ -391,6 +391,15 @@ function SettingsForm({
             <label className="text-xs text-surface-800/70">Bitiş<br /><input type="time" className={field} value={draft.window_end} onChange={(e) => change({ ...draft, window_end: e.target.value })} /></label>
             <label className="text-xs text-surface-800/70">Günde en çok<br /><input type="number" min={1} max={40} className={field} value={draft.daily_cap} onChange={(e) => num('daily_cap', e.target.value)} /></label>
           </div>
+          <label className="mt-4 flex items-start gap-2 text-sm text-surface-900">
+            <input type="checkbox" className="mt-1" checked={!!draft.auto_approve} onChange={(e) => change({ ...draft, auto_approve: e.target.checked })} />
+            <span>
+              Otomatik onayla
+              <span className="block text-xs text-surface-800/60">
+                Kapalıyken: parti her gün pencere başında kendiliğinden hazırlanır, ama siz "Hepsini onayla" deyince gider. Açıkken: onay beklemeden gider (mod Açık olmalı).
+              </span>
+            </span>
+          </label>
           <button type="button" onClick={() => setAdvanced(!advanced)} aria-expanded={advanced} className="mt-3 text-xs text-surface-800/60 hover:text-surface-900">
             {advanced ? 'Gelişmişi gizle' : 'Gelişmiş ayarlar (bekleme süresi, ısınma)'}
           </button>
