@@ -166,7 +166,11 @@ async def webhook(secret: str, request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Not found")
     try:
         payload = await request.json()
-        return {"ok": True, **inbound.handle_payload(db, payload)}
+        try:
+            resolver = EvolutionClient().phone_for_lid
+        except EvolutionNotConfigured:
+            resolver = None
+        return {"ok": True, **inbound.handle_payload(db, payload, resolver)}
     except Exception:  # noqa: BLE001 - webhook hiçbir zaman 5xx dönmemeli
         db.rollback()
         return {"ok": False}

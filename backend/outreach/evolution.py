@@ -85,6 +85,20 @@ class EvolutionClient:
             b64 = f"data:image/png;base64,{b64}"
         return {"qr": b64 or None, "pairing_code": data.get("pairingCode")}
 
+    def phone_for_lid(self, lid_jid: str) -> str | None:
+        """WhatsApp bazı konuşmaları numara yerine gizli kimlikle (LID) bildirir. Aynı konuşmadaki bizim
+        giden mesajlarımızda `remoteJidAlt` gerçek numarayı taşır; onu Evolution kaydından okuruz."""
+        data = self._request(
+            "POST", f"/chat/findMessages/{self.instance}", json={"where": {"key": {"remoteJid": lid_jid}}, "limit": 20}
+        )
+        recs = data.get("messages", {}).get("records") if isinstance(data, dict) and isinstance(data.get("messages"), dict) else data
+        for rec in recs if isinstance(recs, list) else []:
+            key = rec.get("key") if isinstance(rec, dict) and isinstance(rec.get("key"), dict) else {}
+            alt = key.get("remoteJidAlt")
+            if isinstance(alt, str) and alt.endswith("@s.whatsapp.net"):
+                return alt.split("@")[0]
+        return None
+
     def logout(self) -> None:
         self._request("DELETE", f"/instance/logout/{self.instance}")
 
