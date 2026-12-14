@@ -115,11 +115,6 @@ export default function OutreachView() {
     <div className="min-w-0 space-y-8 pb-10">
       {dialog}
 
-      <p className="text-sm text-surface-800/75">
-        Mesaj hattı, yeni müşterilere <strong>ilk mesajı</strong> sizin yerinize WhatsApp'tan gönderir. Üç adım: numarayı bağla, kime ve ne
-        gideceğini seç, sonra her gün gönderimi başlat. Sonraki mesajlaşmayı siz telefondan sürdürürsünüz.
-      </p>
-
       <ConnectionCard confirm={confirm} />
 
       <SettingsForm
@@ -133,7 +128,7 @@ export default function OutreachView() {
       {/* Durum */}
       <section>
         <div className="flex flex-wrap items-center gap-3 border-b border-surface-900 pb-2">
-          <h3 className="eyebrow">3 · Gönderimi başlat</h3>
+          <h3 className="eyebrow">Gönderim</h3>
           <div role="group" aria-label="Mesaj hattı modu" className="ml-auto flex overflow-hidden rounded border border-surface-300">
             {MODES.map((m) => (
               <button
@@ -163,7 +158,6 @@ export default function OutreachView() {
             {config.paused ? 'Duraklatıldı, sürdür' : 'Acil durdur'}
           </button>
         </div>
-        <p className="mt-2 text-xs text-surface-800/60">{MODES.find((m) => m.id === data.mode)?.hint}</p>
         <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-3">
           <div>
             <dt className="text-[11px] uppercase tracking-wide text-surface-500">Bugünkü sınır</dt>
@@ -176,11 +170,6 @@ export default function OutreachView() {
             </div>
           ))}
         </dl>
-        {!config.warmup_start ? (
-          <p className="mt-3 text-xs text-surface-800/60">
-            Isınma, ilk onayladığınız günde başlar: ilk hafta günde {config.warmup_start_cap}, sonra her hafta +{config.warmup_step} (en çok {config.daily_cap}).
-          </p>
-        ) : null}
       </section>
 
       {error ? <p className="text-sm text-red-700" role="alert">{error}</p> : null}
@@ -222,9 +211,7 @@ export default function OutreachView() {
 
         {queue.length === 0 ? (
           <p className="py-6 text-sm text-surface-800/60">
-            {data.mode === 'off'
-              ? 'Mesaj hattı kapalı, bu yüzden hiçbir şey hazırlanmaz. Yukarıda ayarları kaydedin, sonra modu Deneme (göndermeden dene) ya da Açık yapın.'
-              : `Bugün için hazırlanmış mesaj yok. Mod Açıkken parti her gün ${config.window_start}'da kendiliğinden hazırlanır${config.auto_approve ? ' ve onaylanır' : '; çıkan listeyi görüp "Hepsini onayla" demeniz yeterli'}. Hemen denemek için "Bugünün mesajlarını hazırla"ya basabilirsiniz.`}
+            {data.mode === 'off' ? 'Mesaj hattı kapalı.' : 'Bugün için mesaj yok.'}
           </p>
         ) : (
           <ul>
@@ -341,17 +328,16 @@ function SettingsForm({
   };
 
   const field = 'w-24 rounded border border-surface-300 bg-transparent px-2 py-1 text-sm font-mono';
-  const missing = !draft.categories.length ? 'Henüz hiçbir liste seçilmedi.' : !draft.template_ids.length ? 'Henüz mesaj seçilmedi.' : '';
+  const missing = !draft.categories.length ? 'Liste seç.' : !draft.template_ids.length ? 'Mesaj seç.' : '';
 
   return (
     <section>
       <div className="border-b border-surface-900 pb-2">
-        <h3 className="eyebrow">2 · Kime, hangi mesaj, ne zaman</h3>
+        <h3 className="eyebrow">Ayarlar</h3>
       </div>
       <div className="space-y-6 py-4">
         <fieldset>
-          <legend className="text-sm font-medium text-surface-900">Hangi listedeki müşterilere?</legend>
-          <p className="mb-2 text-xs text-surface-800/60">Yalnızca durumu "Yeni" olan, cep numarası kayıtlı ve daha önce mesaj gitmemiş müşteriler. Seçmediğiniz listeye hiçbir şey gitmez.</p>
+          <legend className="text-sm font-medium text-surface-900">Liste</legend>
           <div className="flex flex-wrap gap-x-5 gap-y-1.5">
             {cats.map((c) => (
               <label key={c.id} className="flex items-center gap-2 text-sm">
@@ -364,8 +350,7 @@ function SettingsForm({
         </fieldset>
 
         <fieldset>
-          <legend className="text-sm font-medium text-surface-900">Hangi mesaj?</legend>
-          <p className="mb-2 text-xs text-surface-800/60">Birden fazla seçerseniz sırayla dönerler, böylece hangisinin daha çok cevap aldığı ölçülür. Mesajları müşteri kartındaki mesaj bölümünden şablon olarak kaydedersiniz.</p>
+          <legend className="text-sm font-medium text-surface-900">Mesaj</legend>
           {tpls.length === 0 ? (
             <p className="text-xs text-surface-500">Kayıtlı şablon yok.</p>
           ) : (
@@ -373,10 +358,7 @@ function SettingsForm({
               {tpls.map((t) => (
                 <label key={t.id} className="flex items-start gap-2 text-sm">
                   <input className="mt-1" type="checkbox" checked={draft.template_ids.includes(t.id)} onChange={() => change({ ...draft, template_ids: toggle(draft.template_ids, t.id) })} />
-                  <span>
-                    <span className="font-medium">{t.name}</span>
-                    <span className="block text-xs text-surface-500">{t.body.length > 110 ? `${t.body.slice(0, 110)}…` : t.body}</span>
-                  </span>
+                  <span className="font-medium" title={t.body}>{t.name}</span>
                 </label>
               ))}
             </div>
@@ -384,8 +366,7 @@ function SettingsForm({
         </fieldset>
 
         <fieldset>
-          <legend className="text-sm font-medium text-surface-900">Hangi saatlerde, günde kaç mesaj?</legend>
-          <p className="mb-2 text-xs text-surface-800/60">Mesajlar bu saat aralığına rastgele aralıklarla yayılır; hepsi aynı anda gitmez. Yeni numara ban yememek için ilk hafta düşük başlar.</p>
+          <legend className="text-sm font-medium text-surface-900">Saat</legend>
           <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
             <label className="text-xs text-surface-800/70">Başlangıç<br /><input type="time" className={field} value={draft.window_start} onChange={(e) => change({ ...draft, window_start: e.target.value })} /></label>
             <label className="text-xs text-surface-800/70">Bitiş<br /><input type="time" className={field} value={draft.window_end} onChange={(e) => change({ ...draft, window_end: e.target.value })} /></label>
@@ -393,15 +374,10 @@ function SettingsForm({
           </div>
           <label className="mt-4 flex items-start gap-2 text-sm text-surface-900">
             <input type="checkbox" className="mt-1" checked={!!draft.auto_approve} onChange={(e) => change({ ...draft, auto_approve: e.target.checked })} />
-            <span>
-              Otomatik onayla
-              <span className="block text-xs text-surface-800/60">
-                Kapalıyken: parti her gün pencere başında kendiliğinden hazırlanır, ama siz "Hepsini onayla" deyince gider. Açıkken: onay beklemeden gider (mod Açık olmalı).
-              </span>
-            </span>
+            <span>Otomatik onayla</span>
           </label>
           <button type="button" onClick={() => setAdvanced(!advanced)} aria-expanded={advanced} className="mt-3 text-xs text-surface-800/60 hover:text-surface-900">
-            {advanced ? 'Gelişmişi gizle' : 'Gelişmiş ayarlar (bekleme süresi, ısınma)'}
+            {advanced ? 'Gelişmişi gizle' : 'Gelişmiş'}
           </button>
           {advanced ? (
             <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-3">
@@ -422,15 +398,14 @@ function SettingsForm({
               missing
             ) : (
               <>
-                Kayıtlı ayarla şu an gönderime uygun <strong className="font-mono">{eligible}</strong> müşteri var; günde en çok{' '}
-                <strong className="font-mono">{config.daily_cap}</strong> mesaj, <strong className="font-mono">{config.window_start}–{config.window_end}</strong> arasında.
+                <strong className="font-mono">{eligible}</strong> uygun müşteri · günde en çok <span className="font-mono">{config.daily_cap}</span> · <span className="font-mono">{config.window_start}–{config.window_end}</span>
               </>
             )}
           </p>
           <div className="flex items-center gap-3">
             <button type="button" disabled={busy || !dirty} onClick={() => void save()} className="btn-primary text-xs disabled:opacity-50">Kaydet</button>
-            {saved && !dirty ? <span className="inline-flex items-center gap-1 text-xs text-emerald-700"><Check size={13} /> Kaydedildi. Mesajlar henüz gitmez: aşağıda 3. adımı yapın.</span> : null}
-            {dirty ? <span className="text-xs text-amber-700">Kaydedilmemiş değişiklik var</span> : null}
+            {saved && !dirty ? <span className="inline-flex items-center gap-1 text-xs text-emerald-700"><Check size={13} /> Kaydedildi</span> : null}
+            {dirty ? <span className="text-xs text-amber-700">Kaydedilmedi</span> : null}
           </div>
         </div>
       </div>
@@ -511,7 +486,7 @@ function ConnectionCard({ confirm }: { confirm: (o: { title?: string; message: s
   return (
     <section>
       <div className="flex flex-wrap items-center gap-3 border-b border-surface-900 pb-2">
-        <h3 className="eyebrow">1 · WhatsApp numarası</h3>
+        <h3 className="eyebrow">WhatsApp</h3>
         <span className={`ml-auto text-xs ${state === 'open' ? 'text-emerald-700' : 'text-surface-800/70'}`}>
           <span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${state === 'open' ? 'bg-emerald-600' : 'bg-surface-400'}`} aria-hidden />
           {configured ? label : 'Sunucuda tanımlı değil'}
