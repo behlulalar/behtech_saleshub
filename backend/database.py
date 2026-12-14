@@ -220,6 +220,39 @@ class Lead(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
+class OutreachSettings(Base):
+    """Otomatik ilk mesaj gönderimi ayarları (şirket başına bir satır). Ayrıntı: docs/ai/AJAN-EKIBI-TASARIM.md §11.5."""
+
+    __tablename__ = "outreach_settings"
+
+    organization_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    mode = Column(String(10), nullable=False, default="off")  # off | dry (gerçek gönderim yok)
+    config_json = Column(Text, nullable=False, default="{}")
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class OutreachMessage(Base):
+    """Gönderim kuyruğu: bir lead'e gidecek tek mesaj ve yaşam döngüsü."""
+
+    __tablename__ = "outreach_messages"
+    __table_args__ = (Index("ix_outreach_org_status_time", "organization_id", "status", "scheduled_at"),)
+
+    id = Column(Integer, primary_key=True, index=True)
+    organization_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    lead_id = Column(Integer, ForeignKey("leads.id", ondelete="CASCADE"), nullable=False, index=True)
+    phone = Column(String(20), nullable=False)  # 905XXXXXXXXX
+    body = Column(Text, nullable=False)
+    variant = Column(String(120), nullable=True)
+    # planned → approved → sent → replied; ayrıca failed | cancelled | skipped
+    status = Column(String(12), nullable=False, default="planned")
+    batch_date = Column(String(10), nullable=False)  # İstanbul takvim günü
+    scheduled_at = Column(DateTime, nullable=True)  # naive UTC
+    approved_at = Column(DateTime, nullable=True)
+    sent_at = Column(DateTime, nullable=True)
+    error = Column(String(255), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
 class ApiUsageLog(Base):
     __tablename__ = "api_usage_logs"
     __table_args__ = (UniqueConstraint("user_id", "month", "sku_type", name="uq_api_usage_user_month_sku"),)
