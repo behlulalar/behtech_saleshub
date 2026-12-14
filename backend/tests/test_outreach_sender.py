@@ -162,3 +162,19 @@ def test_client_uses_flat_then_nested_body_and_hides_key():
     with pytest.raises(EvolutionError) as e:
         bad.send_text("905321112233", "z")
     assert "SECRETKEY" not in str(e.value) and e.value.definite
+
+
+def test_client_connect_qr_and_logout():
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path))
+        if request.url.path.endswith("/instance/connect/i"):
+            return httpx.Response(200, json={"base64": "AAA", "pairingCode": "ABCD1234", "count": 1})
+        return httpx.Response(200, json={})
+
+    c = EvolutionClient("http://evo", "i", "K", http=httpx.Client(transport=httpx.MockTransport(handler)))
+    r = c.connect_qr()
+    assert r["qr"] == "data:image/png;base64,AAA" and r["pairing_code"] == "ABCD1234"
+    c.logout()
+    assert ("DELETE", "/instance/logout/i") in seen

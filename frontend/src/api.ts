@@ -438,6 +438,14 @@ export const api = {
   cancelOutreach: (ids: number[]) =>
     request<{ cancelled: number }>('/outreach/cancel', { method: 'POST', body: JSON.stringify({ ids }) }),
 
+  getOutreachConnection: () =>
+    request<{ configured: boolean; state: 'open' | 'close' | 'connecting' | 'unknown'; error?: string }>('/outreach/connection'),
+
+  getOutreachQr: () =>
+    request<{ state: string; qr: string | null; pairing_code: string | null }>('/outreach/connection/qr', { method: 'POST' }),
+
+  logoutOutreach: () => request<{ state: string }>('/outreach/connection/logout', { method: 'POST' }),
+
   getAgentAlerts: () => request<{ alerts: AgentAlert[] }>('/agents/alerts'),
 
   getAgentRuns: (agentKey?: AgentKey, limit = 20) =>

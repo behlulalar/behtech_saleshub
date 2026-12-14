@@ -115,6 +115,8 @@ export default function OutreachView() {
     <div className="min-w-0 space-y-8 pb-10">
       {dialog}
 
+      <ConnectionCard confirm={confirm} />
+
       {/* Durum */}
       <section>
         <div className="flex flex-wrap items-center gap-3 border-b border-surface-900 pb-2">
@@ -382,6 +384,117 @@ function SettingsForm({
               Varsayılana dön
             </button>
           </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+type ConnState = 'open' | 'close' | 'connecting' | 'unknown';
+
+/** WhatsApp numarasının bağlantısı: durum, QR ile bağlama, bağlantıyı kesme. QR kısa sürede eskir; kart kendini yeniler. */
+function ConnectionCard({ confirm }: { confirm: (o: { title?: string; message: string; confirmLabel?: string; variant?: 'danger' | 'default' }) => Promise<boolean> }) {
+  const [state, setState] = useState<ConnState>('unknown');
+  const [configured, setConfigured] = useState(true);
+  const [qr, setQr] = useState<string | null>(null);
+  const [pairing, setPairing] = useState<string | null>(null);
+  const [showQr, setShowQr] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const refresh = useCallback(async () => {
+    try {
+      const r = await api.getOutreachConnection();
+      setConfigured(r.configured);
+      setState(r.state);
+      if (r.state === 'open') setShowQr(false);
+      setError(r.error ?? '');
+    } catch (e) {
+      setError(errText(e));
+    }
+  }, []);
+
+  const fetchQr = useCallback(async () => {
+    try {
+      const r = await api.getOutreachQr();
+      setState(r.state as ConnState);
+      setQr(r.qr);
+      setPairing(r.pairing_code);
+      setError('');
+    } catch (e) {
+      setError(errText(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    const t = window.setInterval(() => void refresh(), showQr ? 3000 : 30_000);
+    return () => window.clearInterval(t);
+  }, [refresh, showQr]);
+
+  useEffect(() => {
+    if (!showQr) return;
+    void fetchQr();
+    const t = window.setInterval(() => void fetchQr(), 25_000);
+    return () => window.clearInterval(t);
+  }, [showQr, fetchQr]);
+
+  const logout = async () => {
+    const ok = await confirm({
+      title: 'Bağlantıyı kes',
+      message: 'WhatsApp numaranın SalesHub oturumu kapatılacak. Gönderim durur. Emin misin?',
+      confirmLabel: 'Bağlantıyı kes',
+      variant: 'danger',
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await api.logoutOutreach();
+      await refresh();
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const label = state === 'open' ? 'Bağlı' : state === 'connecting' ? 'Bağlanıyor' : state === 'close' ? 'Bağlı değil' : 'Bilinmiyor';
+
+  return (
+    <section>
+      <div className="flex flex-wrap items-center gap-3 border-b border-surface-900 pb-2">
+        <h3 className="eyebrow">WhatsApp bağlantısı</h3>
+        <span className={`ml-auto text-xs ${state === 'open' ? 'text-emerald-700' : 'text-surface-800/70'}`}>
+          <span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${state === 'open' ? 'bg-emerald-600' : 'bg-surface-400'}`} aria-hidden />
+          {configured ? label : 'Sunucuda tanımlı değil'}
+        </span>
+      </div>
+      {error ? <p className="mt-2 text-xs text-red-700" role="alert">{error}</p> : null}
+      {configured && state !== 'open' ? (
+        <div className="mt-3">
+          {!showQr ? (
+            <>
+              <p className="mb-3 text-sm text-surface-800/70">Göndereceğin numarayı bağla: telefonunda WhatsApp, Bağlı cihazlar, Cihaz bağla.</p>
+              <button type="button" onClick={() => setShowQr(true)} className="btn-primary text-xs">QR kodu göster</button>
+            </>
+          ) : (
+            <div className="flex flex-wrap items-start gap-5">
+              <div className="flex h-52 w-52 items-center justify-center rounded border border-surface-200 bg-white p-2">
+                {qr ? <img src={qr} alt="WhatsApp eşleştirme QR kodu" className="h-full w-full" /> : <Loader2 size={20} className="animate-spin text-surface-400" />}
+              </div>
+              <div className="min-w-0 flex-1 text-sm text-surface-800/75">
+                <p>Telefonunda WhatsApp, Bağlı cihazlar, Cihaz bağla, ardından bu kodu tara.</p>
+                <p className="mt-1 text-xs text-surface-500">Kod kısa sürede yenilenir; bağlanınca bu kart kendiliğinden kapanır.</p>
+                {pairing ? <p className="mt-3 text-xs">QR olmazsa "telefon numarasıyla bağla" seçeneğinde bu kodu gir: <span className="font-mono text-sm text-surface-900">{pairing}</span></p> : null}
+                <button type="button" onClick={() => setShowQr(false)} className="mt-3 text-xs text-surface-800/60 hover:text-surface-900">Vazgeç</button>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : null}
+      {configured && state === 'open' ? (
+        <div className="mt-3">
+          <button type="button" disabled={busy} onClick={() => void logout()} className="text-xs text-surface-800/60 hover:text-surface-900">Bağlantıyı kes</button>
         </div>
       ) : null}
     </section>
