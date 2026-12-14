@@ -2,24 +2,17 @@ import {
   Calendar,
   CalendarClock,
   CheckCircle,
-  Bell,
-  ChevronDown,
-  ChevronUp,
-  ClipboardList,
   Edit2,
   AppIcon,
-  MessageSquareWarning,
   Plus,
   TrendingUp,
 } from '../ui-icons';
 import { useState, type ReactNode } from 'react';
 import type { TaskType } from './QuickTaskForm';
-import type { DashboardData, DashboardItem, DashboardTaskItem, ReminderItem, AutomationNotification } from '../types';
+import type { DashboardData, DashboardItem, DashboardTaskItem } from '../types';
 import { useLocale } from '../i18n/locale';
 import StatusBadge from './StatusBadge';
 import TodayTasks from './tasks/TodayTasks';
-import AgentAlerts from './agents/AgentAlerts';
-import { readDashboardSectionOpen, writeDashboardSectionOpen } from '../utils/dashboardSectionPrefs';
 
 interface Props {
   data: DashboardData | null;
@@ -34,7 +27,6 @@ interface Props {
   onSeeAllTasks?: () => void;
   userName?: string | null;
   /** Verilirse (şirket sahibi) panoda ajan bildirimleri kutusu gösterilir. */
-  onOpenAgents?: () => void;
 }
 
 /** Şablondaki {anahtar} yerlerine kalın değer koyar: "En acili {name}" → En acili <b>Fatih</b> */
@@ -92,7 +84,6 @@ export default function Dashboard({
   onAddTask,
   onSeeAllTasks,
   userName,
-  onOpenAgents,
 }: Props) {
   const [showAllNext, setShowAllNext] = useState(false);
   const [todoCount, setTodoCount] = useState(0);
@@ -222,9 +213,12 @@ export default function Dashboard({
 
           <div className="mt-6">
             <div className="flex items-baseline gap-2 border-b border-surface-900 pb-1.5">
-              <h3 className="eyebrow">{d.nextUpTitle}</h3>
-              <span className="ml-auto font-mono text-xs text-surface-500">{nextUp.length}</span>
+              <h3 className="eyebrow">{d.todayTitle}</h3>
+              <span className="ml-auto font-mono text-xs text-surface-500">{nextUp.length + todoCount}</span>
             </div>
+            <p className="mt-3 text-[11px] uppercase tracking-wide text-surface-500">
+              {d.customerWork} <span className="font-mono">{nextUp.length}</span>
+            </p>
             {nextUp.length === 0 ? (
               <p className="py-5 text-sm text-surface-800/60">{d.nextUpEmpty}</p>
             ) : (
@@ -278,7 +272,7 @@ export default function Dashboard({
           </div>
           <button onClick={() => onAddTask('gorusme', today)} className="btn-secondary w-full justify-center">
             <Plus size={16} />
-            {c.addTask}
+            {d.planMeeting}
           </button>
         </aside>
       </section>
@@ -365,46 +359,7 @@ export default function Dashboard({
         )}
       </div>
 
-      {onOpenAgents ? <AgentAlerts onOpenAgents={onOpenAgents} /> : null}
-
-      <AutomationList
-        title={d.automationTitle}
-        items={safeData.otomasyon_bildirimleri}
-        emptyText={d.noAutomationNotifications}
-        onEdit={onEditLead}
-        editTitle={c.edit}
-      />
-
       <div className="grid gap-4 lg:grid-cols-2">
-        {safeData.cevap_bekleyen_sayisi > 0 && (
-          <div className="lg:col-span-2">
-            <ReminderList
-              title={d.awaitingCustomers}
-              icon={MessageSquareWarning}
-              items={safeData.cevap_bekleyen_liste}
-              thresholdDays={safeData.cevap_bekleyen_gun}
-              onSelect={onSelectCategory}
-              onEdit={onEditLead}
-              daysLabel={c.days}
-              daysNoResponseLabel={c.daysNoResponse}
-              lastLabel={c.last}
-              editTitle={c.edit}
-            />
-          </div>
-        )}
-        <TaskList
-          title={d.todayTasksTitle}
-          icon={ClipboardList}
-          items={safeData.bugunku_gorevler_liste}
-          emptyText={d.noTasksToday}
-          onSelect={onSelectCategory}
-          onEdit={onEditLead}
-          onAdd={() => onAddTask('gorusme', today)}
-          addLabel={c.add}
-          addTaskLabel={c.addTask}
-          daysLabel={c.days}
-          editTitle={c.edit}
-        />
         <TaskList
           title={d.upcomingFollowUps}
           icon={CalendarClock}
@@ -415,7 +370,7 @@ export default function Dashboard({
           onEdit={onEditLead}
           onAdd={() => onAddTask('gorusme')}
           addLabel={c.add}
-          addTaskLabel={c.addTask}
+          addTaskLabel={d.planMeeting}
           daysLabel={c.days}
           editTitle={c.edit}
         />
@@ -547,102 +502,6 @@ function TaskList({
   );
 }
 
-function ReminderList({
-  title,
-  icon: Icon,
-  items,
-  thresholdDays,
-  onSelect,
-  onEdit,
-  daysLabel,
-  daysNoResponseLabel,
-  lastLabel,
-  editTitle,
-}: {
-  title: string;
-  icon: AppIcon;
-  items: ReminderItem[];
-  thresholdDays: number;
-  onSelect: (categoryId: string) => void;
-  onEdit: (leadId: number) => void;
-  daysLabel: string;
-  daysNoResponseLabel: string;
-  lastLabel: string;
-  editTitle: string;
-}) {
-  const [open, setOpen] = useState(() => readDashboardSectionOpen('awaitingReply'));
-
-  return (
-    <div className="card overflow-hidden border-orange-200">
-      <div className="border-b border-orange-100 bg-orange-50 px-3 py-2 lg:px-4 lg:py-2.5">
-        <button
-          type="button"
-          onClick={() =>
-            setOpen((v) => {
-              const next = !v;
-              writeDashboardSectionOpen('awaitingReply', next);
-              return next;
-            })
-          }
-          className="flex w-full items-center gap-2 rounded-lg text-left transition hover:bg-orange-100/50 lg:gap-2.5"
-          aria-expanded={open}
-        >
-          <Icon size={16} className="shrink-0 text-orange-600" />
-          <h3 className="min-w-0 flex-1 text-xs font-semibold text-orange-900 lg:text-sm">{title}</h3>
-          <span className="rounded bg-orange-100 px-2 py-0.5 text-xs font-medium tabular-nums text-orange-700">
-            {items.length}
-          </span>
-          <span className="hidden text-xs text-orange-700/70 sm:inline">
-            {thresholdDays}+ {daysNoResponseLabel}
-          </span>
-          <span className="shrink-0 text-orange-700/50" aria-hidden>
-            {open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-          </span>
-        </button>
-        {!open ? (
-          <p className="mt-1 pl-6 text-[11px] text-orange-700/65 sm:hidden">
-            {thresholdDays}+ {daysNoResponseLabel}
-          </p>
-        ) : null}
-      </div>
-      {open ? (
-        <div className="divide-y divide-surface-100">
-          {items.map((item) => (
-            <div
-              key={`${item.id}-${item.last_contact_date}`}
-              className="flex items-center gap-2 px-3 py-2 transition hover:bg-orange-50/40 sm:px-4"
-            >
-              <button
-                type="button"
-                onClick={() => onSelect(item.category)}
-                className="flex min-w-0 flex-1 items-center gap-2 text-left sm:gap-3"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-surface-900">{item.isletme_adi}</p>
-                  <p className="truncate text-xs text-surface-800/50">
-                    {item.category_label}
-                    {item.detail ? ` · ${item.detail}` : ''}
-                  </p>
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className="text-xs font-semibold tabular-nums text-orange-600 sm:text-sm">
-                    {item.days_waiting} {daysLabel}
-                  </p>
-                  <p className="hidden text-[11px] text-surface-800/50 sm:block">
-                    {lastLabel}: {item.last_contact_date}
-                  </p>
-                  <StatusBadge durum={item.durum} size="xs" />
-                </div>
-              </button>
-              <EditButton onClick={() => onEdit(item.id)} title={editTitle} />
-            </div>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 function LeadList({
   title,
   icon: Icon,
@@ -707,70 +566,6 @@ function SummaryStat({ label, value }: { label: string; value: string | number }
     <div className="border-t border-surface-200 px-1 py-2">
       <p className="text-[11px] text-surface-800/50">{label}</p>
       <p className="kpi-number text-lg font-bold leading-tight lg:text-2xl">{value}</p>
-    </div>
-  );
-}
-
-function AutomationList({
-  title,
-  items,
-  emptyText,
-  onEdit,
-  editTitle,
-}: {
-  title: string;
-  items: AutomationNotification[];
-  emptyText: string;
-  onEdit: (leadId: number) => void;
-  editTitle: string;
-}) {
-  const [open, setOpen] = useState(() => readDashboardSectionOpen('automationNotifications'));
-
-  return (
-    <div className="card overflow-hidden border-brand-100">
-      <div className="border-b border-surface-200 bg-brand-50/40 px-3 py-2 lg:px-4 lg:py-2.5">
-        <button
-          type="button"
-          onClick={() =>
-            setOpen((v) => {
-              const next = !v;
-              writeDashboardSectionOpen('automationNotifications', next);
-              return next;
-            })
-          }
-          className="flex w-full items-center gap-2 rounded-lg text-left transition hover:bg-brand-50/80 lg:gap-2.5"
-          aria-expanded={open}
-        >
-          <Bell size={16} className="shrink-0 text-brand-500" />
-          <h3 className="eyebrow min-w-0 flex-1">{title}</h3>
-          <span className="rounded bg-white px-2 py-0.5 text-xs font-medium tabular-nums text-surface-800/60">
-            {items.length}
-          </span>
-          <span className="shrink-0 text-surface-800/40" aria-hidden>
-            {open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-          </span>
-        </button>
-      </div>
-      {open ? (
-        <div className="divide-y divide-surface-100">
-          {items.length === 0 ? (
-            <p className="px-4 py-8 text-center text-sm text-surface-800/40">{emptyText}</p>
-          ) : (
-            items.map((item) => (
-              <div
-                key={`${item.kind}-${item.id}-${item.message}`}
-                className="flex items-start gap-2 px-3.5 py-2.5 lg:px-4 lg:py-3"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm text-surface-900">{item.message}</p>
-                  <p className="mt-0.5 text-xs text-surface-800/50">{item.category_label}</p>
-                </div>
-                <EditButton onClick={() => onEdit(item.id)} title={editTitle} />
-              </div>
-            ))
-          )}
-        </div>
-      ) : null}
     </div>
   );
 }

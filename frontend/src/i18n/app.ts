@@ -270,6 +270,9 @@ export interface AppCopy {
     sentenceUrgent: string;
     sentenceAwaiting: string;
     nextUpTitle: string;
+    todayTitle: string;
+    customerWork: string;
+    planMeeting: string;
     nextUpEmpty: string;
     nextUpMore: string;
     nextUpLess: string;
@@ -1161,6 +1164,9 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       sentenceUrgent: 'En acili {name}: {days} gündür ses yok.',
       sentenceAwaiting: '{count} işletme {days} günden uzun süredir cevap vermiyor.',
       nextUpTitle: 'Sıradaki işler',
+      todayTitle: 'Bugün',
+      customerWork: 'Müşteri işleri',
+      planMeeting: 'Görüşme planla',
       nextUpEmpty: 'Sırada iş yok. Yeni bir görev ekleyebilir ya da bir listeden işletme seçebilirsin.',
       nextUpMore: '{count} iş daha',
       nextUpLess: 'Daha az göster',
@@ -2082,6 +2088,9 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
       sentenceUrgent: 'Most urgent: {name}, silent for {days} days.',
       sentenceAwaiting: '{count} businesses have not replied for more than {days} days.',
       nextUpTitle: 'Next up',
+      todayTitle: 'Today',
+      customerWork: 'Customer work',
+      planMeeting: 'Plan a meeting',
       nextUpEmpty: 'Nothing queued. Add a task or pick a business from a list.',
       nextUpMore: '{count} more',
       nextUpLess: 'Show less',
