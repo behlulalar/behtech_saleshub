@@ -167,6 +167,14 @@ class Settings(BaseSettings):
     enrichment_fetch_max_bytes: int = 1_500_000
     enrichment_user_agent: str = "BehTechSalesHubBot/1.0 (+https://saleshub.behtechlabs.com)"
 
+    # Otomatik ilk mesaj gönderimi (WhatsApp, Evolution API). SalesHub'a ayrılmış, diğer sistemlerden ayrı örnek.
+    # Anahtar ve gizli kelime yalnızca .env'de durur; log ve hata mesajına yazılmaz.
+    evolution_base_url: str = ""
+    evolution_instance: str = ""
+    evolution_api_key: str = ""
+    evolution_timeout_sec: float = 20.0
+    outreach_webhook_secret: str = ""
+
     model_config = SettingsConfigDict(env_file=".env")
 
     @property
