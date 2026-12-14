@@ -20,7 +20,7 @@ def main() -> int:
     try:
         for (org_id,) in db.query(OutreachSettings.organization_id).filter(OutreachSettings.mode == "on").all():
             plan = auto_plan(db, org_id)
-            if plan["action"].startswith("hazırlandı"):
+            if plan["action"].startswith(("hazırlandı", "onaylandı")):
                 print(f"[outreach] org={org_id} {plan}")
             result = send_due(db, org_id)
             if result["action"] in ("gönderildi", "atlandı", "hata", "otomatik duraklatıldı", "bağlı değil", "kontrol hatası", "yapılandırma yok"):
