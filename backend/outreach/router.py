@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from app_timezone import local_today
 from database import Lead, OutreachMessage, User, get_db
 from config import settings
-from outreach import inbound, planner
+from outreach import feed, inbound, planner
 from outreach.config import DEFAULTS, MODES
 from outreach.evolution import EvolutionClient, EvolutionError, EvolutionNotConfigured
 from roles import get_org_id, require_owner
@@ -76,6 +76,8 @@ def overview(db: Session = Depends(get_db), user: User = Depends(require_owner))
         "counts": counts,
         "eligible_count": len(planner.eligible_leads(db, org, cfg, limit=1000)),
         "queue": [_msg_out(m, name) for m, name in rows],
+        "log": feed.build_log(db, org, today),
+        "tomorrow": feed.tomorrow_preview(db, org, cfg, today),
     }
 
 
