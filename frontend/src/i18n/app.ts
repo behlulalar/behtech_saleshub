@@ -846,7 +846,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'intel-ai-usage': 'Yapay zekâ bağlantısı',
         'intel-agent': 'Araştırmacı',
         'intel-agents': 'Ajanlar',
-        'intel-outreach': 'Tanıtım',
+        'intel-outreach': 'Mesaj hattı',
         'intel-competitors': 'Rakipler',
       },
     },
@@ -982,7 +982,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         },
         'intel-outreach': {
           title: 'Asistan',
-          description: 'Yeni müşterilere ilk tanıtım mesajını otomatik gönder',
+          description: 'Yeni müşterilere ilk mesajı otomatik gönder, cevapları takip et',
         },
         'intel-competitors': {
           title: 'Asistan',
@@ -1775,7 +1775,7 @@ export const appCopy: Record<LandingLocale, AppCopy> = {
         'intel-ai-usage': 'AI connection',
         'intel-agent': 'Agent',
         'intel-agents': 'Agents',
-        'intel-outreach': 'Intro',
+        'intel-outreach': 'Message line',
         'intel-competitors': 'Competitors',
       },
     },
