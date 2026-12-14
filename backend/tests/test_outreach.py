@@ -174,3 +174,15 @@ def test_auto_plan_respects_pause(db):
     lead(db, "Salon")
     planner.save_settings(db, ORG, config={"paused": True})
     assert planner.auto_plan(db, ORG, now_utc=utc(DAY, 18, 40))["action"] == "yok"
+
+
+def test_auto_plan_approves_manually_prepared_batch_when_auto_approve(db):
+    lead(db, "Salon", phone="0532 111 22 30")
+    planner.prepare_batch(db, ORG, now_utc=utc(DAY, 10), rng=random.Random(1))  # elle hazırlandı, onay bekliyor
+    assert db.query(OutreachMessage).filter_by(status="planned").count() == 1
+    assert planner.auto_plan(db, ORG, now_utc=utc(DAY, 18, 40))["action"] == "bugün hazırlandı"  # kutu kapalı
+    planner.save_settings(db, ORG, config={"auto_approve": True})
+    assert planner.auto_plan(db, ORG, now_utc=utc(DAY, 10))["action"] == "pencere dışı"
+    res = planner.auto_plan(db, ORG, now_utc=utc(DAY, 18, 40), rng=random.Random(2))
+    assert res["action"] == "onaylandı" and res["approved"]["approved"] == 1
+    assert db.query(OutreachMessage).filter_by(status="approved").count() == 1

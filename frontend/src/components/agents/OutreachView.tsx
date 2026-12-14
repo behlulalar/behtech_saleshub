@@ -180,6 +180,9 @@ export default function OutreachView() {
         <div className="flex flex-wrap items-center gap-2 border-b border-surface-900 pb-2">
           <h3 className="eyebrow">Bugünün mesajları</h3>
           <span className="font-mono text-xs text-surface-500">{queue.length}</span>
+          {config.auto_approve ? (
+            <span className="ml-auto text-xs text-surface-800/60">Otomatik: hazırlanır ve onaylanır</span>
+          ) : (
           <div className="ml-auto flex gap-2">
             <button
               type="button"
@@ -207,6 +210,7 @@ export default function OutreachView() {
               Hepsini onayla ({planned.length})
             </button>
           </div>
+          )}
         </div>
 
         {queue.length === 0 ? (

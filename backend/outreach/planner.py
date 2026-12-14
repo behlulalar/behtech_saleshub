@@ -215,6 +215,13 @@ def auto_plan(db: Session, org_id: int, *, now_utc: Optional[datetime] = None, r
         OutreachMessage.organization_id == org_id, OutreachMessage.batch_date == local.date().isoformat()
     ).first()
     if today:
+        # Sahip partiyi elle hazırladıysa ve otomatik onay açıksa, onay bekleyenler pencerede onaylanır.
+        if cfg.get("auto_approve") and db.query(OutreachMessage.id).filter(
+            OutreachMessage.organization_id == org_id,
+            OutreachMessage.batch_date == local.date().isoformat(),
+            OutreachMessage.status == "planned",
+        ).first():
+            return {"action": "onaylandı", "approved": approve(db, org_id, now_utc=now_utc, rng=rng)}
         return {"action": "bugün hazırlandı"}
     result = prepare_batch(db, org_id, now_utc=now_utc, rng=rng)
     out: dict[str, Any] = {"action": "hazırlandı", **result}
