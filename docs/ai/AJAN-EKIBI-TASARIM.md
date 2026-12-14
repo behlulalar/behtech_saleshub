@@ -494,12 +494,31 @@ Sahip kararları ve uygulama (2026-12-10, `agents/marketing_drafter.py`):
   yasak; "kampanya" yalnızca fikir türünde. Selamlama ve imzayı kod yazar.
 - **Onay:** sahibe tarihsiz görev açılır ("Pazarlama taslağı: …", metin açıklamada, "Gönderilmedi"); hiçbir şey gönderilmez.
 
-### 11.5 Kademe 4 — Gönderim
+### 11.5 Kademe 4 — Gönderim (WhatsApp, Evolution API)
 
-- Onaylı taslakları WhatsApp/e-posta ile gönderir; model kullanmaz.
-- Ön koşullar: kademe 2'de taslak onay oranının yüksek olması, gönderim kanalının (WhatsApp Business API veya
-  e-posta) hukuki ve teknik kurulumu (ticari ileti izni dahil), günlük gönderim sınırı, "gönderme listesi".
-- Her gönderim için ayrı sahip onayı (en azından ilk aylarda).
+**Sahip kararları (2026-12-14):**
+
+- Kapsam: yalnızca **ilk tanıtım mesajı** otomatik gider. Takip mesajlarını sahip elle sürdürür.
+- Kanal: Evolution API, WhatsApp Web modu. SalesHub'ın bağlantısı diğer sistemlerden (ör. Aurora) **tamamen ayrı**:
+  ayrı numara, ayrı Evolution örneği, ayrı anahtar. Adres ve anahtar `.env`'de; anahtar hiç okunmaz/yazdırılmaz.
+- Soğuk liste: resmi API'de izin şartı var, WhatsApp Web modu ise ban riski taşır. Risk azaltma: ayrı numara,
+  kademeli ısınma, rastgele bekleme, kısa pencere, günlük sınır, kara liste, otomatik duraklatma, acil durdur.
+- Varsayılan ayarlar (düzenlenebilir): günde en fazla 20; **18.30–20.30** gönderim penceresi; mesajlar arası 4–10 dk
+  rastgele; ısınma: ilk hafta 5, sonra her hafta +5 (en çok günlük sınır kadar).
+
+**Akış:** (1) planlayıcı kurallarla (model yok) uygun lead'leri seçer, şablonu doldurur, pencereye yayılmış saatler verir
+→ "planlandı". (2) Sahip partiyi onaylar (sabah, toptan ya da kişi çıkararak) → "onaylandı". (3) Gönderici (sonraki adım)
+saati gelen onaylı mesajı sınırlara uyarak Evolution'dan yollar. (4) Webhook (sonraki adım) cevabı lead'e işler,
+olumsuz cevapta kara listeye alır. Ajan kendi kendine göndermez: gönderimi sahibin onayı başlatır.
+
+**Uygun lead:** seçili kategoride, kategori beklemede değil, durum "Yeni", cep numarası var (5xx), daha önce
+"mesaj gönderildi" kaydı yok, kuyrukta/gönderilmiş kaydı yok, kara listede değil.
+
+**Şablon:** sahibin kayıtlı şablonları (`custom_message_templates`); birden fazlası sırayla döner, şablon adı
+mesaj sürümü olarak kaydedilir (sürüm bazlı cevap oranı böylece ölçülür).
+
+**Uygulama sırası:** (a) tablolar + planlayıcı + parti onayı, kuru çalıştırma (gerçek gönderim yok) ✅;
+(b) Evolution istemcisi + gönderici; (c) webhook + kara liste; (d) arayüz.
 
 ### 11.6 Sıralama ve takvim
 
