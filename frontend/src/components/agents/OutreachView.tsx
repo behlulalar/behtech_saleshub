@@ -112,7 +112,7 @@ export default function OutreachView() {
   };
 
   return (
-    <div className="min-w-0 space-y-8 pb-10">
+    <div className="min-w-0 space-y-12 pb-12">
       {dialog}
 
       <ConnectionCard confirm={confirm} />
@@ -127,7 +127,7 @@ export default function OutreachView() {
 
       {/* Durum */}
       <section>
-        <div className="flex flex-wrap items-center gap-3 border-b border-surface-900 pb-2">
+        <div className="flex flex-wrap items-center gap-3 border-b border-surface-900 pb-3">
           <h3 className="eyebrow">Gönderim</h3>
           <div role="group" aria-label="Mesaj hattı modu" className="ml-auto flex overflow-hidden rounded border border-surface-300">
             {MODES.map((m) => (
@@ -158,7 +158,7 @@ export default function OutreachView() {
             {config.paused ? 'Duraklatıldı, sürdür' : 'Acil durdur'}
           </button>
         </div>
-        <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-3">
+        <dl className="mt-6 flex flex-wrap gap-x-10 gap-y-5">
           <div>
             <dt className="text-[11px] uppercase tracking-wide text-surface-500">Bugünkü sınır</dt>
             <dd className="font-mono text-xl text-surface-900">{data.today_cap}</dd>
@@ -210,7 +210,7 @@ export default function OutreachView() {
         </div>
 
         {queue.length === 0 ? (
-          <p className="py-6 text-sm text-surface-800/60">
+          <p className="py-8 text-sm text-surface-800/60">
             {data.mode === 'off' ? 'Mesaj hattı kapalı.' : 'Bugün için mesaj yok.'}
           </p>
         ) : (
@@ -248,8 +248,8 @@ function QueueRow({
 }) {
   const cancellable = m.status === 'planned' || m.status === 'approved';
   return (
-    <li className="border-b border-surface-200 py-2.5">
-      <div className="flex items-center gap-3">
+    <li className="border-b border-surface-200 py-4">
+      <div className="flex items-center gap-4">
         <span className="w-12 shrink-0 font-mono text-xs text-surface-500">{hhmm(m.sent_at ?? m.scheduled_at)}</span>
         <button type="button" onClick={onToggle} className="min-w-0 flex-1 text-left">
           <span className="block truncate text-sm font-medium text-surface-900">{m.lead_name}</span>
@@ -327,18 +327,18 @@ function SettingsForm({
     setSaved(true);
   };
 
-  const field = 'w-24 rounded border border-surface-300 bg-transparent px-2 py-1 text-sm font-mono';
+  const field = 'mt-1.5 w-24 rounded border border-surface-300 bg-transparent px-2 py-1 text-sm font-mono';
   const missing = !draft.categories.length ? 'Liste seç.' : !draft.template_ids.length ? 'Mesaj seç.' : '';
 
   return (
     <section>
-      <div className="border-b border-surface-900 pb-2">
+      <div className="border-b border-surface-900 pb-3">
         <h3 className="eyebrow">Ayarlar</h3>
       </div>
-      <div className="space-y-6 py-4">
+      <div className="space-y-9 py-7">
         <fieldset>
-          <legend className="text-sm font-medium text-surface-900">Liste</legend>
-          <div className="flex flex-wrap gap-x-5 gap-y-1.5">
+          <legend className="mb-3 text-sm font-medium text-surface-900">Liste</legend>
+          <div className="flex flex-wrap gap-x-8 gap-y-3">
             {cats.map((c) => (
               <label key={c.id} className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={draft.categories.includes(c.id)} onChange={() => change({ ...draft, categories: toggle(draft.categories, c.id) })} />
@@ -350,11 +350,11 @@ function SettingsForm({
         </fieldset>
 
         <fieldset>
-          <legend className="text-sm font-medium text-surface-900">Mesaj</legend>
+          <legend className="mb-3 text-sm font-medium text-surface-900">Mesaj</legend>
           {tpls.length === 0 ? (
             <p className="text-xs text-surface-500">Kayıtlı şablon yok.</p>
           ) : (
-            <div className="space-y-1.5">
+            <div className="space-y-3">
               {tpls.map((t) => (
                 <label key={t.id} className="flex items-start gap-2 text-sm">
                   <input className="mt-1" type="checkbox" checked={draft.template_ids.includes(t.id)} onChange={() => change({ ...draft, template_ids: toggle(draft.template_ids, t.id) })} />
@@ -366,21 +366,21 @@ function SettingsForm({
         </fieldset>
 
         <fieldset>
-          <legend className="text-sm font-medium text-surface-900">Saat</legend>
+          <legend className="mb-3 text-sm font-medium text-surface-900">Saat</legend>
           <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
             <label className="text-xs text-surface-800/70">Başlangıç<br /><input type="time" className={field} value={draft.window_start} onChange={(e) => change({ ...draft, window_start: e.target.value })} /></label>
             <label className="text-xs text-surface-800/70">Bitiş<br /><input type="time" className={field} value={draft.window_end} onChange={(e) => change({ ...draft, window_end: e.target.value })} /></label>
             <label className="text-xs text-surface-800/70">Günde en çok<br /><input type="number" min={1} max={40} className={field} value={draft.daily_cap} onChange={(e) => num('daily_cap', e.target.value)} /></label>
           </div>
-          <label className="mt-4 flex items-start gap-2 text-sm text-surface-900">
+          <label className="mt-7 flex items-start gap-2 text-sm text-surface-900">
             <input type="checkbox" className="mt-1" checked={!!draft.auto_approve} onChange={(e) => change({ ...draft, auto_approve: e.target.checked })} />
             <span>Otomatik onayla</span>
           </label>
-          <button type="button" onClick={() => setAdvanced(!advanced)} aria-expanded={advanced} className="mt-3 text-xs text-surface-800/60 hover:text-surface-900">
+          <button type="button" onClick={() => setAdvanced(!advanced)} aria-expanded={advanced} className="mt-5 block text-xs text-surface-800/60 hover:text-surface-900">
             {advanced ? 'Gelişmişi gizle' : 'Gelişmiş'}
           </button>
           {advanced ? (
-            <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-3">
+            <div className="mt-4 flex flex-wrap items-end gap-x-6 gap-y-4">
               <label className="text-xs text-surface-800/70">İki mesaj arası en az (dk)<br /><input type="number" min={2} className={field} value={draft.min_delay_min} onChange={(e) => num('min_delay_min', e.target.value)} /></label>
               <label className="text-xs text-surface-800/70">İki mesaj arası en çok (dk)<br /><input type="number" min={2} className={field} value={draft.max_delay_min} onChange={(e) => num('max_delay_min', e.target.value)} /></label>
               <label className="text-xs text-surface-800/70">İlk hafta günde<br /><input type="number" min={1} max={40} className={field} value={draft.warmup_start_cap} onChange={(e) => num('warmup_start_cap', e.target.value)} /></label>
@@ -392,7 +392,7 @@ function SettingsForm({
           ) : null}
         </fieldset>
 
-        <div className="space-y-2 border-t border-surface-200 pt-4">
+        <div className="space-y-4 border-t border-surface-200 pt-7">
           <p className="text-sm text-surface-900">
             {missing ? (
               missing
@@ -485,7 +485,7 @@ function ConnectionCard({ confirm }: { confirm: (o: { title?: string; message: s
 
   return (
     <section>
-      <div className="flex flex-wrap items-center gap-3 border-b border-surface-900 pb-2">
+      <div className="flex flex-wrap items-center gap-3 border-b border-surface-900 pb-3">
         <h3 className="eyebrow">WhatsApp</h3>
         <span className={`ml-auto text-xs ${state === 'open' ? 'text-emerald-700' : 'text-surface-800/70'}`}>
           <span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${state === 'open' ? 'bg-emerald-600' : 'bg-surface-400'}`} aria-hidden />
@@ -494,7 +494,7 @@ function ConnectionCard({ confirm }: { confirm: (o: { title?: string; message: s
       </div>
       {error ? <p className="mt-2 text-xs text-red-700" role="alert">{error}</p> : null}
       {configured && state !== 'open' ? (
-        <div className="mt-3">
+        <div className="mt-5">
           {!showQr ? (
             <>
               <p className="mb-3 text-sm text-surface-800/70">Göndereceğin numarayı bağla: telefonunda WhatsApp, Bağlı cihazlar, Cihaz bağla.</p>
@@ -516,7 +516,7 @@ function ConnectionCard({ confirm }: { confirm: (o: { title?: string; message: s
         </div>
       ) : null}
       {configured && state === 'open' ? (
-        <div className="mt-3">
+        <div className="mt-4">
           <button type="button" disabled={busy} onClick={() => void logout()} className="text-xs text-surface-800/60 hover:text-surface-900">Bağlantıyı kes</button>
         </div>
       ) : null}
