@@ -120,8 +120,8 @@ export default function OutreachView() {
       {/* Durum */}
       <section>
         <div className="flex flex-wrap items-center gap-3 border-b border-surface-900 pb-2">
-          <h3 className="eyebrow">Tanıtım mesajı</h3>
-          <div role="group" aria-label="Tanıtım mesajı modu" className="ml-auto flex overflow-hidden rounded border border-surface-300">
+          <h3 className="eyebrow">Mesaj hattı</h3>
+          <div role="group" aria-label="Mesaj hattı modu" className="ml-auto flex overflow-hidden rounded border border-surface-300">
             {MODES.map((m) => (
               <button
                 key={m.id}
@@ -209,7 +209,7 @@ export default function OutreachView() {
         {queue.length === 0 ? (
           <p className="py-6 text-sm text-surface-800/60">
             {data.mode === 'off'
-              ? 'Otomatik tanıtım kapalı. Önce aşağıdan ayarları yapıp modu Deneme ya da Açık yapın.'
+              ? 'Mesaj hattı kapalı. Önce aşağıdan ayarları yapıp modu Deneme ya da Açık yapın.'
               : 'Bugün için kuyrukta mesaj yok. "Partiyi hazırla" ile uygun müşterilerden bir parti çıkarılır.'}
           </p>
         ) : (
@@ -442,7 +442,7 @@ function ConnectionCard({ confirm }: { confirm: (o: { title?: string; message: s
   const logout = async () => {
     const ok = await confirm({
       title: 'Bağlantıyı kes',
-      message: 'WhatsApp numaranın SalesHub oturumu kapatılacak. Tanıtım mesajları durur. Emin misin?',
+      message: 'WhatsApp numaranın SalesHub oturumu kapatılacak. Mesaj hattı durur. Emin misin?',
       confirmLabel: 'Bağlantıyı kes',
       variant: 'danger',
     });
