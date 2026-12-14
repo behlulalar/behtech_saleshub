@@ -59,6 +59,7 @@ export default function HunterTargets({ agent, onChanged }: Props) {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const [scanning, setScanning] = useState<number | null>(null);
+  const [showPassive, setShowPassive] = useState(false);
   const [scanResult, setScanResult] = useState<{ row: number; ok: boolean; text: string } | null>(null);
 
   // Kayıtlı hal (sunucudaki ayar) ile ekrandaki hal karşılaştırılır: değişen/yeni satır "Kaydedilmedi" olur
@@ -175,11 +176,11 @@ export default function HunterTargets({ agent, onChanged }: Props) {
         </p>
       ) : (
         <div className="mt-3 space-y-3">
-          {segments.map((s, i) => (
+          {segments.map((s, i) => (!s.active ? null : (
             <div
               key={i}
               className={`grid items-center gap-2 rounded-md sm:grid-cols-[repeat(5,minmax(0,1fr))_auto_auto_auto] ${
-                s.active ? '' : 'opacity-60'
+                ''
               } ${
                 unsavedRows[i] ? 'outline outline-2 outline-offset-4 outline-amber-400' : ''
               }`}
@@ -262,7 +263,6 @@ export default function HunterTargets({ agent, onChanged }: Props) {
               >
                 <Trash2 size={16} />
               </button>
-              {!s.active ? <span className="col-span-full text-xs text-surface-800/60">Pasif: taranmaz.</span> : null}
               {scanResult?.row === i ? (
                 <p role="status" className={`col-span-full text-xs ${scanResult.ok ? 'text-emerald-700' : 'text-rose-700'}`}>
                   {scanResult.text}
@@ -274,9 +274,46 @@ export default function HunterTargets({ agent, onChanged }: Props) {
                 </span>
               ) : null}
             </div>
-          ))}
+          )))}
         </div>
       )}
+
+      {segments.some((s) => !s.active) ? (
+        <div className="mt-4">
+          <button type="button" onClick={() => setShowPassive(!showPassive)} aria-expanded={showPassive} className="text-xs text-surface-800/60 hover:text-surface-900">
+            {showPassive ? 'Beklemeye alınanları gizle' : `Beklemeye alınanlar (${segments.filter((s) => !s.active).length})`}
+          </button>
+          {showPassive ? (
+            <ul className="mt-3">
+              {segments.map((s, i) =>
+                s.active ? null : (
+                  <li key={i} className="flex items-center gap-3 border-b border-surface-200 py-2.5 text-sm">
+                    <span className="min-w-0 flex-1 truncate text-surface-900">
+                      {s.sector} / {s.district ? `${s.district}, ` : ''}{s.city}
+                      <span className="text-xs text-surface-500"> · {categories.find((c) => c.id === s.category)?.label ?? s.category}</span>
+                    </span>
+                    <button type="button" className="btn-secondary py-1 text-xs" onClick={() => update(i, { active: true })}>
+                      <Play size={13} /> Aktife al
+                    </button>
+                    <button
+                      type="button"
+                      className="px-1 text-surface-800/45 hover:text-rose-600"
+                      aria-label="Hedefi sil"
+                      onClick={() => {
+                        setSegments((list) => list.filter((_, j) => j !== i));
+                        setSaved(false);
+                        setError('');
+                      }}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </li>
+                ),
+              )}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
 
       {error ? <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p> : null}
 
