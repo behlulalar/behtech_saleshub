@@ -11,14 +11,17 @@ from __future__ import annotations
 
 from typing import Any, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+import hmac
+
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app_timezone import local_today
 from database import Lead, OutreachMessage, User, get_db
-from outreach import planner
+from config import settings
+from outreach import inbound, planner
 from outreach.config import DEFAULTS, MODES
 from outreach.evolution import EvolutionClient, EvolutionError, EvolutionNotConfigured
 from roles import get_org_id, require_owner
@@ -152,3 +155,18 @@ def connection_logout(user: User = Depends(require_owner)):
     except EvolutionError as exc:
         raise HTTPException(status_code=502, detail=f"Evolution: {str(exc)[:160]}") from None
     return {"state": "close"}
+
+
+@router.post("/webhook/{secret}")
+async def webhook(secret: str, request: Request, db: Session = Depends(get_db)):
+    """Evolution'dan gelen olaylar. Kimlik doğrulama: adresteki gizli anahtar. Hata durumunda bile 200 döner
+    (Evolution tekrar denemesin); tanınmayan içerik yok sayılır."""
+    expected = settings.outreach_webhook_secret
+    if not expected or not hmac.compare_digest(secret, expected):
+        raise HTTPException(status_code=404, detail="Not found")
+    try:
+        payload = await request.json()
+        return {"ok": True, **inbound.handle_payload(db, payload)}
+    except Exception:  # noqa: BLE001 - webhook hiçbir zaman 5xx dönmemeli
+        db.rollback()
+        return {"ok": False}
