@@ -1063,6 +1063,7 @@ export type IntelligenceView =
   | 'intel-ai-usage'
   | 'intel-agent'
   | 'intel-agents'
+  | 'intel-outreach'
   | 'intel-competitors';
 
 export const INTELLIGENCE_VIEWS: IntelligenceView[] = [
@@ -1070,6 +1071,7 @@ export const INTELLIGENCE_VIEWS: IntelligenceView[] = [
   'intel-ai-usage',
   'intel-agent',
   'intel-agents',
+  'intel-outreach',
   'intel-competitors',
 ];
 
@@ -1774,4 +1776,44 @@ export interface AgentFindingItem {
   expires_at: string | null;
   created_at: string | null;
   evidence: FindingEvidenceItem[];
+}
+
+// --- Otomatik ilk mesaj gönderimi (WhatsApp) ---
+export type OutreachMode = 'off' | 'dry' | 'on';
+export type OutreachStatus = 'planned' | 'approved' | 'sending' | 'sent' | 'replied' | 'failed' | 'cancelled' | 'skipped';
+
+export interface OutreachConfig {
+  categories: string[];
+  template_ids: number[];
+  window_start: string;
+  window_end: string;
+  daily_cap: number;
+  warmup_start_cap: number;
+  warmup_step: number;
+  warmup_start: string | null;
+  min_delay_min: number;
+  max_delay_min: number;
+  paused: boolean;
+}
+
+export interface OutreachItem {
+  id: number;
+  lead_id: number;
+  lead_name: string;
+  phone: string;
+  body: string;
+  variant: string | null;
+  status: OutreachStatus;
+  scheduled_at: string | null;
+  sent_at: string | null;
+  error: string | null;
+}
+
+export interface OutreachOverview {
+  mode: OutreachMode;
+  config: OutreachConfig;
+  defaults: OutreachConfig;
+  today_cap: number;
+  counts: Partial<Record<OutreachStatus, number>>;
+  queue: OutreachItem[];
 }
