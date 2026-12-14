@@ -199,8 +199,18 @@ def test_feed_log_and_tomorrow_preview(db):
     kinds = {e["kind"] for e in log}
     assert {"batch", "approve"} <= kinds
     assert log[0]["at"] >= log[-1]["at"]
-    prev = feed.tomorrow_preview(db, ORG, planner.get_settings(db, ORG)[1], DAY)
-    assert prev["cap"] == 5 and prev["eligible"] == 0 and prev["next"] == []  # hepsi bugünün partisinde
+    cfg = planner.get_settings(db, ORG)[1]
+    prev = feed.next_batch_preview(db, ORG, cfg, DAY, now_min=19 * 60)
+    assert prev["day"] == "tomorrow" and prev["eligible"] == 0 and prev["next"] == []  # bugün zaten hazırlandı
     lead(db, "Yeni Salon", phone="0532 111 22 99")
-    prev = feed.tomorrow_preview(db, ORG, planner.get_settings(db, ORG)[1], DAY)
+    prev = feed.next_batch_preview(db, ORG, cfg, DAY, now_min=19 * 60)
     assert prev["eligible"] == 1 and prev["next"] == ["Yeni Salon"] and prev["count"] == 1
+
+
+def test_next_batch_is_today_until_batch_exists_and_window_ends(db):
+    from outreach import feed
+
+    lead(db, "Salon")
+    cfg = planner.get_settings(db, ORG)[1]
+    assert feed.next_batch_preview(db, ORG, cfg, DAY, now_min=2 * 60)["day"] == "today"
+    assert feed.next_batch_preview(db, ORG, cfg, DAY, now_min=21 * 60)["day"] == "tomorrow"  # pencere bitti
