@@ -200,7 +200,7 @@ def test_segment_suggestion_updates_hunter_targets(as_user, db):
                        evidence=[EvidenceIn(source_kind="web_page", source_url="https://x", quote="yüzme", source_text="yüzme kulübü")])
     db.commit()
     as_user(1).post(f"/api/agents/findings/{f.id}/approve", json={})
-    assert load_json(get_settings(db, 1, "lead_hunter").config_json, {})["segments"] == [seg]
+    assert load_json(get_settings(db, 1, "lead_hunter").config_json, {})["segments"] == [{**seg, "active": True}]
 
 
 def test_reject_and_bulk_reject(as_user, db):
