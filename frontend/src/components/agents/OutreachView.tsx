@@ -7,9 +7,9 @@ import type { Category, CustomMessageTemplate, OutreachConfig, OutreachItem, Out
 /** WhatsApp'a otomatik ilk tanıtım mesajı: durum, günün partisi, kuyruk ve ayarlar. Sınırlar sunucuda da denetlenir. */
 
 const MODES: { id: OutreachMode; label: string; hint: string }[] = [
-  { id: 'off', label: 'Kapalı', hint: 'Hiçbir şey planlanmaz, gönderilmez.' },
-  { id: 'dry', label: 'Deneme', hint: 'Plan yapılır ama hiçbir mesaj gönderilmez.' },
-  { id: 'on', label: 'Açık', hint: 'Onayladığınız mesajlar pencere içinde gönderilir.' },
+  { id: 'off', label: 'Kapalı', hint: 'Kapalı: hiçbir mesaj hazırlanmaz ya da gönderilmez.' },
+  { id: 'dry', label: 'Deneme', hint: 'Deneme: mesajlar hazırlanır, listede görürsünüz ama hiçbiri gönderilmez.' },
+  { id: 'on', label: 'Açık', hint: 'Açık: onayladığınız mesajlar, ayarladığınız saatlerde WhatsApp\'tan gönderilir.' },
 ];
 
 const STATUS_LABEL: Record<OutreachStatus, string> = {
@@ -115,12 +115,25 @@ export default function OutreachView() {
     <div className="min-w-0 space-y-8 pb-10">
       {dialog}
 
+      <p className="text-sm text-surface-800/75">
+        Mesaj hattı, yeni müşterilere <strong>ilk mesajı</strong> sizin yerinize WhatsApp'tan gönderir. Üç adım: numarayı bağla, kime ve ne
+        gideceğini seç, sonra her gün gönderimi başlat. Sonraki mesajlaşmayı siz telefondan sürdürürsünüz.
+      </p>
+
       <ConnectionCard confirm={confirm} />
+
+      <SettingsForm
+        config={config}
+        defaults={data.defaults}
+        eligible={data.eligible_count}
+        busy={busy}
+        onSave={(cfg) => run(() => api.patchOutreach({ config: cfg }))}
+      />
 
       {/* Durum */}
       <section>
         <div className="flex flex-wrap items-center gap-3 border-b border-surface-900 pb-2">
-          <h3 className="eyebrow">Mesaj hattı</h3>
+          <h3 className="eyebrow">3 · Gönderimi başlat</h3>
           <div role="group" aria-label="Mesaj hattı modu" className="ml-auto flex overflow-hidden rounded border border-surface-300">
             {MODES.map((m) => (
               <button
@@ -176,12 +189,13 @@ export default function OutreachView() {
       {/* Günün partisi */}
       <section>
         <div className="flex flex-wrap items-center gap-2 border-b border-surface-900 pb-2">
-          <h3 className="eyebrow">Bugünün kuyruğu</h3>
+          <h3 className="eyebrow">Bugünün mesajları</h3>
           <span className="font-mono text-xs text-surface-500">{queue.length}</span>
           <div className="ml-auto flex gap-2">
             <button
               type="button"
               disabled={busy || data.mode === 'off'}
+              title={data.mode === 'off' ? 'Önce modu Deneme ya da Açık yapın' : undefined}
               onClick={() =>
                 void run(
                   () => api.prepareOutreach(),
@@ -192,7 +206,7 @@ export default function OutreachView() {
               className="btn-secondary inline-flex items-center gap-1.5 text-xs disabled:opacity-50"
             >
               {busy ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
-              Partiyi hazırla
+              Bugünün mesajlarını hazırla
             </button>
             <button
               type="button"
@@ -209,8 +223,8 @@ export default function OutreachView() {
         {queue.length === 0 ? (
           <p className="py-6 text-sm text-surface-800/60">
             {data.mode === 'off'
-              ? 'Mesaj hattı kapalı. Önce aşağıdan ayarları yapıp modu Deneme ya da Açık yapın.'
-              : 'Bugün için kuyrukta mesaj yok. "Partiyi hazırla" ile uygun müşterilerden bir parti çıkarılır.'}
+              ? 'Mesaj hattı kapalı, bu yüzden hiçbir şey hazırlanmaz. Yukarıda ayarları kaydedin, sonra modu Deneme (göndermeden dene) ya da Açık yapın.'
+              : `Bugün için hazırlanmış mesaj yok. Önce "Bugünün mesajlarını hazırla", sonra çıkan listeyi görüp "Hepsini onayla" deyin. Onaylananlar ${config.window_start}–${config.window_end} arasına yayılarak gider.`}
           </p>
         ) : (
           <ul>
@@ -228,12 +242,6 @@ export default function OutreachView() {
         )}
       </section>
 
-      <SettingsForm
-        config={config}
-        defaults={data.defaults}
-        busy={busy}
-        onSave={(cfg) => run(() => api.patchOutreach({ config: cfg }), () => 'Ayarlar kaydedildi.')}
-      />
     </div>
   );
 }
@@ -295,97 +303,128 @@ function QueueRow({
 function SettingsForm({
   config,
   defaults,
+  eligible,
   busy,
   onSave,
 }: {
   config: OutreachConfig;
   defaults: OutreachConfig;
+  eligible: number;
   busy: boolean;
   onSave: (cfg: Partial<OutreachConfig>) => Promise<void>;
 }) {
-  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<OutreachConfig>(config);
   const [cats, setCats] = useState<Category[]>([]);
   const [tpls, setTpls] = useState<CustomMessageTemplate[]>([]);
+  const [advanced, setAdvanced] = useState(false);
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => setDraft(config), [config]);
   useEffect(() => {
-    if (!open) return;
     void api.getCategories().then(setCats).catch(() => setCats([]));
     void api.getMessageTemplates().then(setTpls).catch(() => setTpls([]));
-  }, [open]);
+  }, []);
 
-  const num = (key: keyof OutreachConfig, v: string) => setDraft({ ...draft, [key]: v === '' ? 0 : Number(v) });
+  const num = (key: keyof OutreachConfig, v: string) => {
+    setSaved(false);
+    setDraft({ ...draft, [key]: v === '' ? 0 : Number(v) });
+  };
+  const change = (next: OutreachConfig) => {
+    setSaved(false);
+    setDraft(next);
+  };
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const dirty = JSON.stringify(draft) !== JSON.stringify(config);
+  const save = async () => {
+    await onSave(draft);
+    setSaved(true);
+  };
 
   const field = 'w-24 rounded border border-surface-300 bg-transparent px-2 py-1 text-sm font-mono';
+  const missing = !draft.categories.length ? 'Henüz hiçbir liste seçilmedi.' : !draft.template_ids.length ? 'Henüz mesaj seçilmedi.' : '';
 
   return (
     <section>
-      <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 border-b border-surface-900 pb-2 text-left" aria-expanded={open}>
-        <h3 className="eyebrow">Ayarlar</h3>
-        <ChevronDown size={14} className={`ml-auto text-surface-500 transition ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open ? (
-        <div className="space-y-6 py-4">
-          <fieldset>
-            <legend className="text-sm font-medium text-surface-900">Hangi listelerdeki yeni müşterilere?</legend>
-            <p className="mb-2 text-xs text-surface-800/60">Seçmediğiniz listeye hiçbir şey gönderilmez. Yalnızca durumu "Yeni" olan ve cep numarası bulunan müşteriler.</p>
-            <div className="flex flex-wrap gap-x-5 gap-y-1.5">
-              {cats.map((c) => (
-                <label key={c.id} className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={draft.categories.includes(c.id)} onChange={() => setDraft({ ...draft, categories: toggle(draft.categories, c.id) })} />
-                  {c.label}
-                  {c.paused ? <span className="text-xs text-amber-700">(beklemede)</span> : null}
+      <div className="border-b border-surface-900 pb-2">
+        <h3 className="eyebrow">2 · Kime, hangi mesaj, ne zaman</h3>
+      </div>
+      <div className="space-y-6 py-4">
+        <fieldset>
+          <legend className="text-sm font-medium text-surface-900">Hangi listedeki müşterilere?</legend>
+          <p className="mb-2 text-xs text-surface-800/60">Yalnızca durumu "Yeni" olan, cep numarası kayıtlı ve daha önce mesaj gitmemiş müşteriler. Seçmediğiniz listeye hiçbir şey gitmez.</p>
+          <div className="flex flex-wrap gap-x-5 gap-y-1.5">
+            {cats.map((c) => (
+              <label key={c.id} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={draft.categories.includes(c.id)} onChange={() => change({ ...draft, categories: toggle(draft.categories, c.id) })} />
+                {c.label}
+                {c.paused ? <span className="text-xs text-amber-700">(beklemede)</span> : null}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend className="text-sm font-medium text-surface-900">Hangi mesaj?</legend>
+          <p className="mb-2 text-xs text-surface-800/60">Birden fazla seçerseniz sırayla dönerler, böylece hangisinin daha çok cevap aldığı ölçülür. Mesajları müşteri kartındaki mesaj bölümünden şablon olarak kaydedersiniz.</p>
+          {tpls.length === 0 ? (
+            <p className="text-xs text-surface-500">Kayıtlı şablon yok.</p>
+          ) : (
+            <div className="space-y-1.5">
+              {tpls.map((t) => (
+                <label key={t.id} className="flex items-start gap-2 text-sm">
+                  <input className="mt-1" type="checkbox" checked={draft.template_ids.includes(t.id)} onChange={() => change({ ...draft, template_ids: toggle(draft.template_ids, t.id) })} />
+                  <span>
+                    <span className="font-medium">{t.name}</span>
+                    <span className="block text-xs text-surface-500">{t.body.length > 110 ? `${t.body.slice(0, 110)}…` : t.body}</span>
+                  </span>
                 </label>
               ))}
             </div>
-          </fieldset>
+          )}
+        </fieldset>
 
-          <fieldset>
-            <legend className="text-sm font-medium text-surface-900">Hangi şablon(lar)?</legend>
-            <p className="mb-2 text-xs text-surface-800/60">Birden fazla seçerseniz sırayla döner; her birinin cevap oranı ayrı ölçülür. Şablonları müşteri kartındaki mesaj bölümünden kaydedersiniz.</p>
-            {tpls.length === 0 ? (
-              <p className="text-xs text-surface-500">Kayıtlı şablon yok.</p>
+        <fieldset>
+          <legend className="text-sm font-medium text-surface-900">Hangi saatlerde, günde kaç mesaj?</legend>
+          <p className="mb-2 text-xs text-surface-800/60">Mesajlar bu saat aralığına rastgele aralıklarla yayılır; hepsi aynı anda gitmez. Yeni numara ban yememek için ilk hafta düşük başlar.</p>
+          <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+            <label className="text-xs text-surface-800/70">Başlangıç<br /><input type="time" className={field} value={draft.window_start} onChange={(e) => change({ ...draft, window_start: e.target.value })} /></label>
+            <label className="text-xs text-surface-800/70">Bitiş<br /><input type="time" className={field} value={draft.window_end} onChange={(e) => change({ ...draft, window_end: e.target.value })} /></label>
+            <label className="text-xs text-surface-800/70">Günde en çok<br /><input type="number" min={1} max={40} className={field} value={draft.daily_cap} onChange={(e) => num('daily_cap', e.target.value)} /></label>
+          </div>
+          <button type="button" onClick={() => setAdvanced(!advanced)} aria-expanded={advanced} className="mt-3 text-xs text-surface-800/60 hover:text-surface-900">
+            {advanced ? 'Gelişmişi gizle' : 'Gelişmiş ayarlar (bekleme süresi, ısınma)'}
+          </button>
+          {advanced ? (
+            <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-3">
+              <label className="text-xs text-surface-800/70">İki mesaj arası en az (dk)<br /><input type="number" min={2} className={field} value={draft.min_delay_min} onChange={(e) => num('min_delay_min', e.target.value)} /></label>
+              <label className="text-xs text-surface-800/70">İki mesaj arası en çok (dk)<br /><input type="number" min={2} className={field} value={draft.max_delay_min} onChange={(e) => num('max_delay_min', e.target.value)} /></label>
+              <label className="text-xs text-surface-800/70">İlk hafta günde<br /><input type="number" min={1} max={40} className={field} value={draft.warmup_start_cap} onChange={(e) => num('warmup_start_cap', e.target.value)} /></label>
+              <label className="text-xs text-surface-800/70">Her hafta artış<br /><input type="number" min={0} max={20} className={field} value={draft.warmup_step} onChange={(e) => num('warmup_step', e.target.value)} /></label>
+              <button type="button" disabled={busy} onClick={() => change({ ...draft, window_start: defaults.window_start, window_end: defaults.window_end, daily_cap: defaults.daily_cap, warmup_start_cap: defaults.warmup_start_cap, warmup_step: defaults.warmup_step, min_delay_min: defaults.min_delay_min, max_delay_min: defaults.max_delay_min })} className="text-xs text-surface-800/60 hover:text-surface-900">
+                Varsayılana dön
+              </button>
+            </div>
+          ) : null}
+        </fieldset>
+
+        <div className="space-y-2 border-t border-surface-200 pt-4">
+          <p className="text-sm text-surface-900">
+            {missing ? (
+              missing
             ) : (
-              <div className="space-y-1.5">
-                {tpls.map((t) => (
-                  <label key={t.id} className="flex items-start gap-2 text-sm">
-                    <input className="mt-1" type="checkbox" checked={draft.template_ids.includes(t.id)} onChange={() => setDraft({ ...draft, template_ids: toggle(draft.template_ids, t.id) })} />
-                    <span>
-                      <span className="font-medium">{t.name}</span>
-                      <span className="block text-xs text-surface-500">{t.body.length > 110 ? `${t.body.slice(0, 110)}…` : t.body}</span>
-                    </span>
-                  </label>
-                ))}
-              </div>
+              <>
+                Kayıtlı ayarla şu an gönderime uygun <strong className="font-mono">{eligible}</strong> müşteri var; günde en çok{' '}
+                <strong className="font-mono">{config.daily_cap}</strong> mesaj, <strong className="font-mono">{config.window_start}–{config.window_end}</strong> arasında.
+              </>
             )}
-          </fieldset>
-
-          <fieldset className="flex flex-wrap items-end gap-x-6 gap-y-3">
-            <legend className="mb-2 text-sm font-medium text-surface-900">Ne zaman, ne hızda?</legend>
-            <label className="text-xs text-surface-800/70">Başlangıç<br /><input type="time" className={field} value={draft.window_start} onChange={(e) => setDraft({ ...draft, window_start: e.target.value })} /></label>
-            <label className="text-xs text-surface-800/70">Bitiş<br /><input type="time" className={field} value={draft.window_end} onChange={(e) => setDraft({ ...draft, window_end: e.target.value })} /></label>
-            <label className="text-xs text-surface-800/70">En az bekleme (dk)<br /><input type="number" min={2} className={field} value={draft.min_delay_min} onChange={(e) => num('min_delay_min', e.target.value)} /></label>
-            <label className="text-xs text-surface-800/70">En çok bekleme (dk)<br /><input type="number" min={2} className={field} value={draft.max_delay_min} onChange={(e) => num('max_delay_min', e.target.value)} /></label>
-          </fieldset>
-
-          <fieldset className="flex flex-wrap items-end gap-x-6 gap-y-3">
-            <legend className="mb-2 text-sm font-medium text-surface-900">Günlük sınır ve ısınma</legend>
-            <label className="text-xs text-surface-800/70">Günlük en çok<br /><input type="number" min={1} max={40} className={field} value={draft.daily_cap} onChange={(e) => num('daily_cap', e.target.value)} /></label>
-            <label className="text-xs text-surface-800/70">İlk hafta günde<br /><input type="number" min={1} max={40} className={field} value={draft.warmup_start_cap} onChange={(e) => num('warmup_start_cap', e.target.value)} /></label>
-            <label className="text-xs text-surface-800/70">Haftalık artış<br /><input type="number" min={0} max={20} className={field} value={draft.warmup_step} onChange={(e) => num('warmup_step', e.target.value)} /></label>
-          </fieldset>
-
+          </p>
           <div className="flex items-center gap-3">
-            <button type="button" disabled={busy || !dirty} onClick={() => void onSave(draft)} className="btn-primary text-xs disabled:opacity-50">Kaydet</button>
-            <button type="button" disabled={busy} onClick={() => setDraft({ ...draft, window_start: defaults.window_start, window_end: defaults.window_end, daily_cap: defaults.daily_cap, warmup_start_cap: defaults.warmup_start_cap, warmup_step: defaults.warmup_step, min_delay_min: defaults.min_delay_min, max_delay_min: defaults.max_delay_min })} className="text-xs text-surface-800/60 hover:text-surface-900">
-              Varsayılana dön
-            </button>
+            <button type="button" disabled={busy || !dirty} onClick={() => void save()} className="btn-primary text-xs disabled:opacity-50">Kaydet</button>
+            {saved && !dirty ? <span className="inline-flex items-center gap-1 text-xs text-emerald-700"><Check size={13} /> Kaydedildi. Mesajlar henüz gitmez: aşağıda 3. adımı yapın.</span> : null}
+            {dirty ? <span className="text-xs text-amber-700">Kaydedilmemiş değişiklik var</span> : null}
           </div>
         </div>
-      ) : null}
+      </div>
     </section>
   );
 }
@@ -463,7 +502,7 @@ function ConnectionCard({ confirm }: { confirm: (o: { title?: string; message: s
   return (
     <section>
       <div className="flex flex-wrap items-center gap-3 border-b border-surface-900 pb-2">
-        <h3 className="eyebrow">WhatsApp bağlantısı</h3>
+        <h3 className="eyebrow">1 · WhatsApp numarası</h3>
         <span className={`ml-auto text-xs ${state === 'open' ? 'text-emerald-700' : 'text-surface-800/70'}`}>
           <span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${state === 'open' ? 'bg-emerald-600' : 'bg-surface-400'}`} aria-hidden />
           {configured ? label : 'Sunucuda tanımlı değil'}
