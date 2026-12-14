@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api';
 import { Inbox, Loader2, RefreshCw } from '../../ui-icons';
-import type { AgentFindingItem, AgentInfo, AgentKey, AgentsOverview } from '../../types';
+import type { AgentFindingItem, AgentInfo, AgentKey, AgentsOverview, Category } from '../../types';
 import AgentCard from './AgentCard';
 import FindingCard from './FindingCard';
 import BulkBar from './BulkBar';
-import { groupByDay } from './agentUi';
+import { groupByCategory, groupByDay } from './agentUi';
 
 interface Props {
   onOpenLead: (leadId: number) => void;
@@ -31,6 +31,8 @@ export default function AgentsView({ onOpenLead }: Props) {
   const [inboxTab, setInboxTab] = useState<InboxTab | null>(null);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [cats, setCats] = useState<Category[]>([]);
+  const [groupMode, setGroupMode] = useState<'category' | 'day'>('category');
 
   const loadOverview = useCallback(async () => {
     try {
@@ -55,6 +57,10 @@ export default function AgentsView({ onOpenLead }: Props) {
       setFindings([]);
     }
   }, [inboxTab]);
+
+  useEffect(() => {
+    void api.getCategories().then(setCats).catch(() => setCats([]));
+  }, []);
 
   useEffect(() => {
     void loadOverview();
@@ -192,6 +198,22 @@ export default function AgentsView({ onOpenLead }: Props) {
               </button>
             ))}
           </div>
+          {inboxTab === 'lead_hunter' ? (
+            <div role="group" aria-label="Gruplama" className="flex items-center gap-3 text-xs text-surface-800/60">
+              Gruplama:
+              {([['category', 'Sektöre göre'], ['day', 'Güne göre']] as const).map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={groupMode === k}
+                  onClick={() => setGroupMode(k)}
+                  className={groupMode === k ? 'font-semibold text-surface-900' : 'hover:text-surface-900'}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : null}
           {agentFilter && findings ? (
             <BulkBar
               findings={findings}
@@ -215,7 +237,10 @@ export default function AgentsView({ onOpenLead }: Props) {
             </div>
           ) : (
             <div className="space-y-5">
-              {groupByDay(findings).map((g) => (
+              {(inboxTab === 'lead_hunter' && groupMode === 'category'
+                ? groupByCategory(findings, (id) => cats.find((c) => c.id === id)?.label ?? id)
+                : groupByDay(findings)
+              ).map((g) => (
                 <div key={g.label}>
                   <div className="mb-2 flex items-baseline gap-2 border-b border-surface-200 pb-1.5">
                     {agentFilter ? (
@@ -237,7 +262,7 @@ export default function AgentsView({ onOpenLead }: Props) {
                           }
                           setSelected(next);
                         }}
-                        aria-label={`${g.label} gününün tüm önerilerini seç`}
+                        aria-label={`${g.label} grubunun tüm önerilerini seç`}
                       />
                     ) : null}
                     <p className="text-sm font-semibold text-surface-900">{g.label}</p>

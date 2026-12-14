@@ -164,3 +164,17 @@ export function groupByDay<T extends { created_at: string | null }>(items: T[]):
   }
   return groups;
 }
+
+/** Öneriler CRM kategorisine (sektör) göre gruplanır; kategorisi olmayanlar "Diğer"e düşer. Grup sırası ilk görülme sırasıdır. */
+export function groupByCategory<T extends { payload: Record<string, unknown> }>(
+  items: T[],
+  labelOf: (categoryId: string) => string,
+): { label: string; items: T[] }[] {
+  const map = new Map<string, T[]>();
+  for (const item of items) {
+    const id = typeof item.payload.category === 'string' ? item.payload.category : '';
+    const label = id ? labelOf(id) : 'Diğer';
+    map.set(label, [...(map.get(label) ?? []), item]);
+  }
+  return [...map.entries()].map(([label, list]) => ({ label, items: list }));
+}
