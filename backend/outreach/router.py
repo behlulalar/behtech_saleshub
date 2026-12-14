@@ -74,6 +74,7 @@ def overview(db: Session = Depends(get_db), user: User = Depends(require_owner))
         "defaults": DEFAULTS,
         "today_cap": planner.effective_cap(cfg, today),
         "counts": counts,
+        "eligible_count": len(planner.eligible_leads(db, org, cfg, limit=1000)),
         "queue": [_msg_out(m, name) for m, name in rows],
     }
 
