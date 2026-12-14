@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from database import OutreachSettings
 
-MODES = ("off", "dry")  # "on" gönderici yazılınca eklenir
+MODES = ("off", "dry", "on")  # dry: planlar ama göndermez; on: gönderir
 
 DEFAULTS: dict[str, Any] = {
     "categories": [],  # sahip seçmeden hiçbir kategoriye gönderilmez
