@@ -279,11 +279,14 @@ async def request_logging(request: Request, call_next):
     duration_ms = round((time.perf_counter() - start) * 1000, 2)
 
     if settings.is_production or response.status_code >= 400:
+        path = request.url.path
+        if path.startswith("/api/outreach/webhook/"):
+            path = "/api/outreach/webhook/***"  # adresteki gizli anahtar günlüğe yazılmaz
         log_event(
             logger,
             "request",
             method=request.method,
-            path=request.url.path,
+            path=path,
             status=response.status_code,
             duration_ms=duration_ms,
             client=request.client.host if request.client else None,
