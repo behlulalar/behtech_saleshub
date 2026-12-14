@@ -1,4 +1,5 @@
 import AgentsView from './agents/AgentsView';
+import OutreachView from './agents/OutreachView';
 import CompetitorsView from './agents/CompetitorsView';
 import AgentEnrichmentView from './ai/AgentEnrichmentView';
 import NvidiaUsageView from './ai/NvidiaUsageView';
@@ -19,6 +20,8 @@ export default function IntelligencePage({ view, isOwner, onEditLead }: Props) {
   switch (view) {
     case 'intel-competitors':
       return <CompetitorsView />;
+    case 'intel-outreach':
+      return <OutreachView />;
     case 'intel-agents':
       return <AgentsView onOpenLead={onEditLead} />;
     case 'intel-assistant':
