@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
 import { Check, ChevronDown, ChevronUp, Loader2, PauseCircle, Play, Send, X } from '../../ui-icons';
-import type { Category, CustomMessageTemplate, OutreachConfig, OutreachItem, OutreachMode, OutreachOverview, OutreachStatus } from '../../types';
+import type { Category, CustomMessageTemplate, OutreachConfig, OutreachItem, OutreachLogEvent, OutreachMode, OutreachOverview, OutreachStatus } from '../../types';
 
 /** WhatsApp'a otomatik ilk tanıtım mesajı: durum, günün partisi, kuyruk ve ayarlar. Sınırlar sunucuda da denetlenir. */
 
@@ -42,14 +42,25 @@ export default function OutreachView() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [openRow, setOpenRow] = useState<number | null>(null);
+  const [conn, setConn] = useState<string>('unknown');
+  const [cats, setCats] = useState<Category[]>([]);
+  const [tpls, setTpls] = useState<CustomMessageTemplate[]>([]);
+  const [settingsOpen, setSettingsOpen] = useState<boolean | null>(null);
+  const [logAll, setLogAll] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setData(await api.getOutreach());
       setError('');
+      void api.getOutreachConnection().then((r) => setConn(r.state)).catch(() => undefined);
     } catch (e) {
       setError(errText(e));
     }
+  }, []);
+
+  useEffect(() => {
+    void api.getCategories().then(setCats).catch(() => setCats([]));
+    void api.getMessageTemplates().then(setTpls).catch(() => setTpls([]));
   }, []);
 
   useEffect(() => {
@@ -111,25 +122,73 @@ export default function OutreachView() {
     );
   };
 
+  const sentToday = (counts.sent ?? 0) + (counts.replied ?? 0);
+  const repliedToday = counts.replied ?? 0;
+  const totalToday = queue.filter((q) => q.status !== 'cancelled' && q.status !== 'skipped').length;
+  const nextMsg = queue.filter((q) => q.status === 'approved' || q.status === 'sending').sort((x, y) => (x.scheduled_at ?? '').localeCompare(y.scheduled_at ?? ''))[0];
+  const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+  const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const beforeWindow = nowMin < toMin(config.window_start);
+  const afterWindow = nowMin >= toMin(config.window_end);
+  const needsSetup = !config.categories.length || !config.template_ids.length;
+  const auto = !!config.auto_approve;
+
+  let headline: string;
+  if (config.paused) headline = 'Duraklatıldı. Hiçbir mesaj gitmiyor.';
+  else if (conn !== 'open' && conn !== 'unknown') headline = 'WhatsApp bağlı değil. Hiçbir mesaj gitmiyor.';
+  else if (data.mode === 'off') headline = 'Mesaj hattı kapalı. Hiçbir mesaj gitmiyor.';
+  else if (data.mode === 'dry') headline = 'Deneme modu: mesajlar hazırlanır ama gitmez.';
+  else if (needsSetup) headline = 'Liste ya da mesaj seçilmedi, mesaj gitmeyecek.';
+  else if (totalToday > 0) headline = `Açık · Bugün ${totalToday} mesaj: ${sentToday} gitti${repliedToday ? `, ${repliedToday} cevap geldi` : ''}`;
+  else headline = 'Açık · Bugün için henüz mesaj yok';
+
+  let subline = '';
+  if (data.mode === 'on' && !config.paused && !needsSetup) {
+    if (nextMsg) subline = `Sıradaki: ${hhmm(nextMsg.scheduled_at)} · ${nextMsg.lead_name}`;
+    else if (planned.length) subline = auto ? `Onay bekleyen ${planned.length} mesaj ${config.window_start}'da otomatik onaylanır.` : `${planned.length} mesaj onayınızı bekliyor.`;
+    else if (totalToday > 0) subline = 'Bugünkü mesajların hepsi tamamlandı.';
+    else if (afterWindow) subline = `Bugünün saati (${config.window_start}–${config.window_end}) bitti, parti yarın hazırlanır.`;
+    else if (beforeWindow) subline = `Parti ${config.window_start}'da kendiliğinden hazırlanır.`;
+    else subline = data.eligible_count === 0 ? 'Uygun müşteri yok.' : 'Parti birazdan hazırlanır.';
+  }
+
+  const labelOf = (id: string) => cats.find((c) => c.id === id)?.label ?? id;
+  const tplName = (id: number) => tpls.find((t) => t.id === id)?.name ?? `#${id}`;
+  const settingsSummary = [
+    config.categories.length ? config.categories.map(labelOf).join(', ') : 'Liste seçilmedi',
+    config.template_ids.length ? config.template_ids.map(tplName).join(', ') : 'Mesaj seçilmedi',
+    `${config.window_start}–${config.window_end}`,
+    `günde en çok ${data.today_cap}`,
+    auto ? 'otomatik onay açık' : 'elle onay',
+  ].join(' · ');
+  const showSettings = settingsOpen ?? needsSetup;
+
+  const dayLabel = (iso: string) => {
+    const d = new Date(iso.endsWith('Z') ? iso : `${iso}Z`);
+    const today = new Date();
+    const y = new Date();
+    y.setDate(today.getDate() - 1);
+    if (d.toDateString() === today.toDateString()) return 'Bugün';
+    if (d.toDateString() === y.toDateString()) return 'Dün';
+    return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+  };
+  const logShown: OutreachLogEvent[] = logAll ? data.log : data.log.slice(0, 8);
+  const tomorrow = data.tomorrow;
+
   return (
     <div className="min-w-0 space-y-12 pb-12">
       {dialog}
 
-      <ConnectionCard confirm={confirm} />
-
-      <SettingsForm
-        config={config}
-        defaults={data.defaults}
-        eligible={data.eligible_count}
-        busy={busy}
-        onSave={(cfg) => run(() => api.patchOutreach({ config: cfg }))}
-      />
+      {conn !== 'open' && conn !== 'unknown' ? <ConnectionCard confirm={confirm} /> : null}
 
       {/* Durum */}
       <section>
-        <div className="flex flex-wrap items-center gap-3 border-b border-surface-900 pb-3">
-          <h3 className="eyebrow">Gönderim</h3>
-          <div role="group" aria-label="Mesaj hattı modu" className="ml-auto flex overflow-hidden rounded border border-surface-300">
+        <div className="flex flex-wrap items-start gap-4 border-b border-surface-900 pb-5">
+          <div className="min-w-0 flex-1">
+            <p className="text-lg font-medium text-surface-900">{headline}</p>
+            {subline ? <p className="mt-2 text-sm text-surface-800/70">{subline}</p> : null}
+          </div>
+          <div role="group" aria-label="Mesaj hattı modu" className="flex overflow-hidden rounded border border-surface-300">
             {MODES.map((m) => (
               <button
                 key={m.id}
@@ -160,63 +219,63 @@ export default function OutreachView() {
         </div>
         <dl className="mt-6 flex flex-wrap gap-x-10 gap-y-5">
           <div>
-            <dt className="text-[11px] uppercase tracking-wide text-surface-500">Bugünkü sınır</dt>
+            <dt className="text-[11px] uppercase tracking-wide text-surface-500">Bugünkü hak</dt>
             <dd className="font-mono text-xl text-surface-900">{data.today_cap}</dd>
           </div>
-          {COUNT_ORDER.map((s) => (
-            <div key={s}>
-              <dt className="text-[11px] uppercase tracking-wide text-surface-500">{STATUS_LABEL[s]}</dt>
-              <dd className="font-mono text-xl text-surface-900">{counts[s] ?? 0}</dd>
+          {COUNT_ORDER.map((st) => (
+            <div key={st}>
+              <dt className="text-[11px] uppercase tracking-wide text-surface-500">{STATUS_LABEL[st]}</dt>
+              <dd className="font-mono text-xl text-surface-900">{counts[st] ?? 0}</dd>
             </div>
           ))}
         </dl>
+        {data.today_cap < config.daily_cap ? (
+          <p className="mt-4 text-xs text-surface-800/60">Isınma haftası: hak her hafta +{config.warmup_step} artar, en çok {config.daily_cap}'a çıkar.</p>
+        ) : null}
       </section>
 
       {error ? <p className="text-sm text-red-700" role="alert">{error}</p> : null}
       {notice ? <p className="text-sm text-surface-900">{notice}</p> : null}
 
-      {/* Günün partisi */}
+      {/* Bugünün akışı */}
       <section>
-        <div className="flex flex-wrap items-center gap-2 border-b border-surface-900 pb-2">
-          <h3 className="eyebrow">Bugünün mesajları</h3>
+        <div className="flex flex-wrap items-center gap-3 border-b border-surface-900 pb-3">
+          <h3 className="eyebrow">Bugünün akışı</h3>
           <span className="font-mono text-xs text-surface-500">{queue.length}</span>
-          {config.auto_approve ? (
+          {auto ? (
             <span className="ml-auto text-xs text-surface-800/60">Otomatik: hazırlanır ve onaylanır</span>
           ) : (
-          <div className="ml-auto flex gap-2">
-            <button
-              type="button"
-              disabled={busy || data.mode === 'off'}
-              title={data.mode === 'off' ? 'Önce modu Deneme ya da Açık yapın' : undefined}
-              onClick={() =>
-                void run(
-                  () => api.prepareOutreach(),
-                  (r: { created?: number; reason?: string; skipped_unresolved?: number }) =>
-                    r.reason ? r.reason : `${r.created ?? 0} mesaj hazırlandı${r.skipped_unresolved ? `, ${r.skipped_unresolved} tanesi eksik değişken yüzünden atlandı` : ''}.`,
-                )
-              }
-              className="btn-secondary inline-flex items-center gap-1.5 text-xs disabled:opacity-50"
-            >
-              {busy ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
-              Bugünün mesajlarını hazırla
-            </button>
-            <button
-              type="button"
-              disabled={busy || planned.length === 0}
-              onClick={() => void approveAll()}
-              className="btn-primary inline-flex items-center gap-1.5 text-xs disabled:opacity-50"
-            >
-              <Check size={13} />
-              Hepsini onayla ({planned.length})
-            </button>
-          </div>
+            <div className="ml-auto flex gap-2">
+              <button
+                type="button"
+                disabled={busy || data.mode === 'off'}
+                title={data.mode === 'off' ? 'Önce modu Deneme ya da Açık yapın' : undefined}
+                onClick={() =>
+                  void run(
+                    () => api.prepareOutreach(),
+                    (r: { created?: number; reason?: string; skipped_unresolved?: number }) =>
+                      r.reason ? r.reason : `${r.created ?? 0} mesaj hazırlandı${r.skipped_unresolved ? `, ${r.skipped_unresolved} tanesi eksik değişken yüzünden atlandı` : ''}.`,
+                  )
+                }
+                className="btn-secondary inline-flex items-center gap-1.5 text-xs disabled:opacity-50"
+              >
+                {busy ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+                Bugünün mesajlarını hazırla
+              </button>
+              <button
+                type="button"
+                disabled={busy || planned.length === 0}
+                onClick={() => void approveAll()}
+                className="btn-primary inline-flex items-center gap-1.5 text-xs disabled:opacity-50"
+              >
+                <Check size={13} />
+                Hepsini onayla ({planned.length})
+              </button>
+            </div>
           )}
         </div>
-
         {queue.length === 0 ? (
-          <p className="py-8 text-sm text-surface-800/60">
-            {data.mode === 'off' ? 'Mesaj hattı kapalı.' : 'Bugün için mesaj yok.'}
-          </p>
+          <p className="py-8 text-sm text-surface-800/60">Bugün için mesaj yok.</p>
         ) : (
           <ul>
             {queue.map((m) => (
@@ -233,6 +292,83 @@ export default function OutreachView() {
         )}
       </section>
 
+      {/* Yarın */}
+      <section>
+        <div className="border-b border-surface-900 pb-3">
+          <h3 className="eyebrow">Yarın</h3>
+        </div>
+        <p className="pt-5 text-sm text-surface-900">
+          {tomorrow.count > 0 ? (
+            <>
+              <strong className="font-mono">{tomorrow.count}</strong> mesaj gider. İlk sıradakiler: {tomorrow.next.join(', ')}
+              {tomorrow.eligible > tomorrow.next.length ? ' …' : ''}
+            </>
+          ) : (
+            'Yarın için uygun müşteri yok.'
+          )}
+        </p>
+        <p className="mt-2 text-xs text-surface-800/60">
+          Uygun müşteri: {tomorrow.eligible} · yarınki hak: {tomorrow.cap}
+        </p>
+      </section>
+
+      {/* Sistem günlüğü */}
+      <section>
+        <div className="border-b border-surface-900 pb-3">
+          <h3 className="eyebrow">Sistem günlüğü</h3>
+        </div>
+        {data.log.length === 0 ? (
+          <p className="py-8 text-sm text-surface-800/60">Henüz kayıt yok.</p>
+        ) : (
+          <>
+            <ul className="pt-2">
+              {logShown.map((e, i) => (
+                <li key={`${e.at}-${i}`} className="flex gap-4 border-b border-surface-200 py-3 text-sm">
+                  <span className="w-24 shrink-0 text-xs text-surface-500">
+                    {dayLabel(e.at)} <span className="font-mono">{hhmm(e.at)}</span>
+                  </span>
+                  <span className={e.kind === 'failed' ? 'text-red-700' : e.kind === 'reply' ? 'text-emerald-700' : 'text-surface-900'}>{e.text}</span>
+                </li>
+              ))}
+            </ul>
+            {data.log.length > 8 ? (
+              <button type="button" onClick={() => setLogAll(!logAll)} className="mt-4 text-xs text-surface-800/60 hover:text-surface-900">
+                {logAll ? 'Daha az göster' : `Tümünü göster (${data.log.length})`}
+              </button>
+            ) : null}
+          </>
+        )}
+      </section>
+
+      {/* Ayarlar */}
+      <section>
+        <div className="flex flex-wrap items-center gap-3 border-b border-surface-900 pb-3">
+          <h3 className="eyebrow">Ayarlar</h3>
+          <button type="button" onClick={() => setSettingsOpen(!showSettings)} aria-expanded={showSettings} className="ml-auto text-xs text-surface-800/60 hover:text-surface-900">
+            {showSettings ? 'Kapat' : 'Düzenle'}
+          </button>
+        </div>
+        {!showSettings ? (
+          <p className="pt-5 text-sm text-surface-900">{settingsSummary}</p>
+        ) : (
+          <>
+            <SettingsForm
+              config={config}
+              defaults={data.defaults}
+              eligible={data.eligible_count}
+              busy={busy}
+              cats={cats}
+              tpls={tpls}
+              onSave={(cfg) => run(() => api.patchOutreach({ config: cfg }))}
+            />
+            {conn === 'open' ? (
+              <div className="mt-10">
+                <ConnectionCard confirm={confirm} />
+              </div>
+            ) : null}
+          </>
+        )}
+      </section>
     </div>
   );
 }
@@ -296,25 +432,23 @@ function SettingsForm({
   defaults,
   eligible,
   busy,
+  cats,
+  tpls,
   onSave,
 }: {
   config: OutreachConfig;
   defaults: OutreachConfig;
   eligible: number;
   busy: boolean;
+  cats: Category[];
+  tpls: CustomMessageTemplate[];
   onSave: (cfg: Partial<OutreachConfig>) => Promise<void>;
 }) {
   const [draft, setDraft] = useState<OutreachConfig>(config);
-  const [cats, setCats] = useState<Category[]>([]);
-  const [tpls, setTpls] = useState<CustomMessageTemplate[]>([]);
   const [advanced, setAdvanced] = useState(false);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => setDraft(config), [config]);
-  useEffect(() => {
-    void api.getCategories().then(setCats).catch(() => setCats([]));
-    void api.getMessageTemplates().then(setTpls).catch(() => setTpls([]));
-  }, []);
 
   const num = (key: keyof OutreachConfig, v: string) => {
     setSaved(false);
@@ -336,10 +470,7 @@ function SettingsForm({
 
   return (
     <section>
-      <div className="border-b border-surface-900 pb-3">
-        <h3 className="eyebrow">Ayarlar</h3>
-      </div>
-      <div className="space-y-9 py-7">
+      <div className="space-y-9 py-6">
         <fieldset>
           <legend className="mb-3 text-sm font-medium text-surface-900">Liste</legend>
           <div className="flex flex-wrap gap-x-8 gap-y-3">
