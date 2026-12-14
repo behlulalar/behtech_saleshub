@@ -74,7 +74,8 @@ def clean_segment(raw: Any) -> dict:
         raise ValueError("Öncelik yuksek, orta ya da dusuk olmalı")
     if len(sector) > 80 or len(city) > 60 or len(district) > 60:
         raise ValueError("Hedef alanları çok uzun")
-    return {"sector": sector, "city": city, "district": district, "category": category, "priority": priority}
+    active = raw.get("active") is not False  # pasife alınan hedef taranmaz, listede kalır
+    return {"sector": sector, "city": city, "district": district, "category": category, "priority": priority, "active": active}
 
 
 def validate_config(db: Session, org_id: int, config: dict) -> dict:
@@ -161,6 +162,8 @@ def pick_segments(
     # birkaç saniyeyle doldurmadığı için hedef atlanmasın diye seçimde bir saat pay bırakılır.
     rescan = timedelta(hours=settings.places_rescan_hours) - SCHEDULE_SLACK
     for seg in segments:
+        if seg.get("active") is False:
+            continue
         if seg["category"] in paused:
             notes.append(f"{segment_label(seg)}: kategori beklemede, atlandı")
             continue
