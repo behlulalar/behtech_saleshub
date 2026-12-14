@@ -150,3 +150,27 @@ def test_unknown_variable_is_not_sent(db):
     planner.save_settings(db, ORG, config={"template_ids": [3]})
     r = planner.prepare_batch(db, ORG, now_utc=utc(DAY, 9))
     assert r["created"] == 0 and r["skipped_unresolved"] == 1
+
+
+def test_auto_plan_prepares_once_a_day_inside_window(db):
+    for i in range(3):
+        lead(db, f"Salon {i}", phone=f"0532 111 22 3{i}")
+    assert planner.auto_plan(db, ORG, now_utc=utc(DAY, 10))["action"] == "pencere dışı"
+    first = planner.auto_plan(db, ORG, now_utc=utc(DAY, 18, 40), rng=random.Random(1))
+    assert first["action"] == "hazırlandı" and first["created"] == 3
+    assert db.query(OutreachMessage).filter_by(status="planned").count() == 3  # onay kutusu kapalı: onay bekler
+    assert planner.auto_plan(db, ORG, now_utc=utc(DAY, 18, 45))["action"] == "bugün hazırlandı"
+
+
+def test_auto_plan_with_auto_approve_approves(db):
+    lead(db, "Salon", phone="0532 111 22 30")
+    planner.save_settings(db, ORG, config={"auto_approve": True})
+    res = planner.auto_plan(db, ORG, now_utc=utc(DAY, 18, 40), rng=random.Random(1))
+    assert res["action"] == "hazırlandı ve onaylandı"
+    assert db.query(OutreachMessage).filter_by(status="approved").count() == 1
+
+
+def test_auto_plan_respects_pause(db):
+    lead(db, "Salon")
+    planner.save_settings(db, ORG, config={"paused": True})
+    assert planner.auto_plan(db, ORG, now_utc=utc(DAY, 18, 40))["action"] == "yok"
