@@ -9,12 +9,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from database import OutreachSettings, SessionLocal, init_db  # noqa: E402
+from database import OutreachSettings, SessionLocal  # noqa: E402
 from outreach.sender import send_due  # noqa: E402
 
 
 def main() -> int:
-    init_db()
+    # Şema uygulama açılışında kurulur; dakikada bir çalışan işte göç/şema denetimi yapılmaz.
     db = SessionLocal()
     try:
         for (org_id,) in db.query(OutreachSettings.organization_id).filter(OutreachSettings.mode == "on").all():
