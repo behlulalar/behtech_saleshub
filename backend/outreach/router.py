@@ -77,7 +77,7 @@ def overview(db: Session = Depends(get_db), user: User = Depends(require_owner))
         "eligible_count": len(planner.eligible_leads(db, org, cfg, limit=1000)),
         "queue": [_msg_out(m, name) for m, name in rows],
         "log": feed.build_log(db, org, today),
-        "tomorrow": feed.tomorrow_preview(db, org, cfg, today),
+        "next_batch": feed.next_batch_preview(db, org, cfg, today),
     }
 
 
