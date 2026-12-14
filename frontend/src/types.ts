@@ -1818,4 +1818,12 @@ export interface OutreachOverview {
   counts: Partial<Record<OutreachStatus, number>>;
   eligible_count: number;
   queue: OutreachItem[];
+  log: OutreachLogEvent[];
+  tomorrow: { cap: number; eligible: number; count: number; next: string[] };
+}
+
+export interface OutreachLogEvent {
+  at: string;
+  kind: 'batch' | 'approve' | 'sent' | 'reply' | 'failed' | 'skipped';
+  text: string;
 }
