@@ -68,7 +68,10 @@ class ResourceBudget:
         return max(0, self.limit - self.used_today)
 
 
-def daily_budget(db: Session, org_id: int, agent_key: str, today: Optional[date] = None) -> dict[str, ResourceBudget]:
+def daily_budget(
+    db: Session, org_id: int, agent_key: str, today: Optional[date] = None, manual: bool = False
+) -> dict[str, ResourceBudget]:
+    """manual=True (sahibin "Şimdi tara"sı): ayın kalanı günlere bölünmez; yalnızca günlük sınır ve aylık kalan geçerlidir."""
     today = today or local_now().date()
     row = get_settings(db, org_id, agent_key)
     daily = load_json(row.daily_budget_json, {}) or {}
@@ -87,16 +90,18 @@ def daily_budget(db: Session, org_id: int, agent_key: str, today: Optional[date]
             month_left = max(0, int(monthly[res]) - used_before_today)
             # Haftalık ajanlar ayın kalanını güne bölmez; yalnızca aylık kalanla sınırlanır
             per_run = (AGENTS.get(agent_key) or {}).get("budget_per_run")
-            limit = min(limit, month_left if per_run else math.ceil(month_left / days_left))
+            limit = min(limit, month_left if (per_run or manual) else math.ceil(month_left / days_left))
         out[res] = ResourceBudget(limit=limit, used_today=_sum_spent(runs_today, res))
     return out
 
 
-def budget_block_reason(db: Session, org_id: int, agent_key: str, today: Optional[date] = None) -> str | None:
+def budget_block_reason(
+    db: Session, org_id: int, agent_key: str, today: Optional[date] = None, manual: bool = False
+) -> str | None:
     """Ajan başlamadan: bütçe yetmiyorsa nedeni (Türkçe), yetiyorsa None."""
     if token_quota_remaining(db, org_id, today) <= 0:
         return "Ajanların aylık jeton hakkı doldu"
-    for res, b in daily_budget(db, org_id, agent_key, today).items():
+    for res, b in daily_budget(db, org_id, agent_key, today, manual).items():
         if b.limit > 0 and b.remaining <= 0:
             return f"Bugünkü {res} hakkı doldu"
     return None

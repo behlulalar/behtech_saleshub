@@ -203,8 +203,9 @@ def run_agent(
         expire_stale_findings(db, org_id)
         db.commit()
 
-        reason = budget_block_reason(db, org_id, agent_key)
-        budgets = daily_budget(db, org_id, agent_key)
+        manual = bool((options or {}).get("only_segment"))  # sahibin "Şimdi tara"sı
+        reason = budget_block_reason(db, org_id, agent_key, manual=manual)
+        budgets = daily_budget(db, org_id, agent_key, manual=manual)
         if reason is None:
             needed = {res for res, b in budgets.items() if b.limit > 0}
             blocked = needed & _aborted_services_today(db, org_id)
