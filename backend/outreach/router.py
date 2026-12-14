@@ -20,6 +20,7 @@ from app_timezone import local_today
 from database import Lead, OutreachMessage, User, get_db
 from outreach import planner
 from outreach.config import DEFAULTS, MODES
+from outreach.evolution import EvolutionClient, EvolutionError, EvolutionNotConfigured
 from roles import get_org_id, require_owner
 
 router = APIRouter()
@@ -110,3 +111,44 @@ def approve(body: ApproveIn, db: Session = Depends(get_db), user: User = Depends
 @router.post("/cancel")
 def cancel(body: IdsIn, db: Session = Depends(get_db), user: User = Depends(require_owner)):
     return {"cancelled": planner.cancel(db, get_org_id(user), body.ids)}
+
+
+def _client() -> EvolutionClient:
+    try:
+        return EvolutionClient()
+    except EvolutionNotConfigured:
+        raise HTTPException(status_code=503, detail="WhatsApp bağlantısı sunucuda tanımlı değil") from None
+
+
+@router.get("/connection")
+def connection(user: User = Depends(require_owner)):
+    """WhatsApp numarasının bağlantı durumu: open | connecting | close | unknown."""
+    try:
+        return {"configured": True, "state": _client().connection_state()}
+    except HTTPException:
+        return {"configured": False, "state": "unknown"}
+    except EvolutionError as exc:
+        return {"configured": True, "state": "unknown", "error": str(exc)[:200]}
+
+
+@router.post("/connection/qr")
+def connection_qr(user: User = Depends(require_owner)):
+    """Yeni eşleştirme QR'ı. Numara bağlıysa QR dönmez."""
+    client = _client()
+    try:
+        state = client.connection_state()
+        if state == "open":
+            return {"state": "open", "qr": None, "pairing_code": None}
+        return {"state": state, **client.connect_qr()}
+    except EvolutionError as exc:
+        raise HTTPException(status_code=502, detail=f"Evolution: {str(exc)[:160]}") from None
+
+
+@router.post("/connection/logout")
+def connection_logout(user: User = Depends(require_owner)):
+    """Numaranın SalesHub oturumunu kapatır (telefonda 'bağlı cihaz' listesinden düşer)."""
+    try:
+        _client().logout()
+    except EvolutionError as exc:
+        raise HTTPException(status_code=502, detail=f"Evolution: {str(exc)[:160]}") from None
+    return {"state": "close"}

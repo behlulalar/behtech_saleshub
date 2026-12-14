@@ -77,6 +77,17 @@ class EvolutionClient:
         data = self._request("GET", f"/instance/connectionState/{self.instance}")
         return str(((data or {}).get("instance") or {}).get("state") or "unknown")
 
+    def connect_qr(self) -> dict:
+        """Eşleştirme QR'ı (base64 PNG) ve kodu; numara zaten bağlıysa boş döner."""
+        data = self._request("GET", f"/instance/connect/{self.instance}") or {}
+        b64 = data.get("base64") or ""
+        if b64 and not b64.startswith("data:"):
+            b64 = f"data:image/png;base64,{b64}"
+        return {"qr": b64 or None, "pairing_code": data.get("pairingCode")}
+
+    def logout(self) -> None:
+        self._request("DELETE", f"/instance/logout/{self.instance}")
+
     def is_registered(self, number: str) -> bool:
         data = self._request("POST", f"/chat/whatsappNumbers/{self.instance}", {"numbers": [number]})
         rows = data if isinstance(data, list) else (data or {}).get("numbers") or []
