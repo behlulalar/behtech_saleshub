@@ -36,6 +36,8 @@ import PageSkeleton, { AppSplash } from './components/PageSkeleton';
 import { prefetchAppPages } from './prefetch';
 import PageTransition, { transitionVariant } from './components/PageTransition';
 import SectionTabs from './components/SectionTabs';
+import NotificationBell from './components/NotificationBell';
+import { useTasksChanged } from './components/tasks/taskEvents';
 import { ASSISTANT_TABS, isAssistantView, isNumbersView, numbersTabs, type NumbersTab } from './navGroups';
 import { useTheme } from './theme';
 import Sidebar from './components/Sidebar';
@@ -298,6 +300,20 @@ function AppInner() {
       setDashboardLoading(false);
     }
   }, []);
+
+  const [taskTodayCount, setTaskTodayCount] = useState(0);
+  const loadTaskTodayCount = useCallback(async () => {
+    try {
+      const t = await api.getTasksToday();
+      setTaskTodayCount(t.overdue.length + t.today.length);
+    } catch {
+      /* sayı gösterilemezse menü rozeti yalnızca müşteri işlerini sayar */
+    }
+  }, []);
+  useEffect(() => {
+    if (authenticated) void loadTaskTodayCount();
+  }, [authenticated, activeView, loadTaskTodayCount]);
+  useTasksChanged(() => void loadTaskTodayCount());
 
   const loadAnalytics = useCallback(async () => {
     setAnalyticsLoading(true);
@@ -960,7 +976,7 @@ function AppInner() {
         companyName={userProfile?.company_name}
         userName={userProfile?.display_name || username}
         pendingRequestCount={pendingRequestCount}
-        todayCount={nextUpCount(dashboard)}
+        todayCount={nextUpCount(dashboard) + taskTodayCount}
         theme={theme}
         onThemeChange={setTheme}
         onLogout={() => handleLogout()}
@@ -1006,6 +1022,12 @@ function AppInner() {
             </button>
             <h1 className="min-w-0 truncate text-base font-bold tracking-tight text-surface-900 lg:text-2xl">{activeLabel}</h1>
           </div>
+          <NotificationBell
+            data={dashboard}
+            isOwner={isOwner}
+            onOpenLead={handleEditFromDashboard}
+            onOpenAgents={isOwner ? () => setActiveView('intel-agents') : undefined}
+          />
         </header>
 
         <main className="app-content flex min-h-0 flex-1 flex-col overflow-hidden p-3 sm:p-4 max-lg:p-2 max-lg:min-w-0 max-lg:overflow-x-hidden">
@@ -1029,7 +1051,6 @@ function AppInner() {
               onAddTask={handleAddTask}
               onSeeAllTasks={goToTasks}
               userName={userProfile?.display_name || username}
-              onOpenAgents={isOwner ? () => setActiveView('intel-agents') : undefined}
             />
             </div>
           ) : isTasks ? (
