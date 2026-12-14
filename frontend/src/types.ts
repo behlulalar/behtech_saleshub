@@ -1815,5 +1815,6 @@ export interface OutreachOverview {
   defaults: OutreachConfig;
   today_cap: number;
   counts: Partial<Record<OutreachStatus, number>>;
+  eligible_count: number;
   queue: OutreachItem[];
 }
