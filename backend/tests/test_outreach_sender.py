@@ -76,6 +76,9 @@ def test_sends_once_logs_activity_and_respects_min_delay(db):
     assert c.sent[0][0].startswith("90532")
     act = db.query(LeadActivity).one()
     assert act.activity_type == "mesaj_gonderildi" and act.channel == "whatsapp" and act.message_variant == "Tanıtım A"
+    lead = db.get(Lead, act.lead_id)
+    assert lead.durum == "İletişime Geçildi" and lead.ilk_iletisim_kanali == "WhatsApp"
+    assert lead.ilk_mesaj_tarihi and len(lead.ilk_mesaj_saati) == 5
     assert send_due(db, ORG, client=c, now_utc=utc(19, 1))["action"] == "bekleme süresi"
     assert len(c.sent) == 1
 
