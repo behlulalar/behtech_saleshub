@@ -58,8 +58,13 @@ interface Props {
   readOnly?: boolean;
 }
 
-function formatDate(value: string) {
-  const date = new Date(value);
+/** Otomatik gönderim/cevap kayıtları sunucuda UTC saklanır (zaman dilimi eki olmadan); öbürleri yerel saat girilir. */
+function isUtcStamped(activity: Activity) {
+  return activity.activity_type === 'cevap_geldi' || (activity.activity_type === 'mesaj_gonderildi' && /\(otomatik\)/.test(activity.description ?? ''));
+}
+
+function formatDate(value: string, utc = false) {
+  const date = new Date(utc && !/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? `${value}Z` : value);
   return date.toLocaleDateString('tr-TR', {
     day: '2-digit',
     month: 'long',
@@ -286,7 +291,7 @@ export default function ActivityHistory({ leadId, readOnly = false }: Props) {
                         <p className="font-medium text-surface-900">{activity.title}</p>
                         <div className="flex items-center gap-1">
                           <time className="text-xs text-surface-800/50">
-                            {formatDate(activity.activity_date)}
+                            {formatDate(activity.activity_date, isUtcStamped(activity))}
                           </time>
                           {!readOnly && (
                             <button

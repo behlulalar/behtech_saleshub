@@ -5,6 +5,7 @@ birden çok olası alan denenir, tanınmayan her şey sessizce yok sayılır (ha
 
 Davranış:
 - Yalnızca bizim gönderdiğimiz ("sent") bir mesajın muhatabından gelen cevap işlenir.
+- Yalnızca İLK cevap kaydedilir (sohbet telefonda sürer); sonraki mesajlar sadece açık ret ise işlenir.
 - Cevap: mesaj durumu "replied", lead "İletişime Geçildi" (henüz "Yeni" ise), aktivite kaydı.
 - Açık ret ("ilgilenmiyorum", "yazmayın" ...): lead "Olumsuz" (sebep: ilgisiz).
 - Ajan/otomasyon hiçbir yanıt göndermez.
@@ -123,6 +124,10 @@ def _apply_reply(db: Session, msg: OutreachMessage, text: str) -> bool:
     lead = db.query(Lead).filter(Lead.id == msg.lead_id, Lead.user_id == msg.organization_id).first()
     if not lead:
         return False
+    negative = is_negative(text)
+    # Sohbet telefonda sürer: ilk cevap kaydedilir; sonrakiler yalnızca açık ret ise işlenir.
+    if msg.status == "replied" and not (negative and lead.durum != "Olumsuz"):
+        return False
     snippet = text[:500]
     dup = (
         db.query(LeadActivity.id)
@@ -132,7 +137,6 @@ def _apply_reply(db: Session, msg: OutreachMessage, text: str) -> bool:
     if dup:
         return False  # webhook yeniden denemesi
     msg.status = "replied"
-    negative = is_negative(text)
     log_activity(
         db, user_id=lead.user_id, lead_id=lead.id, activity_type="cevap_geldi",
         title="Cevap geldi (WhatsApp)", description=snippet, channel="whatsapp",
