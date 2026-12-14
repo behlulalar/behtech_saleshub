@@ -154,6 +154,15 @@ def send_due(
 
     msg.status = "sent"
     msg.error = None
+    # Müşteri kartı: gönderilen ilk mesaj "iletişime geçildi" sayılır; elle girilmiş değerlerin üzerine yazılmaz.
+    sent_local = datetime.utcnow().replace(tzinfo=timezone.utc).astimezone(APP_TZ)
+    lead.durum = "İletişime Geçildi"
+    if not lead.ilk_iletisim_kanali:
+        lead.ilk_iletisim_kanali = "WhatsApp"
+    if not lead.ilk_mesaj_tarihi:
+        lead.ilk_mesaj_tarihi = sent_local.date().isoformat()
+    if not lead.ilk_mesaj_saati:
+        lead.ilk_mesaj_saati = sent_local.strftime("%H:%M")
     log_activity(
         db,
         user_id=org_id,
