@@ -36,6 +36,7 @@ from message_templates import router as message_templates_router
 from tasks import router as tasks_router
 from boards import router as boards_router
 from agents.router import router as agents_router
+from outreach.router import router as outreach_router
 from products import lead_offer, lead_offer_router
 from products import router as products_router
 from intelligence.business_events import LEAD_CREATED, OFFER_SENT, TASK_COMPLETED, emit_business_event, emit_stage_change_if_needed
@@ -201,6 +202,7 @@ app.include_router(message_templates_router, prefix="/api/message-templates", ta
 app.include_router(tasks_router, prefix="/api/tasks", tags=["tasks"])
 app.include_router(boards_router, prefix="/api/boards", tags=["boards"])
 app.include_router(agents_router, prefix="/api/agents", tags=["agents"])
+app.include_router(outreach_router, prefix="/api/outreach", tags=["outreach"])
 app.include_router(products_router, prefix="/api/products", tags=["products"])
 app.include_router(lead_offer_router, prefix="/api/leads", tags=["products"])
 
