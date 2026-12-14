@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app_timezone import APP_TZ
 from database import Lead, LeadActivity, OutreachMessage
 from outreach import planner
+from outreach.config import minutes
 
 LOG_DAYS = 3
 LOG_LIMIT = 40
@@ -58,8 +59,27 @@ def build_log(db: Session, org_id: int, today: date) -> list[dict[str, Any]]:
     return [{"at": _iso(t), "kind": kind, "text": text} for t, kind, text in events[:LOG_LIMIT]]
 
 
-def tomorrow_preview(db: Session, org_id: int, cfg: dict[str, Any], today: date) -> dict[str, Any]:
-    """Yarın kaç mesaj gider ve sıradaki ilk müşteriler kimler."""
-    cap = planner.effective_cap(cfg, today + timedelta(days=1))
+def next_batch_preview(
+    db: Session, org_id: int, cfg: dict[str, Any], today: date, now_min: int | None = None
+) -> dict[str, Any]:
+    """Sıradaki parti: bugün henüz hazırlanmadıysa ve pencere bitmediyse "bugün", aksi halde "yarın"."""
+    has_today = (
+        db.query(OutreachMessage.id)
+        .filter(OutreachMessage.organization_id == org_id, OutreachMessage.batch_date == today.isoformat())
+        .first()
+        is not None
+    )
+    if now_min is None:
+        local = datetime.now(timezone.utc).astimezone(APP_TZ)
+        now_min = local.hour * 60 + local.minute
+    is_today = not has_today and now_min < minutes(cfg["window_end"])
+    day = today if is_today else today + timedelta(days=1)
+    cap = planner.effective_cap(cfg, day)
     people = planner.eligible_leads(db, org_id, cfg, limit=1000)
-    return {"cap": cap, "eligible": len(people), "next": [lead.isletme_adi for lead, _ in people[:3]], "count": min(cap, len(people))}
+    return {
+        "day": "today" if is_today else "tomorrow",
+        "cap": cap,
+        "eligible": len(people),
+        "next": [lead.isletme_adi for lead, _ in people[:3]],
+        "count": min(cap, len(people)),
+    }
