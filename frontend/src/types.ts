@@ -1819,7 +1819,7 @@ export interface OutreachOverview {
   eligible_count: number;
   queue: OutreachItem[];
   log: OutreachLogEvent[];
-  tomorrow: { cap: number; eligible: number; count: number; next: string[] };
+  next_batch: { day: 'today' | 'tomorrow'; cap: number; eligible: number; count: number; next: string[] };
 }
 
 export interface OutreachLogEvent {

@@ -173,7 +173,8 @@ export default function OutreachView() {
     return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
   };
   const logShown: OutreachLogEvent[] = logAll ? data.log : data.log.slice(0, 8);
-  const tomorrow = data.tomorrow;
+  const nb = data.next_batch;
+  const nbToday = nb.day === 'today';
 
   return (
     <div className="min-w-0 space-y-12 pb-12">
@@ -295,20 +296,20 @@ export default function OutreachView() {
       {/* Yarın */}
       <section>
         <div className="border-b border-surface-900 pb-3">
-          <h3 className="eyebrow">Yarın</h3>
+          <h3 className="eyebrow">{nbToday ? `Bugün ${config.window_start}'da hazırlanacak` : 'Yarın'}</h3>
         </div>
         <p className="pt-5 text-sm text-surface-900">
-          {tomorrow.count > 0 ? (
+          {nb.count > 0 ? (
             <>
-              <strong className="font-mono">{tomorrow.count}</strong> mesaj gider. İlk sıradakiler: {tomorrow.next.join(', ')}
-              {tomorrow.eligible > tomorrow.next.length ? ' …' : ''}
+              <strong className="font-mono">{nb.count}</strong> mesaj gider. İlk sıradakiler: {nb.next.join(', ')}
+              {nb.eligible > nb.next.length ? ' …' : ''}
             </>
           ) : (
-            'Yarın için uygun müşteri yok.'
+            (nbToday ? 'Bugün için uygun müşteri yok.' : 'Yarın için uygun müşteri yok.')
           )}
         </p>
         <p className="mt-2 text-xs text-surface-800/60">
-          Uygun müşteri: {tomorrow.eligible} · yarınki hak: {tomorrow.cap}
+          Uygun müşteri: {nb.eligible} · {nbToday ? 'bugünkü' : 'yarınki'} hak: {nb.cap}
         </p>
       </section>
 
