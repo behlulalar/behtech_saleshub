@@ -26,7 +26,7 @@ router = APIRouter()
 
 
 class SettingsPatch(BaseModel):
-    mode: Optional[Literal["off", "dry"]] = None
+    mode: Optional[Literal["off", "dry", "on"]] = None
     config: Optional[dict[str, Any]] = None
 
 

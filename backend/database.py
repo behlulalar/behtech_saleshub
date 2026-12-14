@@ -243,7 +243,8 @@ class OutreachMessage(Base):
     phone = Column(String(20), nullable=False)  # 905XXXXXXXXX
     body = Column(Text, nullable=False)
     variant = Column(String(120), nullable=True)
-    # planned → approved → sent → replied; ayrıca failed | cancelled | skipped
+    # planned → approved → sending → sent → replied; ayrıca failed | cancelled | skipped
+    # sending: istek yollandı, sonuç yazılmadı; çökmede bile ikinci kez gönderilmez.
     status = Column(String(12), nullable=False, default="planned")
     batch_date = Column(String(10), nullable=False)  # İstanbul takvim günü
     scheduled_at = Column(DateTime, nullable=True)  # naive UTC
