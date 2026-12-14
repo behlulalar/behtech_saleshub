@@ -116,6 +116,18 @@ def test_monthly_budget_spreads_over_remaining_days(db, monkeypatch):
     db.commit()
     b = budget_mod.daily_budget(db, ORG, "lead_hunter", today=date(2026, 12, 30))
     assert b["places"].limit == 3  # (300 - 295) / 2 gün → 3
+    m = budget_mod.daily_budget(db, ORG, "lead_hunter", today=date(2026, 12, 30), manual=True)
+    assert m["places"].limit == 5  # elle tarama: aylık kalan (günlük sınır 10 üstünde değil)
+
+
+def test_manual_scan_is_not_limited_by_even_spread(db):
+    set_mode(db, ORG, "lead_hunter", "on")
+    db.add(AgentRun(organization_id=ORG, agent_key="lead_hunter", status="success",
+                    started_at=datetime(2026, 12, 2, 9, 0), spent_json=_dump({"places": 250})))
+    db.commit()
+    day = date(2026, 12, 15)
+    assert budget_mod.daily_budget(db, ORG, "lead_hunter", today=day)["places"].limit == 3  # 50 kalan / 17 gün
+    assert budget_mod.daily_budget(db, ORG, "lead_hunter", today=day, manual=True)["places"].limit == 10  # günlük sınır
 
 
 def test_service_abort_stops_agents_using_that_service(db):
