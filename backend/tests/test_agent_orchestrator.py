@@ -191,3 +191,16 @@ def test_due_agents_once_per_fire(db):
                     started_at=datetime(2026, 12, 9, 1, 2)))  # UTC 01:02 = İstanbul 04:02
     db.commit()
     assert due_agents(db, ORG, now) == []
+
+
+def test_manual_scan_does_not_reduce_scheduled_daily_share(db):
+    set_mode(db, ORG, "lead_hunter", "on")
+    now = datetime(2026, 12, 15, 9, 0)
+    db.add(AgentRun(organization_id=ORG, agent_key="lead_hunter", status="success", started_at=now,
+                    spent_json=_dump({"places": 5}), log_json=_dump([{"msg": "Elle başlatıldı: Berber / Kocaeli"}])))
+    db.commit()
+    day = date(2026, 12, 15)
+    sched = budget_mod.daily_budget(db, ORG, "lead_hunter", today=day)["places"]
+    assert sched.used_today == 0  # elle tarama zamanlanmış payı düşürmez
+    man = budget_mod.daily_budget(db, ORG, "lead_hunter", today=day, manual=True)["places"]
+    assert man.used_today == 5  # elle taramalar günlük sınırı birlikte kullanır

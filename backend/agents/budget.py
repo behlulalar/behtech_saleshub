@@ -42,6 +42,11 @@ def _sum_spent(runs: list[AgentRun], key: str) -> int:
     return sum(int(load_json(r.spent_json, {}).get(key, 0) or 0) for r in runs)
 
 
+def _is_manual_run(run: AgentRun) -> bool:
+    """Sahibin "Şimdi tara"sı: ajan günlüğüne "Elle başlatıldı" yazar (ayrı sütun yok, şema değişmez)."""
+    return "Elle başlatıldı" in (run.log_json or "")
+
+
 def _runs_since(db: Session, org_id: int, since: datetime, agent_key: Optional[str] = None) -> list[AgentRun]:
     q = db.query(AgentRun).filter(AgentRun.organization_id == org_id, AgentRun.started_at >= since)
     if agent_key:
@@ -79,6 +84,8 @@ def daily_budget(
     day_start, day_end = _utc_bounds_for_local_day(today)
     runs_today = [r for r in _runs_since(db, org_id, day_start, agent_key) if r.started_at < day_end]
     runs_month = _runs_since(db, org_id, _month_start_utc(today), agent_key)
+    # Zamanlanmış çalışmanın günlük payı, elle taramalardan etkilenmez (aylık toplam yine ikisini de sayar).
+    counted_today = runs_today if manual else [r for r in runs_today if not _is_manual_run(r)]
     days_in_month = calendar.monthrange(today.year, today.month)[1]
     days_left = days_in_month - today.day + 1
 
@@ -91,7 +98,7 @@ def daily_budget(
             # Haftalık ajanlar ayın kalanını güne bölmez; yalnızca aylık kalanla sınırlanır
             per_run = (AGENTS.get(agent_key) or {}).get("budget_per_run")
             limit = min(limit, month_left if (per_run or manual) else math.ceil(month_left / days_left))
-        out[res] = ResourceBudget(limit=limit, used_today=_sum_spent(runs_today, res))
+        out[res] = ResourceBudget(limit=limit, used_today=_sum_spent(counted_today, res))
     return out
 
 
