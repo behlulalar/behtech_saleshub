@@ -4,7 +4,7 @@ Bu dosya yeni bir sohbete devretmek için yazıldı. Yeni sohbetin ilk mesajı �
 
 > `docs/DEVIR-OZETI.md` dosyasını oku, sonra "Sıradaki iş" bölümünden devam et.
 
-§1–§4'ün çoğu PR #90'a kadar (10 Aralık) günceldir; sonrası için **§2.1 Mesaj hattı ve PR #91–#124** bölümüne bakın. Önceki devir özeti (6 Aralık, PR #21'e kadar): `~/Desktop/Editler/PROJE-DEVIR-OZETI.md`. Bu belge onun
+§1–§4'ün çoğu PR #90'a kadar (10 Aralık) günceldir; sonrası için **§2.1 Mesaj hattı ve PR #91–#124** ile **§2.2 Çalışan tarafı** bölümlerine bakın. Önceki devir özeti (6 Aralık, PR #21'e kadar): `~/Desktop/Editler/PROJE-DEVIR-OZETI.md`. Bu belge onun
 yerine geçer; oradaki altyapı bilgileri burada güncellendi.
 
 Ayrıntılı teknik belgeler (bunları da oku, burada tekrar edilmedi):
@@ -164,6 +164,21 @@ Daha eskisi (#1–#21) önceki devir özetinde. Ayrıntılar `docs/ai/ASISTAN-VE
 - Dört ajan da 14 Aralık'tan beri **açık** modda. Avcı onay oranı %90 (88/98). Pazarlama taslakçısı yazıldı (#94, #96).
 - Ayrıca: bildirim çanı (#103), menüde alt sayfalar (#98–#99), avcı hedeflerini beklemeye alma (#116, #121),
   adayları sektöre göre gruplama ve elle tarama bütçesi (#122–#123).
+
+### 2.2 Çalışan tarafı (21 Aralık)
+
+Sahip kararları: çalışan telefonla arar, WhatsApp'tan yazar, sahaya gider; **yalnız kendine verilen müşterileri** görür;
+durum ve kayıt girme, müşteri ekleme, teklif ve ödeme girme onaysızdır.
+
+- **Atama:** `leads.assigned_user_id` (boş = sahibinde). Listede toplu "Çalışana ver", kartta "Sorumlu". Çalışan silinince
+  müşterileri sahibine döner. Çalışanın eklediği ya da keşfettiği müşteri kendisine atanır.
+- **Görünürlüğün tek kapısı** `roles.scope_leads` / `roles.find_lead_or_404`. Müşteri okuyan yeni uç bunlardan geçmeli.
+- **Kim yaptı:** `lead_activities.actor_user_id`; oturumdaki kişi `database._stamp_activity_actor` ile kendiliğinden yazılır,
+  otomatik kayıtlarda boştur. Çalışan yalnız kendi kaydını düzenler.
+- **`backend/team.py`:** çalışanın Bugün ekranı, arama/ziyaret kaydı (durum + takip görevi), sahibin Ekip sayfası.
+- **Atanmış müşteriye** mesaj hattı kendiliğinden yazmaz, satış takipçisi sahibe öneri üretmez; demo isteği görevi çalışana düşer.
+- Silme, toplu güncelleme, dosyalar, gelir, raporlar, sohbet asistanı ve ajanlar sahibindedir.
+- Eski talep onayı kalktı; "Talepler" menüde yalnız bekleyen eski talep varken görünür.
 
 ---
 
