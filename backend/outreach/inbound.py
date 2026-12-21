@@ -3,38 +3,37 @@
 Evolution'ın gelen mesaj biçimi belgelerde net değil; bu yüzden ayrıştırma savunmalıdır:
 birden çok olası alan denenir, tanınmayan her şey sessizce yok sayılır (hata fırlatmaz).
 
-Davranış:
+Davranış (tür ayrımı: outreach/classify.py):
 - Yalnızca bizim gönderdiğimiz ("sent") bir mesajın muhatabından gelen cevap işlenir.
-- Yalnızca İLK cevap kaydedilir (sohbet telefonda sürer); sonraki mesajlar sadece açık ret ise işlenir.
-- Cevap: mesaj durumu "replied", lead "İletişime Geçildi" (henüz "Yeni" ise), aktivite kaydı.
-- Açık ret ("ilgilenmiyorum", "yazmayın" ...): lead "Olumsuz" (sebep: ilgisiz).
+- Otomatik yanıt (karşılama mesajı, Meta AI) cevap sayılmaz: bir kez "Otomatik yanıt" diye geçmişe yazılır,
+  mesaj "sent" kalır ve gerçek cevap beklenir.
+- Sohbet telefonda sürer; yalnızca İLK gerçek cevap, demodan sonraki ilk cevap, demo isteği ve açık ret kaydedilir.
+- Demo isteği: sahibe "demo videosunu gönder" görevi; "cevap yok" diye kapatılmış lead yeniden açılır.
+- Telefondan video gönderilince (kendi mesajımız) lead "Demo Gönderildi" olur ve görev tamamlanır.
+- Açık ret: lead "Olumsuz" (sebep: ilgisiz).
 - Ajan/otomasyon hiçbir yanıt göndermez.
 """
 
 from __future__ import annotations
 
 import logging
-import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Callable, Optional
 
 from sqlalchemy.orm import Session
 
 from activities import log_activity
-from database import Lead, LeadActivity, OutreachMessage
+from app_timezone import local_today
+from database import Lead, LeadActivity, OutreachMessage, Task
+from lead_automation import DEMO_EARLY_STATUSES
+from outreach.classify import AUTO, DEMO, NEGATIVE, classify
 from outreach.render import to_msisdn
 
 logger = logging.getLogger("behtech.outreach")
 
-NEGATIVE_PATTERNS = [
-    r"ilgilenmiyorum", r"ilgilenmiyoruz", r"istemiyorum", r"istemiyoruz", r"yazma(yın|yin|)\b",
-    r"rahatsız etme", r"mesaj atma", r"bir daha", r"numaramı sil", r"\bstop\b", r"gerek yok", r"ihtiyacım yok",
-]
-NEGATIVE_RE = re.compile("|".join(NEGATIVE_PATTERNS), re.IGNORECASE)
-
-
-def is_negative(text: str) -> bool:
-    return bool(NEGATIVE_RE.search(text or ""))
+REPLY = "cevap_geldi"
+AUTO_REPLY = "otomatik_yanit"
+TASK_SOURCE = "outreach"
 
 
 def _items(payload: Any) -> list[dict]:
@@ -79,8 +78,16 @@ def _sender_phone(item: dict, resolver: Optional[Resolver] = None) -> Optional[s
     return None
 
 
-def _text(item: dict) -> str:
+def _content(item: dict) -> dict:
     msg = item.get("message") if isinstance(item.get("message"), dict) else {}
+    inner = msg.get("ephemeralMessage")
+    if isinstance(inner, dict) and isinstance(inner.get("message"), dict):  # kaybolan mesaj sarmalı
+        return inner["message"]
+    return msg
+
+
+def _text(item: dict) -> str:
+    msg = _content(item)
     ext = msg.get("extendedTextMessage") if isinstance(msg.get("extendedTextMessage"), dict) else {}
     for cand in (msg.get("conversation"), ext.get("text"), item.get("text"), item.get("body")):
         if isinstance(cand, str) and cand.strip():
@@ -91,6 +98,16 @@ def _text(item: dict) -> str:
     return ""
 
 
+def _received_at(item: dict) -> datetime:
+    """Mesajın WhatsApp zamanı (naive UTC); yoksa ya da anlamsızsa şimdi."""
+    now = datetime.utcnow()
+    try:
+        ts = datetime.utcfromtimestamp(int(item.get("messageTimestamp")))
+    except (TypeError, ValueError, OverflowError, OSError):
+        return now
+    return ts if timedelta(0) <= now - ts <= timedelta(days=2) else now
+
+
 def handle_payload(db: Session, payload: Any, resolver: Optional[Resolver] = None) -> dict[str, int]:
     """Kaç mesajın ilgili bir gönderime eşlendiğini döndürür."""
     event = str((payload or {}).get("event", "")) if isinstance(payload, dict) else ""
@@ -99,7 +116,8 @@ def handle_payload(db: Session, payload: Any, resolver: Optional[Resolver] = Non
         return out
     for item in _items(payload):
         key = item.get("key") if isinstance(item.get("key"), dict) else {}
-        if key.get("fromMe") is True:
+        own = key.get("fromMe") is True
+        if own and "videoMessage" not in _content(item):
             continue
         out["seen"] += 1
         phone = _sender_phone(item, resolver)
@@ -114,37 +132,116 @@ def handle_payload(db: Session, payload: Any, resolver: Optional[Resolver] = Non
         )
         if not msg:
             continue
-        if _apply_reply(db, msg, _text(item)):
+        lead = db.query(Lead).filter(Lead.id == msg.lead_id, Lead.user_id == msg.organization_id).first()
+        if not lead:
+            continue
+        done = _apply_demo_sent(db, lead) if own else _apply_reply(db, msg, lead, _text(item), _received_at(item))
+        if done:
             out["matched"] += 1
+            db.flush()
     db.commit()
     return out
 
 
-def _apply_reply(db: Session, msg: OutreachMessage, text: str) -> bool:
-    lead = db.query(Lead).filter(Lead.id == msg.lead_id, Lead.user_id == msg.organization_id).first()
-    if not lead:
-        return False
-    negative = is_negative(text)
-    # Sohbet telefonda sürer: ilk cevap kaydedilir; sonrakiler yalnızca açık ret ise işlenir.
-    if msg.status == "replied" and not (negative and lead.durum != "Olumsuz"):
-        return False
-    snippet = text[:500]
-    dup = (
-        db.query(LeadActivity.id)
-        .filter(LeadActivity.lead_id == lead.id, LeadActivity.activity_type == "cevap_geldi", LeadActivity.description == snippet)
-        .first()
+def _activities(db: Session, lead_id: int, kind: str):
+    return db.query(LeadActivity).filter(LeadActivity.lead_id == lead_id, LeadActivity.activity_type == kind)
+
+
+def seconds_between(start: Optional[datetime], end: Optional[datetime]) -> Optional[float]:
+    if start is None or end is None or end < start:
+        return None
+    return (end - start).total_seconds()
+
+
+def _set_status(db: Session, lead: Lead, status: str, reason: str = "") -> None:
+    if lead.durum == status:
+        return
+    log_activity(
+        db, user_id=lead.user_id, lead_id=lead.id, activity_type="durum_degisti", title="Durum değişti",
+        description=f"{lead.durum} → {status}",
     )
-    if dup:
+    lead.durum = status
+    lead.olumsuz_sebep = reason
+
+
+def _open_demo_tasks(db: Session, lead: Lead) -> list[Task]:
+    return (
+        db.query(Task)
+        .filter(Task.lead_id == lead.id, Task.source == TASK_SOURCE, Task.completed_at.is_(None), Task.archived_at.is_(None))
+        .all()
+    )
+
+
+def _apply_demo_sent(db: Session, lead: Lead) -> bool:
+    """Sahip telefondan video gönderdi: demo tarihi, durum ve açık görev güncellenir."""
+    if lead.demo_gonderildi or not (lead.durum in DEMO_EARLY_STATUSES or lead.durum == "Olumsuz"):
+        return False
+    lead.demo_gonderildi = True
+    lead.demo_tarihi = local_today().isoformat()
+    log_activity(
+        db, user_id=lead.user_id, lead_id=lead.id, activity_type="demo_gonderildi",
+        title="Demo gönderildi", description="WhatsApp'tan video gönderildi", channel="whatsapp",
+    )
+    _set_status(db, lead, "Demo Gönderildi")
+    for task in _open_demo_tasks(db, lead):
+        task.completed_at = datetime.utcnow()
+    return True
+
+
+def _apply_reply(db: Session, msg: OutreachMessage, lead: Lead, text: str, at: datetime) -> bool:
+    snippet = text[:500]
+    if (
+        db.query(LeadActivity.id)
+        .filter(
+            LeadActivity.lead_id == lead.id, LeadActivity.activity_type.in_((REPLY, AUTO_REPLY)),
+            LeadActivity.description == snippet, LeadActivity.created_at >= datetime.utcnow() - timedelta(days=1),
+        )
+        .first()
+    ):
         return False  # webhook yeniden denemesi
+
+    demo_act = _activities(db, lead.id, "demo_gonderildi").order_by(LeadActivity.created_at.desc()).first()
+    demo_at = demo_act.created_at if demo_act else None
+    last_ours = max((t for t in (msg.sent_at, demo_at) if t), default=None)
+    kind = classify(text, seconds_between(last_ours, at))
+    if kind == AUTO:
+        if msg.status == "replied" or _activities(db, lead.id, AUTO_REPLY).first():
+            return False
+        log_activity(
+            db, user_id=lead.user_id, lead_id=lead.id, activity_type=AUTO_REPLY,
+            title="Otomatik yanıt (WhatsApp)", description=snippet, channel="whatsapp",
+        )
+        return True
+
+    # Eski kayıtlarda otomatik yanıtlar da "cevap_geldi" idi; onlar gerçek cevap sayılmaz.
+    real = [a for a in _activities(db, lead.id, REPLY) if classify(a.description, seconds_between(msg.sent_at, a.created_at)) != AUTO]
+    first = not real
+    after_demo = lead.durum == "Demo Gönderildi" and demo_at is not None and not any(a.created_at >= demo_at for a in real)
+    wants_demo = kind == DEMO and not lead.demo_gonderildi and not (
+        db.query(Task.id).filter(Task.lead_id == lead.id, Task.source == TASK_SOURCE).first()
+    )
+    refuses = kind == NEGATIVE and lead.durum != "Olumsuz"
+    if not (first or after_demo or wants_demo or refuses):
+        return False
+
     msg.status = "replied"
     log_activity(
-        db, user_id=lead.user_id, lead_id=lead.id, activity_type="cevap_geldi",
+        db, user_id=lead.user_id, lead_id=lead.id, activity_type=REPLY,
         title="Cevap geldi (WhatsApp)", description=snippet, channel="whatsapp",
-        activity_date=datetime.utcnow(),
     )
-    if negative:
-        lead.durum = "Olumsuz"
-        lead.olumsuz_sebep = "ilgisiz"
-    elif lead.durum == "Yeni":
-        lead.durum = "İletişime Geçildi"
+    if lead.durum == "Müşteri":
+        return True
+    if refuses:
+        _set_status(db, lead, "Olumsuz", "ilgisiz")
+        return True
+    if lead.durum == "Yeni" or (wants_demo and lead.durum == "Olumsuz" and lead.olumsuz_sebep in ("", None, "cevap_yok")):
+        _set_status(db, lead, "İletişime Geçildi")
+    if wants_demo and lead.durum != "Olumsuz":
+        db.add(
+            Task(
+                organization_id=lead.user_id, created_by_user_id=lead.user_id, assignee_user_id=lead.user_id,
+                lead_id=lead.id, title=f"{lead.isletme_adi.strip()} — demo videosunu gönder"[:255],
+                description=f"WhatsApp'tan yazdı: “{snippet}”", due_date=local_today(), priority="yuksek", source=TASK_SOURCE,
+            )
+        )
     return True
