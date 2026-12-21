@@ -1689,7 +1689,7 @@ export type AgentMode = 'off' | 'shadow' | 'on';
 export type AgentKey = 'lead_hunter' | 'sales_follower' | 'market_researcher' | 'marketing_drafter';
 export type AgentResource = 'places' | 'tavily' | 'model_calls';
 export type FindingStatus = 'new' | 'approved' | 'edited' | 'rejected' | 'expired';
-export type FindingType = 'lead_candidate' | 'followup_task' | 'market_note' | 'message_draft' | 'segment_suggestion';
+export type FindingType = 'lead_candidate' | 'followup_task' | 'market_note' | 'message_draft' | 'segment_suggestion' | 'close_lead';
 
 export interface AgentAlert {
   agent_key: AgentKey;
@@ -1808,6 +1808,16 @@ export interface OutreachItem {
   scheduled_at: string | null;
   sent_at: string | null;
   error: string | null;
+  /** Gelen cevabın türü; otomatik yanıt (karşılama mesajı, Meta AI) gerçek cevap sayılmaz. */
+  reply?: 'demo' | 'real' | 'auto' | null;
+}
+
+export interface OutreachReply {
+  lead_id: number;
+  lead_name: string;
+  kind: 'demo' | 'reply';
+  text: string;
+  at: string;
 }
 
 export interface OutreachOverview {
@@ -1817,6 +1827,7 @@ export interface OutreachOverview {
   today_cap: number;
   counts: Partial<Record<OutreachStatus, number>>;
   eligible_count: number;
+  totals: { sent: number; real: number; demo: number; auto: number };
   queue: OutreachItem[];
   log: OutreachLogEvent[];
   next_batch: { day: 'today' | 'tomorrow'; cap: number; eligible: number; count: number; next: string[] };
@@ -1824,6 +1835,6 @@ export interface OutreachOverview {
 
 export interface OutreachLogEvent {
   at: string;
-  kind: 'batch' | 'approve' | 'sent' | 'reply' | 'failed' | 'skipped';
+  kind: 'batch' | 'approve' | 'sent' | 'reply' | 'auto_reply' | 'failed' | 'skipped';
   text: string;
 }
