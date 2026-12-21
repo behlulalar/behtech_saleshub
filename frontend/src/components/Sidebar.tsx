@@ -23,6 +23,8 @@ import {
 } from '../ui-icons';
 import BrandLogo from './BrandLogo';
 import { useLocale } from '../i18n/locale';
+import { ALL_LEADS_VIEW } from '../navGroups';
+import { useTeamCopy } from '../teamCopy';
 import type { AnalyticsView, AccountType, Category, IntelligenceView, UserRole } from '../types';
 import { CategoryIcon } from '../icons';
 import type { ThemeMode } from '../theme';
@@ -231,6 +233,7 @@ interface Props {
   onSelectDashboard: () => void;
   onSelectLeadDiscovery?: () => void;
   onSelectRequests: () => void;
+  onSelectTeam: () => void;
   onSelectTasks?: () => void;
   onSelectAnalytics: (view: AnalyticsView) => void;
   onSelectIntelligence: (view: IntelligenceView) => void;
@@ -279,6 +282,7 @@ function SidebarPanel({
   onSelectDashboard,
   onSelectLeadDiscovery,
   onSelectRequests,
+  onSelectTeam,
   onSelectTasks,
   onSelectAnalytics,
   onSelectIntelligence,
@@ -297,9 +301,10 @@ function SidebarPanel({
   onToggleRail,
 }: Props & RailProps & { onNavigate?: () => void; showClose?: boolean; onClose?: () => void }) {
   const { app } = useLocale();
+  const t = useTeamCopy();
   const isOwner = role === 'owner';
   const showCompanyFeatures = isOwner && accountType === 'company';
-  const isCategoryActive = categories.some((cat) => cat.id === active);
+  const isCategoryActive = active === ALL_LEADS_VIEW || categories.some((cat) => cat.id === active);
   const [settingsOpen, setSettingsOpen] = useSidebarSection('settings', false, active === 'intel-ai-usage');
 
   const go = (action: () => void) => () => {
@@ -335,15 +340,14 @@ function SidebarPanel({
 
       {/* Menü: yapılacak işe göre birkaç kapı. Alt sayfalar (analizler, asistan bölümleri) sayfanın üstünde sekme. */}
       <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-3">
+        <NavItem
+          active={active === 'dashboard'}
+          icon={<Calendar size={iconSize} />}
+          label={app.sidebar.dashboard}
+          onClick={go(onSelectDashboard)}
+          badge={<CountBadge value={todayCount} strong />}
+        />
         {isOwner ? (
-          <>
-            <NavItem
-              active={active === 'dashboard'}
-              icon={<Calendar size={iconSize} />}
-              label={app.sidebar.dashboard}
-              onClick={go(onSelectDashboard)}
-              badge={<CountBadge value={todayCount} strong />}
-            />
             <NavGroup
               groupId="assistant"
               active={isAssistantView(active)}
@@ -354,15 +358,7 @@ function SidebarPanel({
               onOpen={go(() => onSelectIntelligence('intel-assistant'))}
               onSelectSub={(id) => go(() => onSelectIntelligence(id as IntelligenceView))()}
             />
-          </>
-        ) : (
-          <NavItem
-            active={active === 'talepler'}
-            icon={<ClipboardList size={iconSize} />}
-            label={app.sidebar.myRequests}
-            onClick={go(onSelectRequests)}
-          />
-        )}
+        ) : null}
         {onSelectTasks ? (
           <NavItem
             active={active === 'gorevler'}
@@ -370,6 +366,10 @@ function SidebarPanel({
             label={app.sidebar.tasks}
             onClick={go(onSelectTasks)}
           />
+        ) : null}
+
+        {showCompanyFeatures ? (
+          <NavItem active={active === 'ekip'} icon={<Users size={iconSize} />} label={t.team} onClick={go(onSelectTeam)} />
         ) : null}
 
         <SidebarCollapsibleSection
@@ -380,6 +380,14 @@ function SidebarPanel({
           collapseLabel={app.sidebar.collapseSection}
           className="pt-3"
         >
+          {categories.length > 0 ? (
+            <NavItem
+              active={active === ALL_LEADS_VIEW}
+              icon={<Layers size={iconSize} />}
+              label={isOwner ? t.allLeads : t.myLeads}
+              onClick={go(() => onSelect(ALL_LEADS_VIEW))}
+            />
+          ) : null}
           {categories.length === 0 && !isOwner ? (
             <p className="nav-label px-3 py-2 text-xs text-surface-500 lg:text-sm">{app.sidebar.noCategoriesEmployee}</p>
           ) : (
@@ -415,7 +423,8 @@ function SidebarPanel({
               onSelectSub={(id) => go(() => onSelectNumbersTab(id))()}
             />
           ) : null}
-          {showCompanyFeatures ? (
+          {/* Çalışan artık doğrudan ekler; bu kapı yalnızca eski bekleyen talepler için açılır. */}
+          {showCompanyFeatures && (Boolean(pendingRequestCount) || active === 'talepler') ? (
             <NavItem
               active={active === 'talepler'}
               icon={<ClipboardList size={iconSize} />}

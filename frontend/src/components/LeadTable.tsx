@@ -1,9 +1,10 @@
 import { Compass, Edit2, ExternalLink, FileSpreadsheet, Filter, Instagram, Mail, MessageCircle, Phone, Plus, Search, Trash2, X } from '../ui-icons';
 import { useEffect, useState, type MouseEvent } from 'react';
-import type { Lead, LeadBulkUpdateData, Tag } from '../types';
+import type { Employee, Lead, LeadBulkUpdateData, Tag } from '../types';
 import { DURUM_STATUSES, ONCELIK_OPTIONS } from '../types';
 import { useLocale } from '../i18n/locale';
 import { LOST_REASON_COPY, OLUMSUZ_SEBEPLER, lostReasonLabel } from '../lostReasons';
+import { useTeamCopy } from '../teamCopy';
 import { toInstagramUrl, toMailtoUrl, toTelUrl, toWhatsAppUrl } from '../utils';
 import LeadListSkeleton from './LeadListSkeleton';
 import PriorityBadge from './PriorityBadge';
@@ -34,10 +35,14 @@ interface Props {
   onDiscover?: () => void;
   onView: (lead: Lead) => void;
   onEdit: (lead: Lead) => void;
-  onDelete: (lead: Lead) => void;
+  /** Silme ve toplu işlem yalnızca sahibinde. */
+  onDelete?: (lead: Lead) => void;
   onBulkUpdate?: (leadIds: number[], changes: LeadBulkUpdateData) => Promise<void>;
-  readOnly?: boolean;
-  addButtonLabel?: string;
+  /** Doluysa sorumluya göre süzülür ve toplu atama açılır. */
+  employees?: Employee[];
+  assigneeFilter?: string;
+  onAssigneeChange?: (value: string) => void;
+  onAssign?: (leadIds: number[], employeeId: number | null) => Promise<void>;
   statusCounts?: Record<string, number>;
 }
 
@@ -117,11 +122,15 @@ function ContactQuickActions({
 function BulkActionBar({
   count,
   tags,
+  employees,
   onApply,
+  onAssign,
   onClear,
 }: {
   count: number;
   tags: Tag[];
+  employees: Employee[];
+  onAssign: (employeeId: number | null) => Promise<void>;
   onApply: (changes: LeadBulkUpdateData) => Promise<void>;
   onClear: () => void;
 }) {
@@ -130,11 +139,13 @@ function BulkActionBar({
   const [oncelik, setOncelik] = useState('');
   const [durum, setDurum] = useState('');
   const [sebep, setSebep] = useState('');
+  const t = useTeamCopy();
+  const [assignee, setAssignee] = useState('');
   const [addTag, setAddTag] = useState('');
   const [removeTag, setRemoveTag] = useState('');
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState('');
-  const hasChanges = Boolean(oncelik || durum || addTag || removeTag);
+  const hasChanges = Boolean(oncelik || durum || addTag || removeTag || assignee);
 
   const apply = async () => {
     const changes: LeadBulkUpdateData = {};
@@ -146,7 +157,9 @@ function BulkActionBar({
     setApplying(true);
     setError('');
     try {
-      await onApply(changes);
+      if (Object.keys(changes).length > 0) await onApply(changes);
+      if (assignee) await onAssign(assignee === 'none' ? null : Number(assignee));
+      setAssignee('');
       setOncelik('');
       setDurum('');
       setSebep('');
@@ -168,6 +181,15 @@ function BulkActionBar({
           {c.bulkSelected.replace('{count}', String(count))}
         </span>
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+          {employees.length > 0 ? (
+            <select className={select} value={assignee} disabled={applying} onChange={(e) => setAssignee(e.target.value)} data-testid="bulk-assign">
+              <option value="">{t.bulkAssign}</option>
+              {employees.map((person) => (
+                <option key={person.id} value={person.id}>{person.display_name?.trim() || person.username}</option>
+              ))}
+              <option value="none">{t.takeBack}</option>
+            </select>
+          ) : null}
           <select className={select} value={oncelik} disabled={applying} onChange={(e) => setOncelik(e.target.value)}>
             <option value="">{c.bulkPriority}</option>
             {ONCELIK_OPTIONS.map((option) => (
@@ -233,13 +255,13 @@ function BulkActionBar({
   );
 }
 
-function ProcessSummary({ lead, hideOffer = false }: { lead: Lead; hideOffer?: boolean }) {
+function ProcessSummary({ lead }: { lead: Lead }) {
   const parts: string[] = [];
   if (lead.demo_gonderildi) parts.push(`Demo: ${lead.demo_tarihi || '✓'}`);
   if (lead.gorusme_tarihi) {
     parts.push(`Görüşme: ${lead.gorusme_tarihi}${lead.gorusme_saati ? ` ${lead.gorusme_saati}` : ''}`);
   }
-  if (!hideOffer && lead.teklif) parts.push(`Teklif: ${lead.teklif}`);
+  if (lead.teklif) parts.push(`Teklif: ${lead.teklif}`);
 
   if (!parts.length) return <span className="text-surface-800/40">—</span>;
 
@@ -278,8 +300,10 @@ export default function LeadTable({
   onEdit,
   onDelete,
   onBulkUpdate,
-  readOnly = false,
-  addButtonLabel,
+  employees = [],
+  assigneeFilter = '',
+  onAssigneeChange,
+  onAssign,
   statusCounts,
 }: Props) {
   const { app } = useLocale();
@@ -287,7 +311,8 @@ export default function LeadTable({
   const discoverLabel = app.leadDiscovery.discoverLeads;
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
-  const selectable = !readOnly && Boolean(onBulkUpdate);
+  const t = useTeamCopy();
+  const selectable = Boolean(onBulkUpdate);
   const allSelected = leads.length > 0 && leads.every((lead) => selectedIds.has(lead.id));
 
   // Liste değiştiğinde (sayfa, filtre, kategori, yenileme) seçim sıfırlanır; görünmeyen kayıtlar yanlışlıkla güncellenmez.
@@ -319,7 +344,7 @@ export default function LeadTable({
     />
   );
   const gridClass = selectable ? 'lead-grid lead-grid-sel' : 'lead-grid';
-  const activeFilterCount = [durumFilter, tagFilter, oncelikFilter, sehirFilter].filter(Boolean).length;
+  const activeFilterCount = [durumFilter, tagFilter, oncelikFilter, sehirFilter, assigneeFilter].filter(Boolean).length;
 
   const durumSelect = (
       <select
@@ -337,9 +362,29 @@ export default function LeadTable({
       </select>
   );
 
+  const showAssignee = employees.length > 0;
+  const assigneeSelect = showAssignee && onAssigneeChange ? (
+      <select
+        className="input-field w-auto min-w-0 max-w-full py-1.5 text-sm"
+        value={assigneeFilter}
+        aria-label={t.assignee}
+        onChange={(e) => {
+          onAssigneeChange(e.target.value);
+          onPageChange(1);
+        }}
+      >
+        <option value="">{t.everyone}</option>
+        <option value="none">{t.unassigned}</option>
+        {employees.map((person) => (
+          <option key={person.id} value={person.id}>{person.display_name?.trim() || person.username}</option>
+        ))}
+      </select>
+  ) : null;
+
   const filterSelects = (
     <>
       {durumSelect}
+      {assigneeSelect}
       <select
         className="input-field w-auto min-w-0 max-w-full py-1.5 text-sm"
         value={tagFilter}
@@ -384,6 +429,7 @@ export default function LeadTable({
 
   const desktopFilterSelects = (
     <>
+      {assigneeSelect}
       <select
         className="input-field w-auto min-w-0 max-w-full py-1.5 text-sm"
         value={tagFilter}
@@ -457,8 +503,8 @@ export default function LeadTable({
       </div>
 
       <div className="shrink-0 border-b border-surface-200 p-3 max-lg:p-2.5">
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-          <div className="relative min-w-0 flex-1">
+        <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
+          <div className="relative min-w-0 flex-1 lg:min-w-[12rem]">
             <Search size={15} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-surface-800/40" />
             <input
               className="input-field py-1.5 pl-8 text-sm"
@@ -483,7 +529,7 @@ export default function LeadTable({
               {c.filters}
               {activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
             </button>
-            <button onClick={onAdd} className="btn-primary min-h-9 shrink-0 px-3 py-2" aria-label={addButtonLabel ?? c.newLead}>
+            <button onClick={onAdd} className="btn-primary min-h-9 shrink-0 px-3 py-2" aria-label={c.newLead}>
               <Plus size={16} />
             </button>
             {onImport ? (
@@ -508,7 +554,7 @@ export default function LeadTable({
             {desktopFilterSelects}
             <button onClick={onAdd} className="btn-primary justify-center py-1.5 text-sm">
               <Plus size={15} />
-              {addButtonLabel ?? c.newLead}
+              {c.newLead}
             </button>
             {onImport ? (
               <button onClick={onImport} className="btn-secondary justify-center py-1.5 text-sm">
@@ -531,6 +577,8 @@ export default function LeadTable({
           count={selectedIds.size}
           tags={tags}
           onApply={(changes) => onBulkUpdate([...selectedIds], changes)}
+          employees={onAssign ? employees : []}
+          onAssign={async (employeeId) => { await onAssign?.([...selectedIds], employeeId); }}
           onClear={() => setSelectedIds(new Set())}
         />
       ) : null}
@@ -572,9 +620,9 @@ export default function LeadTable({
                       <p className="text-sm font-semibold leading-snug text-surface-900 line-clamp-2">
                         {lead.isletme_adi}
                       </p>
-                      {(lead.yetkili || lead.sehir) ? (
+                      {(lead.yetkili || lead.sehir || (showAssignee && lead.assignee_name)) ? (
                         <p className="mt-0.5 text-xs leading-relaxed text-surface-800/65">
-                          {[lead.yetkili, lead.sehir].filter(Boolean).join(' · ')}
+                          {[lead.yetkili, lead.sehir, showAssignee && lead.assignee_name].filter(Boolean).join(' · ')}
                         </p>
                       ) : (
                         <p className="mt-0.5 text-xs text-surface-800/45">#{lead.id}</p>
@@ -588,8 +636,7 @@ export default function LeadTable({
                         <p className="mt-1.5 truncate text-xs text-surface-800/60">{contactLine}</p>
                       ) : null}
                     </div>
-                    {!readOnly && (
-                      <div className="flex shrink-0 flex-col gap-0.5">
+                    <div className="flex shrink-0 flex-col gap-0.5">
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
@@ -600,7 +647,8 @@ export default function LeadTable({
                         >
                           <Edit2 size={15} />
                         </button>
-                        <button
+                        {onDelete ? (
+<button
                           onClick={(e) => {
                             e.stopPropagation();
                             onDelete(lead);
@@ -610,8 +658,8 @@ export default function LeadTable({
                         >
                           <Trash2 size={15} />
                         </button>
+) : null}
                       </div>
-                    )}
                   </div>
                 </article>
               );
@@ -638,7 +686,7 @@ export default function LeadTable({
           <span>{c.priority}</span>
           <span>{c.contact}</span>
           <span className="hidden xl:block">{c.process}</span>
-          <span className="text-right">{readOnly ? '' : c.actions}</span>
+          <span className="text-right">{c.actions}</span>
         </div>
 
         {loading ? (
@@ -664,7 +712,7 @@ export default function LeadTable({
                       {lead.isletme_adi}
                     </p>
                     <p className="truncate text-xs text-surface-800/60">
-                      {[lead.yetkili, lead.sehir].filter(Boolean).join(' · ') || `#${lead.id}`}
+                      {[lead.yetkili, lead.sehir, showAssignee && lead.assignee_name].filter(Boolean).join(' · ') || `#${lead.id}`}
                     </p>
                     {(lead.tags?.length ?? 0) > 0 ? (
                       <div className="mt-1">
@@ -701,12 +749,10 @@ export default function LeadTable({
                   <ContactQuickActions lead={lead} stopPropagation={(e) => e.stopPropagation()} />
                 </div>
                 <div className="hidden min-w-0 xl:block">
-                  <ProcessSummary lead={lead} hideOffer={readOnly} />
+                  <ProcessSummary lead={lead} />
                 </div>
                 <div className="flex items-center justify-end gap-1">
-                  {!readOnly && (
-                    <>
-                      <button
+                  <button
                         onClick={(e) => {
                           e.stopPropagation();
                           onEdit(lead);
@@ -716,7 +762,8 @@ export default function LeadTable({
                       >
                         <Edit2 size={15} />
                       </button>
-                      <button
+                      {onDelete ? (
+<button
                         onClick={(e) => {
                           e.stopPropagation();
                           onDelete(lead);
@@ -726,8 +773,7 @@ export default function LeadTable({
                       >
                         <Trash2 size={15} />
                       </button>
-                    </>
-                  )}
+) : null}
                 </div>
               </div>
             );

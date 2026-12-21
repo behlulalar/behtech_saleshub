@@ -23,7 +23,7 @@ import QuickTaskForm, {
 } from './components/QuickTaskForm';
 import EmployeeManager from './components/EmployeeManager';
 import AccountSettings from './components/AccountSettings';
-import RequestForm from './components/RequestForm';
+import EmployeeToday from './components/team/EmployeeToday';
 import {
   addDays,
   addMonths,
@@ -38,7 +38,8 @@ import PageTransition, { transitionVariant } from './components/PageTransition';
 import SectionTabs from './components/SectionTabs';
 import NotificationBell from './components/NotificationBell';
 import { useTasksChanged } from './components/tasks/taskEvents';
-import { ASSISTANT_TABS, isAssistantView, isNumbersView, numbersTabs, type NumbersTab } from './navGroups';
+import { useTeamCopy } from './teamCopy';
+import { ALL_LEADS_VIEW, ASSISTANT_TABS, isAssistantView, isNumbersView, numbersTabs, type NumbersTab } from './navGroups';
 import { useTheme } from './theme';
 import Sidebar from './components/Sidebar';
 import StatsCards from './components/StatsCards';
@@ -59,7 +60,6 @@ import type {
   LeadBulkUpdateData,
   LeadFormData,
   LeadRequest,
-  LeadRequestFormData,
   ReportData,
   ReportPeriod,
   IntelligenceView,
@@ -81,6 +81,7 @@ const LeadDiscoveryModal = lazy(() => import('./components/LeadDiscoveryModal'))
 const RequestsPage = lazy(() => import('./components/RequestsPage'));
 const ReportsPage = lazy(() => import('./components/ReportsPage'));
 const TasksPage = lazy(() => import('./components/tasks/TasksPage'));
+const TeamPage = lazy(() => import('./components/team/TeamPage'));
 const RevenuePage = lazy(() => import('./components/RevenuePage'));
 
 import { getPublicRoute, navigateTo, type PublicRoute } from './utils/navigation';
@@ -95,7 +96,7 @@ function isIntelligenceView(view: string): view is IntelligenceView {
 }
 
 function isCategoryView(view: string, categories: Category[]) {
-  return categories.some((category) => category.id === view);
+  return view === ALL_LEADS_VIEW || categories.some((category) => category.id === view);
 }
 
 const PUBLIC_ROUTE_ORDER: Record<PublicRoute, number> = {
@@ -148,7 +149,6 @@ function AppInner() {
   const [oncelikFilter, setOncelikFilter] = useState('');
   const [sehirFilter, setSehirFilter] = useState('');
   const [showForm, setShowForm] = useState(false);
-  const [showRequestForm, setShowRequestForm] = useState(false);
   const [showQuickTask, setShowQuickTask] = useState(false);
   const [quickTaskDefaults, setQuickTaskDefaults] = useState<{ type?: TaskType; date?: string }>({});
   const [formCategory, setFormCategory] = useState('');
@@ -235,6 +235,7 @@ function AppInner() {
       /* ignore */
     }
     clearAuth();
+    setUserProfile(null);
     setAuthenticated(false);
     if (reason) setIdleMessage(reason);
     navigateTo('landing');
@@ -326,7 +327,13 @@ function AppInner() {
     }
   }, []);
 
-  const isOwner = userRole === 'owner';
+  const teamCopy = useTeamCopy();
+  /** Açık olan gerçek sektör; "Tüm müşteriler" görünümünde boş. */
+  const currentCategoryId = categories.find((c) => c.id === activeView)?.id ?? '';
+  const [assigneeFilter, setAssigneeFilter] = useState('');
+  const [teamRefresh, setTeamRefresh] = useState(0);
+  /** Profil gelene kadar kimse sahip sayılmaz; yoksa çalışan bir an sahip menüsünü görür. */
+  const isOwner = userProfile?.role === 'owner';
   const isCompanyAccount = accountType === 'company';
 
   const loadRequests = useCallback(async () => {
@@ -408,6 +415,8 @@ function AppInner() {
           oncelikFilter || undefined,
           sehirFilter || undefined,
           leadsPage,
+          undefined,
+          assigneeFilter || undefined,
         ),
         api.getStats(category),
       ]);
@@ -425,9 +434,10 @@ function AppInner() {
         setLoading(false);
       }
     }
-  }, [activeView, search, durumFilter, tagFilter, oncelikFilter, sehirFilter, leadsPage, categories]);
+  }, [activeView, search, durumFilter, tagFilter, oncelikFilter, sehirFilter, assigneeFilter, leadsPage, categories]);
 
   const refreshAfterLeadChange = useCallback(async () => {
+    setTeamRefresh((n) => n + 1);
     await loadCategories();
     await loadTags();
     if (isOwner) {
@@ -464,24 +474,20 @@ function AppInner() {
   useEffect(() => {
     if (!authenticated) return;
     api.getMe()
-      .then((profile) => {
-        syncProfile(profile);
-        if (profile.role === 'employee') {
-          setActiveView((current) => (current === 'dashboard' ? '' : current));
-        }
-      })
+      .then(syncProfile)
       .catch((err) => console.error('Profil alınamadı', err));
     loadCategories().catch(console.error);
     loadTags().catch(console.error);
     if (isOwner) {
       // Dashboard'u görünüm efekti yükler; burada ikinci kez çağırmayız.
       loadPendingCount().catch(console.error);
+      loadEmployees().catch(console.error);
     }
-  }, [authenticated, isOwner, loadCategories, loadTags, loadPendingCount, syncProfile]);
+  }, [authenticated, isOwner, loadCategories, loadTags, loadPendingCount, loadEmployees, syncProfile]);
 
   useEffect(() => {
     if (!authenticated || isCompanyAccount) return;
-    if (activeView === 'gelir' || activeView === 'talepler') {
+    if (activeView === 'gelir' || activeView === 'talepler' || activeView === 'ekip') {
       setActiveView('dashboard');
     }
   }, [authenticated, isCompanyAccount, activeView]);
@@ -489,10 +495,8 @@ function AppInner() {
   useEffect(() => {
     if (!authenticated || userRole !== 'employee') return;
     if (categories.length === 0) return;
-    if (activeView === 'talepler' || activeView === 'gorevler') return;
-    if (!activeView || activeView === 'dashboard' || !isCategoryView(activeView, categories)) {
-      setActiveView(categories[0].id);
-    }
+    if (activeView === 'dashboard' || activeView === 'gorevler') return;
+    if (!isCategoryView(activeView, categories)) setActiveView('dashboard');
   }, [authenticated, userRole, categories, activeView]);
 
   // Adreste tanınmayan bir sayfa kalmışsa (silinmiş kategori vb.) ana sayfaya dön
@@ -500,7 +504,7 @@ function AppInner() {
     if (!authenticated || categories.length === 0) return;
     const known =
       !activeView
-      || ['dashboard', 'gelir', 'talepler', 'raporlar', 'gorevler'].includes(activeView)
+      || ['dashboard', 'gelir', 'talepler', 'raporlar', 'gorevler', 'ekip'].includes(activeView)
       || isAnalyticsView(activeView)
       || isIntelligenceView(activeView)
       || isCategoryView(activeView, categories);
@@ -562,7 +566,7 @@ function AppInner() {
     try {
       const profile = await api.getMe();
       syncProfile(profile);
-      setActiveView(profile.role === 'employee' ? '' : 'dashboard');
+      setActiveView('dashboard');
     } catch {
       setUserRole('owner');
       setAccountType('company');
@@ -587,20 +591,24 @@ function AppInner() {
     handleLogout();
   };
 
-  const handleSaveLead = async (data: LeadFormData) => {
+  const handleSaveLead = async (data: LeadFormData, category: string) => {
     if (editingLead) {
       await api.updateLead(editingLead.id, data);
     } else {
-      const category = formCategory || (activeView !== 'dashboard' && activeView !== 'gelir' && !isAnalyticsView(activeView) && !isIntelligenceView(activeView) ? activeView : '');
       await api.createLead(category, data);
     }
     await refreshAfterLeadChange();
   };
 
-  const handleSaveRequest = async (data: LeadRequestFormData) => {
-    await api.createLeadRequest(data);
-    await loadRequests();
-    if (isOwner) await loadPendingCount();
+  const handleAddLead = () => {
+    setEditingLead(null);
+    setFormCategory(currentCategoryId);
+    setShowForm(true);
+  };
+
+  const handleAssignLeads = async (leadIds: number[], employeeId: number | null) => {
+    await api.assignLeads(leadIds, employeeId);
+    await refreshAfterLeadChange();
   };
 
   const handleApproveRequest = async (request: LeadRequest) => {
@@ -637,6 +645,7 @@ function AppInner() {
     if (!ok) return;
     await api.deleteEmployee(employee.id);
     await loadEmployees();
+    await refreshAfterLeadChange();
   };
 
   const handleEditFromDashboard = async (leadId: number) => {
@@ -664,11 +673,12 @@ function AppInner() {
     }
   };
 
-  const handleLeadOfferChanged = async () => {
+  const handleLeadChanged = async () => {
     if (!viewingLead) return;
     const updated = await api.getLead(viewingLead.id);
     setViewingLead(updated);
     setLeads((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+    setTeamRefresh((n) => n + 1);
   };
 
   const handleAddLeadPayment = async (amount: number) => {
@@ -760,6 +770,7 @@ function AppInner() {
     setTagFilter('');
     setOncelikFilter('');
     setSehirFilter('');
+    setAssigneeFilter('');
     setLeadsPage(1);
     setLeads([]);
     setStats(null);
@@ -774,6 +785,7 @@ function AppInner() {
     setTagFilter('');
     setOncelikFilter('');
     setSehirFilter('');
+    setAssigneeFilter('');
   };
 
   const goToRevenue = () => {
@@ -783,6 +795,7 @@ function AppInner() {
     setTagFilter('');
     setOncelikFilter('');
     setSehirFilter('');
+    setAssigneeFilter('');
   };
 
   const goToTasks = () => {
@@ -796,6 +809,7 @@ function AppInner() {
     setTagFilter('');
     setOncelikFilter('');
     setSehirFilter('');
+    setAssigneeFilter('');
   };
 
   const goToAnalytics = (view: AnalyticsView) => {
@@ -805,6 +819,7 @@ function AppInner() {
     setTagFilter('');
     setOncelikFilter('');
     setSehirFilter('');
+    setAssigneeFilter('');
   };
 
   const goToIntelligence = (view: IntelligenceView) => {
@@ -814,6 +829,7 @@ function AppInner() {
     setTagFilter('');
     setOncelikFilter('');
     setSehirFilter('');
+    setAssigneeFilter('');
   };
 
   if (verifyToken) {
@@ -907,6 +923,8 @@ function AppInner() {
   }
 
   const isDashboard = activeView === 'dashboard';
+  const isTeam = activeView === 'ekip';
+  const isAllLeads = activeView === ALL_LEADS_VIEW;
   const isTasks = activeView === 'gorevler';
   const isRevenue = activeView === 'gelir';
   const isRequests = activeView === 'talepler';
@@ -914,14 +932,18 @@ function AppInner() {
   const analyticsView = isAnalyticsView(activeView) ? activeView : null;
   const intelligenceView = isIntelligenceView(activeView) ? activeView : null;
   const activeCategory = categories.find((category) => category.id === activeView) ?? null;
-  const activeLabel = isTasks
+  const activeLabel = isTeam
+    ? teamCopy.team
+    : isAllLeads
+    ? isOwner ? teamCopy.allLeads : teamCopy.myLeads
+    : isTasks
     ? app.views.tasks.title
     : isDashboard
     ? app.views.dashboard.title
     : isRevenue
       ? app.views.revenue.title
       : isRequests
-        ? isOwner ? app.views.requests.title : app.views.myRequests.title
+        ? app.views.requests.title
         : isReports
           ? app.views.reports.title
           : intelligenceView
@@ -971,7 +993,7 @@ function AppInner() {
       <Sidebar
         categories={categories}
         active={activeView}
-        role={userRole}
+        role={isOwner ? 'owner' : 'employee'}
         accountType={accountType}
         companyName={userProfile?.company_name}
         userName={userProfile?.display_name || username}
@@ -989,10 +1011,12 @@ function AppInner() {
           setTagFilter('');
           setOncelikFilter('');
           setSehirFilter('');
+    setAssigneeFilter('');
         }}
         onSelectLeadDiscovery={() => setShowLeadDiscovery(true)}
         onSelectRequests={goToRequests}
         onSelectTasks={goToTasks}
+        onSelectTeam={() => setActiveView('ekip')}
         onSelectAnalytics={goToAnalytics}
         onSelectIntelligence={goToIntelligence}
         assistantItems={assistantItems}
@@ -1037,7 +1061,29 @@ function AppInner() {
           <PageTransition transitionKey={activeView} variant="fade" className="min-h-0 flex-1 max-lg:overflow-hidden">
           {/* Tembel sayfalar yalnızca içerik alanında iskelet gösterir; menü ve başlık ekranda kalır */}
           <Suspense fallback={<PageSkeleton />}>
-          {isDashboard ? (
+          {isDashboard && userProfile?.role === 'employee' ? (
+            <div className="mobile-scroll-pane h-full lg:overflow-y-auto">
+              <EmployeeToday
+                onOpenLead={handleEditFromDashboard}
+                onAddLead={handleAddLead}
+                onSeeAllLeads={() => goToCategory(ALL_LEADS_VIEW)}
+                onSeeAllTasks={goToTasks}
+                refreshKey={teamRefresh}
+              />
+            </div>
+          ) : isTeam ? (
+            <div className="mobile-scroll-pane h-full lg:overflow-y-auto">
+              <TeamPage
+                onOpenLead={handleEditFromDashboard}
+                onShowLeads={(assignee) => {
+                  goToCategory(ALL_LEADS_VIEW);
+                  setAssigneeFilter(assignee);
+                }}
+                onManageEmployees={() => setShowEmployeeManager(true)}
+                refreshKey={teamRefresh}
+              />
+            </div>
+          ) : isDashboard ? (
             <div className="mobile-scroll-pane h-full lg:overflow-y-auto">
             <Dashboard
               data={dashboard}
@@ -1179,24 +1225,17 @@ function AppInner() {
                 onOncelikChange={setOncelikFilter}
                 onSehirChange={setSehirFilter}
                 onPageChange={setLeadsPage}
-                onAdd={() => {
-                  if (isOwner) {
-                    setEditingLead(null);
-                    setFormCategory(activeView);
-                    setShowForm(true);
-                  } else {
-                    setFormCategory(activeView);
-                    setShowRequestForm(true);
-                  }
-                }}
+                onAdd={handleAddLead}
                 onImport={isOwner ? () => setShowLeadImport(true) : undefined}
                 onDiscover={() => setShowLeadDiscovery(true)}
                 onView={handleViewLead}
                 onEdit={handleOpenEdit}
-                onDelete={handleDeleteLead}
+                onDelete={isOwner ? handleDeleteLead : undefined}
                 onBulkUpdate={isOwner ? handleBulkUpdateLeads : undefined}
-                readOnly={!isOwner}
-                addButtonLabel={isOwner ? app.common.newLead : app.common.createRequest}
+                employees={employees}
+                assigneeFilter={assigneeFilter}
+                onAssigneeChange={setAssigneeFilter}
+                onAssign={isOwner ? handleAssignLeads : undefined}
               />
             </div>
           )}
@@ -1214,30 +1253,24 @@ function AppInner() {
           senderUsername={userProfile?.username}
           onEdit={() => handleOpenEdit(viewingLead)}
           onClose={() => setViewingLead(null)}
-          onAddPayment={isOwner ? handleAddLeadPayment : undefined}
-          onOfferChanged={isOwner ? handleLeadOfferChanged : undefined}
-          onLeadChanged={isOwner ? handleLeadOfferChanged : undefined}
-          readOnly={!isOwner}
+          onAddPayment={handleAddLeadPayment}
+          onLeadChanged={handleLeadChanged}
+          currentUserId={userProfile?.id}
+          employees={employees}
+          onAssign={isOwner ? async (employeeId) => {
+            await handleAssignLeads([viewingLead.id], employeeId);
+            await handleLeadChanged();
+          } : undefined}
         />
       )}
 
-      {showRequestForm && (
-        <RequestForm
-          categories={categories}
-          tags={tags}
-          defaultCategory={formCategory || (isCategoryView(activeView, categories) ? activeView : '')}
-          onSave={handleSaveRequest}
-          onClose={() => {
-            setShowRequestForm(false);
-            setFormCategory('');
-          }}
-        />
-      )}
-
-      {showForm && isOwner && (
+      {showForm && (
         <LeadForm
           lead={editingLead}
           tags={tags}
+          categories={categories}
+          defaultCategory={formCategory}
+          onlyActorId={isOwner ? undefined : userProfile?.id}
           onSave={handleSaveLead}
           onClose={() => {
             setShowForm(false);
@@ -1251,7 +1284,7 @@ function AppInner() {
         <QuickTaskForm
           categories={categories}
           defaultCategoryId={
-            isCategoryView(activeView, categories) ? activeView : categories[0]?.id || ''
+            currentCategoryId || categories[0]?.id || ''
           }
           onSave={handleSaveQuickTask}
           onClose={() => {
@@ -1290,7 +1323,7 @@ function AppInner() {
         <Suspense fallback={null}>
           <LeadImportModal
             categories={categories}
-            defaultCategoryId={isCategoryView(activeView, categories) ? activeView : categories[0]?.id || ''}
+            defaultCategoryId={currentCategoryId || categories[0]?.id || ''}
             onClose={() => setShowLeadImport(false)}
             onSuccess={() => {
               loadData().catch(console.error);
@@ -1303,9 +1336,8 @@ function AppInner() {
       {showLeadDiscovery && (
         <Suspense fallback={null}>
           <LeadDiscoveryModal
-            requestMode={!isOwner}
             categories={categories}
-            defaultCategoryId={isCategoryView(activeView, categories) ? activeView : categories[0]?.id || ''}
+            defaultCategoryId={currentCategoryId || categories[0]?.id || ''}
             onClose={() => setShowLeadDiscovery(false)}
             onSuccess={() => {
               refreshAfterLeadChange().catch(console.error);

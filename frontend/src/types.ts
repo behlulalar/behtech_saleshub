@@ -16,6 +16,7 @@ export interface DeleteAccountData {
 }
 
 export interface UserProfile {
+  id: number;
   username: string;
   email: string;
   role: UserRole;
@@ -79,13 +80,6 @@ export interface LeadRequest {
   created_at: string;
   updated_at: string;
 }
-
-export type LeadRequestFormData = Omit<
-  LeadFormData,
-  'satis_tutari' | 'satis_tarihi' | 'olumsuz_sebep'
-> & {
-  category: string;
-};
 
 export interface Category {
   id: string;
@@ -171,8 +165,12 @@ export interface Lead {
   satis_tarihi: string;
   notlar: string;
   olumsuz_sebep: string;
-  /** Ürün kataloğundan yapılandırılmış teklif; çalışana gizlenir. */
+  /** Ürün kataloğundan yapılandırılmış teklif. */
   offer?: LeadOffer | null;
+  /** Müşteriden sorumlu çalışan; boşsa sahibindedir. */
+  assigned_user_id: number | null;
+  assignee_name: string;
+  maps_url: string;
   tags?: Tag[];
   created_at: string;
   updated_at: string;
@@ -237,11 +235,6 @@ export interface LeadDiscoveryResult {
   low_digital_presence: boolean;
 }
 
-export interface LeadDiscoveryRequestResult {
-  created: number;
-  skipped: number;
-}
-
 export interface LeadDiscoveryResponse {
   results: LeadDiscoveryResult[];
   queries_used: number;
@@ -267,7 +260,10 @@ export interface LeadBulkUpdateData {
   remove_tag_ids?: string[];
 }
 
-export type LeadFormData = Omit<Lead, 'id' | 'category' | 'created_at' | 'updated_at' | 'tags'> & {
+export type LeadFormData = Omit<
+  Lead,
+  'id' | 'category' | 'created_at' | 'updated_at' | 'tags' | 'assigned_user_id' | 'assignee_name' | 'maps_url'
+> & {
   tag_ids: string[];
 };
 
@@ -1102,6 +1098,72 @@ export interface Activity {
   message_variant?: string | null;
   message_body?: string | null;
   channel?: string | null;
+  /** Kaydı giren kişi; otomatik kayıtlarda boş. */
+  actor_user_id?: number | null;
+  actor_name?: string;
+}
+
+export interface ContactLogData {
+  channel: 'call' | 'visit';
+  outcome: 'reached' | 'missed';
+  note: string;
+  next_date: string | null;
+  durum?: string;
+  olumsuz_sebep?: string;
+}
+
+export interface ContactCounts {
+  calls: number;
+  messages: number;
+  visits: number;
+  demos: number;
+  offers: number;
+  payments: number;
+}
+
+export interface MyDayLead {
+  id: number;
+  isletme_adi: string;
+  sehir: string;
+  whatsapp: string;
+  durum: string;
+  maps_url: string;
+  note: string;
+}
+
+export interface MyDay {
+  counts: ContactCounts;
+  followups: MyDayLead[];
+  new_total: number;
+  new_leads: MyDayLead[];
+  lead_total: number;
+}
+
+export interface TeamMemberRow extends ContactCounts {
+  id: number;
+  name: string;
+  is_owner: boolean;
+  email_verified: boolean;
+  leads: number;
+  new_leads: number;
+  customers: number;
+  open_tasks: number;
+  overdue_tasks: number;
+  last_activity_at: string | null;
+}
+
+export interface TeamOverview {
+  days: number;
+  members: TeamMemberRow[];
+  feed: {
+    id: number;
+    lead_id: number;
+    lead_name: string;
+    actor_name: string;
+    title: string;
+    description: string;
+    created_at: string;
+  }[];
 }
 
 export interface MessageVariantStat {
@@ -1323,6 +1385,8 @@ export const ACTIVITY_TYPE_OPTIONS: ActivityType[] = [
   { id: 'demo_gonderildi', label: 'Demo gönderildi' },
   { id: 'teklif_verildi', label: 'Teklif verildi' },
   { id: 'telefon_gorusmesi', label: 'Telefon görüşmesi yapıldı' },
+  { id: 'arama_cevapsiz', label: 'Arandı, ulaşılamadı' },
+  { id: 'ziyaret', label: 'Ziyaret edildi' },
   { id: 'gorusme_planlandi', label: 'Görüşme planlandı' },
   { id: 'gorusme_yapildi', label: 'Görüşme yapıldı' },
   { id: 'takip_yapildi', label: 'Takip yapıldı' },
@@ -1492,31 +1556,6 @@ export const EMPTY_LEAD: LeadFormData = {
   satis_tarihi: '',
   notlar: '',
   olumsuz_sebep: '',
-  tag_ids: [],
-};
-
-export const EMPTY_LEAD_REQUEST: LeadRequestFormData = {
-  category: '',
-  isletme_adi: '',
-  yetkili: '',
-  sehir: '',
-  instagram: '',
-  whatsapp: '',
-  eposta: '',
-  ilk_iletisim_kanali: '',
-  ilk_mesaj_tarihi: '',
-  ilk_mesaj_saati: '',
-  durum: 'Yeni',
-  oncelik: 'orta',
-  takip_1: '',
-  takip_2: '',
-  demo_gonderildi: false,
-  demo_tarihi: '',
-  gorusme_tarihi: '',
-  gorusme_saati: '',
-  teklif: '',
-  sonuc: '',
-  notlar: '',
   tag_ids: [],
 };
 

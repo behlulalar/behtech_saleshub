@@ -16,21 +16,29 @@ import {
   User,
   X,
 } from '../ui-icons';
-import type { Lead, LeadFormData, Tag as TagType } from '../types';
+import type { Category, Lead, LeadFormData, Tag as TagType } from '../types';
 import { EMPTY_LEAD, ILETISIM_KANALLARI, TAG_COLOR_CLASSES } from '../types';
 import { LOST_REASON_COPY, OLUMSUZ_SEBEPLER } from '../lostReasons';
 import ActivityHistory from './ActivityHistory';
 import PrioritySelect from './PrioritySelect';
 import StatusSelect from './StatusSelect';
+import { useTeamCopy } from '../teamCopy';
 
 interface Props {
   lead?: Lead | null;
   tags: TagType[];
-  onSave: (data: LeadFormData) => Promise<void>;
+  /** Yeni kayıtta sektör seçilir; başlangıç değeri `defaultCategory`. */
+  categories: Category[];
+  defaultCategory: string;
+  /** Çalışan yalnızca kendi aktivitesini düzenler. */
+  onlyActorId?: number;
+  onSave: (data: LeadFormData, category: string) => Promise<void>;
   onClose: () => void;
 }
 
-export default function LeadForm({ lead, tags, onSave, onClose }: Props) {
+export default function LeadForm({ lead, tags, categories, defaultCategory, onlyActorId, onSave, onClose }: Props) {
+  const t = useTeamCopy();
+  const [category, setCategory] = useState(defaultCategory || categories[0]?.id || '');
   const [form, setForm] = useState<LeadFormData>(EMPTY_LEAD);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -98,7 +106,7 @@ export default function LeadForm({ lead, tags, onSave, onClose }: Props) {
     setSaving(true);
     setError('');
     try {
-      await onSave(form);
+      await onSave(form, category);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Kayıt başarısız');
@@ -159,6 +167,15 @@ export default function LeadForm({ lead, tags, onSave, onClose }: Props) {
               <Building2 size={16} /> Temel Bilgiler
             </h3>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {!lead ? (
+                <Field label={t.category} icon={Building2}>
+                  <select className="input-field" value={category} onChange={(e) => setCategory(e.target.value)} required>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>{c.label}</option>
+                    ))}
+                  </select>
+                </Field>
+              ) : null}
               <Field label="İşletme Adı *" icon={Building2}>
                 <input
                   className="input-field"
@@ -439,7 +456,7 @@ export default function LeadForm({ lead, tags, onSave, onClose }: Props) {
 
           {lead && tab === 'aktiviteler' && (
             <div className="px-6 py-4">
-              <ActivityHistory leadId={lead.id} />
+              <ActivityHistory leadId={lead.id} onlyActorId={onlyActorId} />
             </div>
           )}
         </div>

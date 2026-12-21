@@ -1,5 +1,5 @@
-import type { EnrichPreview, AiProvidersResponse, ActionProposalItem, Activity, ActivityFormData, AiActionExecuteResponse, AiActionItem, AiActionListResponse, AiChatRequest, AiChatResponse, AiRunCreateRequest, AiRunCreateResponse, AiRunDetail, AiRunListResponse, AiStatusResponse, AssistantConversation, AssistantConversationDetailResponse, AssistantFeedbackResponse, AssistantConversationListResponse, CompanyProfile, CustomMessageTemplate, AnalyticsData, Category, CategoryFormData, DashboardData, DeleteAccountData, DailyContactAnalytics, DiagnosisHistoryInterpretRequest, DiagnosisHistoryInterpretResponse, DiagnosisHistoryResponse, DiagnosisInterpretRequest, DiagnosisInterpretResponse, DiagnosisListResponse, DiagnosisSyncResponse, Employee, EmployeeFormData, FunnelData, Lead, LeadAttachment, LeadBulkUpdateData, LeadDiscoveryImportResult, LeadDiscoveryRequestResult, LeadDiscoveryResponse, LeadFormData, LeadImportBatch, LeadImportResult, LeadRequest, LeadRequestFormData, EnrichResultItem, EnrichRunRequest, EnrichRunResponse, EnrichStatus, LeadSignalsResponse,
-  SignalFeedbackSummary, BoardColumnItem, BoardDetail, BoardSummary, TaskCreateData, TaskItem, TasksTodayResponse, TaskUpdateData, MessageActivityMeta, MessageVariantStats, NvidiaTestResult, NvidiaUsage, PaginatedLeads, PlacesUsage, PrioritiesResponse, ReportData, ReportPeriod, RevenueData, Stats, SuggestMessageRequest, SuggestMessageResponse, SummarizeLeadRequest, SummarizeLeadResponse, Product, ProductInput, LeadOffer, LeadOfferInput, AgentAlert, AgentFindingItem, AgentInfo, AgentKey, AgentRunItem, AgentSettingsPatch, AgentsOverview, OutreachConfig, OutreachMode, OutreachOverview, OutreachReply, Tag, TagFormData, UpdateProfileData, UserProfile } from './types';
+import type { EnrichPreview, AiProvidersResponse, ActionProposalItem, Activity, ActivityFormData, AiActionExecuteResponse, AiActionItem, AiActionListResponse, AiChatRequest, AiChatResponse, AiRunCreateRequest, AiRunCreateResponse, AiRunDetail, AiRunListResponse, AiStatusResponse, AssistantConversation, AssistantConversationDetailResponse, AssistantFeedbackResponse, AssistantConversationListResponse, CompanyProfile, CustomMessageTemplate, AnalyticsData, Category, CategoryFormData, DashboardData, DeleteAccountData, DailyContactAnalytics, DiagnosisHistoryInterpretRequest, DiagnosisHistoryInterpretResponse, DiagnosisHistoryResponse, DiagnosisInterpretRequest, DiagnosisInterpretResponse, DiagnosisListResponse, DiagnosisSyncResponse, Employee, EmployeeFormData, FunnelData, Lead, LeadAttachment, LeadBulkUpdateData, LeadDiscoveryImportResult, LeadDiscoveryResponse, LeadFormData, LeadImportBatch, LeadImportResult, LeadRequest, EnrichResultItem, EnrichRunRequest, EnrichRunResponse, EnrichStatus, LeadSignalsResponse,
+  SignalFeedbackSummary, BoardColumnItem, BoardDetail, BoardSummary, TaskCreateData, TaskItem, TasksTodayResponse, TaskUpdateData, MessageActivityMeta, MessageVariantStats, NvidiaTestResult, NvidiaUsage, PaginatedLeads, PlacesUsage, PrioritiesResponse, ReportData, ReportPeriod, RevenueData, Stats, SuggestMessageRequest, SuggestMessageResponse, SummarizeLeadRequest, SummarizeLeadResponse, Product, ProductInput, LeadOffer, LeadOfferInput, AgentAlert, AgentFindingItem, AgentInfo, AgentKey, AgentRunItem, AgentSettingsPatch, AgentsOverview, OutreachConfig, OutreachMode, OutreachOverview, OutreachReply, Tag, TagFormData, UpdateProfileData, UserProfile, ContactLogData, MyDay, TeamOverview } from './types';
 import { clearSessionExpired, getToken, isRememberMe, setIdleTimeoutMinutes, setRememberPreference, setToken } from './auth';
 
 const API_BASE = '/api';
@@ -303,18 +303,25 @@ export const api = {
   deleteEmployee: (id: number) =>
     request<{ message: string }>(`/employees/${id}`, { method: 'DELETE' }),
 
+  getTeam: (days: number) => request<TeamOverview>(`/team?days=${days}`),
+
+  getMyDay: () => request<MyDay>('/team/today'),
+
+  assignLeads: (leadIds: number[], assigneeUserId: number | null) =>
+    request<{ updated: number }>('/team/assign', {
+      method: 'POST',
+      body: JSON.stringify({ lead_ids: leadIds, assignee_user_id: assigneeUserId }),
+    }),
+
+  logContact: (leadId: number, data: ContactLogData) =>
+    request<{ durum: string }>(`/team/leads/${leadId}/contact`, { method: 'POST', body: JSON.stringify(data) }),
+
   getPendingRequestCount: () => request<{ count: number }>('/lead-requests/pending-count'),
 
   getLeadRequests: (status?: string) => {
     const params = status ? `?status=${encodeURIComponent(status)}` : '';
     return request<LeadRequest[]>(`/lead-requests${params}`);
   },
-
-  createLeadRequest: (data: LeadRequestFormData) =>
-    request<LeadRequest>('/lead-requests', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
 
   approveLeadRequest: (id: number) =>
     request<Lead>(`/lead-requests/${id}/approve`, { method: 'POST' }),
@@ -523,6 +530,7 @@ export const api = {
     sehir?: string,
     page = 1,
     pageSize = 50,
+    assignee?: string,
   ) => {
     const params = new URLSearchParams({ category, page: String(page), page_size: String(pageSize) });
     if (search) params.set('search', search);
@@ -530,6 +538,7 @@ export const api = {
     if (tag) params.set('tag', tag);
     if (oncelik) params.set('oncelik', oncelik);
     if (sehir) params.set('sehir', sehir);
+    if (assignee) params.set('assignee', assignee);
     return request<PaginatedLeads>(`/leads?${params}`);
   },
 
@@ -638,12 +647,6 @@ export const api = {
 
   importDiscoveredLeads: (payload: DiscoveredLeadsPayload) =>
     request<LeadDiscoveryImportResult>('/leads/discover/import', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
-
-  requestDiscoveredLeads: (payload: DiscoveredLeadsPayload) =>
-    request<LeadDiscoveryRequestResult>('/leads/discover/request', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

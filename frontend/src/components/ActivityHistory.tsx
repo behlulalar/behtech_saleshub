@@ -10,6 +10,7 @@ import {
   FileText,
   MessageSquare,
   Phone,
+  Store,
   Plus,
   Save,
   Send,
@@ -25,6 +26,8 @@ const activityIcons: Record<string, typeof MessageSquare> = {
   demo_gonderildi: Send,
   teklif_verildi: FileText,
   telefon_gorusmesi: Phone,
+  arama_cevapsiz: Phone,
+  ziyaret: Store,
   gorusme_planlandi: CalendarClock,
   gorusme_yapildi: UserCheck,
   takip_yapildi: Clock,
@@ -41,6 +44,8 @@ const activityColors: Record<string, string> = {
   demo_gonderildi: 'bg-brand-100 text-brand-700',
   teklif_verildi: 'bg-cyan-100 text-cyan-700',
   telefon_gorusmesi: 'bg-emerald-100 text-emerald-700',
+  arama_cevapsiz: 'bg-gray-100 text-gray-600',
+  ziyaret: 'bg-emerald-100 text-emerald-700',
   gorusme_planlandi: 'bg-brand-200 text-brand-800',
   gorusme_yapildi: 'bg-brand-100 text-brand-900',
   takip_yapildi: 'bg-amber-100 text-amber-700',
@@ -60,11 +65,13 @@ const EMPTY_ACTIVITY: ActivityFormData = {
 
 interface Props {
   leadId: number;
-  readOnly?: boolean;
+  /** Çalışan yalnızca kendi kaydını düzenler; verilmezse hepsi düzenlenebilir. */
+  onlyActorId?: number;
 }
 
-/** Otomatik gönderim/cevap kayıtları sunucuda UTC saklanır (zaman dilimi eki olmadan); öbürleri yerel saat girilir. */
+/** Otomatik kayıtlar ve hızlı arama/ziyaret kaydı sunucuda UTC saklanır (zaman dilimi eki olmadan); öbürleri yerel saat girilir. */
 function isUtcStamped(activity: Activity) {
+  if (Math.abs(Date.parse(activity.activity_date) - Date.parse(activity.created_at)) < 5000) return true;
   return activity.activity_type === 'cevap_geldi' || activity.activity_type === 'otomatik_yanit' || (activity.activity_type === 'mesaj_gonderildi' && /\(otomatik\)/.test(activity.description ?? ''));
 }
 
@@ -98,7 +105,7 @@ function activityTypeOptions(currentType?: string) {
   return [{ id: currentType, label: currentType }, ...ACTIVITY_TYPE_OPTIONS];
 }
 
-export default function ActivityHistory({ leadId, readOnly = false }: Props) {
+export default function ActivityHistory({ leadId, onlyActorId }: Props) {
   const [activities, setActivities] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -167,7 +174,6 @@ export default function ActivityHistory({ leadId, readOnly = false }: Props) {
         <Clock size={16} /> Aktivite Geçmişi
       </h3>
 
-      {!readOnly && (
       <div className="mb-4 rounded-xl border border-surface-200 bg-surface-50 p-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
@@ -210,7 +216,6 @@ export default function ActivityHistory({ leadId, readOnly = false }: Props) {
           </button>
         </div>
       </div>
-      )}
 
       {error && (
         <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>
@@ -298,7 +303,7 @@ export default function ActivityHistory({ leadId, readOnly = false }: Props) {
                           <time className="text-xs text-surface-800/50">
                             {formatDate(activity.activity_date, isUtcStamped(activity))}
                           </time>
-                          {!readOnly && (
+                          {(onlyActorId === undefined || activity.actor_user_id === onlyActorId) && (
                             <button
                               type="button"
                               onClick={() => startEdit(activity)}
@@ -310,6 +315,7 @@ export default function ActivityHistory({ leadId, readOnly = false }: Props) {
                           )}
                         </div>
                       </div>
+                      {activity.actor_name ? <p className="text-xs text-surface-800/55">{activity.actor_name}</p> : null}
                       {activity.description && (
                         <p className="mt-1 text-sm text-surface-800/70">{activity.description}</p>
                       )}

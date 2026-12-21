@@ -14,7 +14,7 @@ import {
   User,
   X,
 } from '../ui-icons';
-import type { Lead, LeadSignalItem, UserRole } from '../types';
+import type { Employee, Lead, LeadSignalItem, UserRole } from '../types';
 import { formatCurrency, parseOfferAmount, toInstagramUrl } from '../utils';
 import LeadCommunicationPanel from './LeadCommunicationPanel';
 import AiLeadSummary from './ai/AiLeadSummary';
@@ -23,6 +23,8 @@ import ActivityHistory from './ActivityHistory';
 import LeadAttachments from './LeadAttachments';
 import LeadTasks from './tasks/LeadTasks';
 import LeadOfferPanel from './LeadOfferPanel';
+import ContactLogger from './team/ContactLogger';
+import { useTeamCopy } from '../teamCopy';
 import PriorityBadge from './PriorityBadge';
 import StatusBadge from './StatusBadge';
 import TagBadges from './TagBadges';
@@ -35,12 +37,14 @@ interface Props {
   senderUsername?: string;
   onEdit: () => void;
   onClose: () => void;
-  onAddPayment?: (amount: number) => Promise<void>;
-  /** Verilirse teklif katalogdan seçilebilir (yalnızca şirket sahibi). */
-  onOfferChanged?: () => Promise<void> | void;
-  /** Araştırmacının doğru bulgusu lead alanına yazılınca lead'i yeniden yükler. */
-  onLeadChanged?: () => Promise<void> | void;
-  readOnly?: boolean;
+  onAddPayment: (amount: number) => Promise<void>;
+  /** Teklif, temas ya da araştırmacı bulgusu kaydı değiştirince müşteriyi yeniden yükler. */
+  onLeadChanged: () => Promise<void> | void;
+  /** Oturumdaki kişi; çalışan yalnızca kendi aktivitesini düzenler. */
+  currentUserId?: number;
+  /** Doluysa sahibi sorumlu seçebilir. */
+  employees?: Employee[];
+  onAssign?: (employeeId: number | null) => Promise<void>;
 }
 
 /** Araştırmacının bulduğu ve sahibin "doğru" dediği değer kayıttakiyle aynıysa küçük tik. */
@@ -92,10 +96,14 @@ export default function LeadDetail({
   onEdit,
   onClose,
   onAddPayment,
-  onOfferChanged,
   onLeadChanged,
-  readOnly = false,
+  currentUserId,
+  employees = [],
+  onAssign,
 }: Props) {
+  const t = useTeamCopy();
+  const isOwner = userRole === 'owner';
+  const [historyKey, setHistoryKey] = useState(0);
   const [verifiedFields, setVerifiedFields] = useState<Set<string>>(new Set());
   const handleSignals = (signals: LeadSignalItem[]) =>
     setVerifiedFields(
@@ -115,7 +123,6 @@ export default function LeadDetail({
   const remaining = offerAmount != null ? Math.max(offerAmount - received, 0) : null;
 
   async function handleAddPayment() {
-    if (!onAddPayment) return;
     const n = Number(String(paymentAmount).replace(',', '.'));
     if (!Number.isFinite(n) || n <= 0) {
       setPaymentError('Geçerli bir tutar girin');
@@ -187,7 +194,7 @@ export default function LeadDetail({
             >
               Aktivite Geçmişi
             </button>
-            {!readOnly && (
+            {isOwner && (
               <button
                 type="button"
                 onClick={() => setTab('dosyalar')}
@@ -204,6 +211,14 @@ export default function LeadDetail({
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {tab === 'bilgiler' ? (
             <div className="space-y-5">
+              <ContactLogger
+                lead={lead}
+                onLogged={() => {
+                  setHistoryKey((k) => k + 1);
+                  void onLeadChanged();
+                }}
+              />
+
               <section>
                 <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-surface-800">
                   <Building2 size={15} /> Temel Bilgiler
@@ -211,16 +226,32 @@ export default function LeadDetail({
                 <div className="grid gap-4 sm:grid-cols-2">
                   <DetailItem label="Yetkili" value={lead.yetkili} />
                   <DetailItem label="Şehir" value={lead.sehir} />
+                  {onAssign && employees.length > 0 ? (
+                    <label className="block">
+                      <span className="text-[11px] font-medium uppercase tracking-wide text-surface-800/45">{t.assignee}</span>
+                      <select
+                        className="input-field mt-1 py-1.5 text-sm"
+                        value={lead.assigned_user_id ?? ''}
+                        onChange={(e) => void onAssign(e.target.value ? Number(e.target.value) : null)}
+                        data-testid="lead-assignee"
+                      >
+                        <option value="">{t.owner}</option>
+                        {employees.map((person) => (
+                          <option key={person.id} value={person.id}>{person.display_name?.trim() || person.username}</option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
                 </div>
               </section>
 
               <AiLeadSummary leadId={lead.id} />
 
-              {!readOnly && (
+              {isOwner && (
                 <LeadSignalsPanel
                   leadId={lead.id}
                   onSignals={handleSignals}
-                  onLeadChanged={onLeadChanged ? () => void onLeadChanged() : undefined}
+                  onLeadChanged={() => void onLeadChanged()}
                 />
               )}
 
@@ -295,10 +326,8 @@ export default function LeadDetail({
                         : undefined
                     }
                   />
-                  {!readOnly && !onOfferChanged && <DetailItem label="Teklif" value={lead.teklif} />}
                   <DetailItem label="Sonuç" value={lead.sonuc} />
-                  {!readOnly && onOfferChanged ? <LeadOfferPanel lead={lead} onChanged={onOfferChanged} /> : null}
-                  {!readOnly && (
+                  <LeadOfferPanel lead={lead} onChanged={onLeadChanged} />
                     <div className="sm:col-span-2 rounded-xl border border-emerald-100 bg-emerald-50/40 p-3">
                       <p className="text-[11px] font-medium uppercase tracking-wide text-surface-800/45">
                         Alınan miktar
@@ -318,7 +347,6 @@ export default function LeadDetail({
                       {lead.satis_tarihi ? (
                         <p className="mt-0.5 text-xs text-surface-800/50">İlk ödeme: {lead.satis_tarihi}</p>
                       ) : null}
-                      {onAddPayment ? (
                         <div className="mt-3 flex flex-wrap items-center gap-2">
                           <input
                             type="number"
@@ -345,7 +373,6 @@ export default function LeadDetail({
                             {paymentSaving ? 'Ekleniyor…' : 'Ekle'}
                           </button>
                         </div>
-                      ) : null}
                       {paymentError ? (
                         <p className="mt-2 text-xs text-red-600">{paymentError}</p>
                       ) : (
@@ -354,7 +381,6 @@ export default function LeadDetail({
                         </p>
                       )}
                     </div>
-                  )}
                 </div>
               </section>
 
@@ -383,7 +409,7 @@ export default function LeadDetail({
           ) : tab === 'gorevler' ? (
             <LeadTasks leadId={lead.id} />
           ) : tab === 'aktiviteler' ? (
-            <ActivityHistory leadId={lead.id} readOnly={readOnly} />
+            <ActivityHistory key={historyKey} leadId={lead.id} onlyActorId={isOwner ? undefined : currentUserId} />
           ) : (
             <LeadAttachments leadId={lead.id} />
           )}
@@ -393,12 +419,10 @@ export default function LeadDetail({
           <button type="button" onClick={onClose} className="btn-secondary">
             Kapat
           </button>
-          {!readOnly && (
             <button type="button" onClick={onEdit} className="btn-primary">
               <Edit2 size={16} />
               Düzenle
             </button>
-          )}
         </div>
       </div>
     </div>
