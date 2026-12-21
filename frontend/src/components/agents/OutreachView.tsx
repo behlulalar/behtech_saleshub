@@ -25,6 +25,13 @@ const STATUS_LABEL: Record<OutreachStatus, string> = {
 
 const COUNT_ORDER: OutreachStatus[] = ['planned', 'approved', 'sent', 'replied', 'failed', 'skipped'];
 
+function statusText(m: OutreachItem): string {
+  if (m.reply === 'demo') return 'Demo istedi';
+  if (m.reply === 'real') return 'Cevap geldi';
+  if (m.reply === 'auto') return 'Otomatik yanıt';
+  return STATUS_LABEL[m.status];
+}
+
 function hhmm(iso: string | null): string {
   if (!iso) return '';
   const d = new Date(iso.endsWith('Z') ? iso : `${iso}Z`);
@@ -238,6 +245,31 @@ export default function OutreachView() {
       {error ? <p className="text-sm text-red-700" role="alert">{error}</p> : null}
       {notice ? <p className="text-sm text-surface-900">{notice}</p> : null}
 
+      {/* Baştan beri */}
+      {data.totals.sent > 0 ? (
+        <section>
+          <div className="border-b border-surface-900 pb-3">
+            <h3 className="eyebrow">Baştan beri</h3>
+          </div>
+          <dl className="mt-6 flex flex-wrap gap-x-10 gap-y-5">
+            {[
+              { label: 'Gönderilen', value: data.totals.sent },
+              { label: 'Gerçek cevap', value: data.totals.real, pct: true },
+              { label: 'Demo isteyen', value: data.totals.demo, pct: true },
+              { label: 'Otomatik yanıt', value: data.totals.auto },
+            ].map((x) => (
+              <div key={x.label}>
+                <dt className="text-[11px] uppercase tracking-wide text-surface-500">{x.label}</dt>
+                <dd className="font-mono text-xl text-surface-900">
+                  {x.value}
+                  {x.pct ? <span className="ml-1.5 text-xs text-surface-500">%{Math.round((x.value / data.totals.sent) * 100)}</span> : null}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ) : null}
+
       {/* Bugünün akışı */}
       <section>
         <div className="flex flex-wrap items-center gap-3 border-b border-surface-900 pb-3">
@@ -398,8 +430,8 @@ function QueueRow({
             {m.variant ?? 'Şablon'} · {m.phone}
           </span>
         </button>
-        <span className={`shrink-0 text-xs ${m.status === 'failed' ? 'text-red-700' : m.status === 'replied' ? 'text-emerald-700' : 'text-surface-800/70'}`}>
-          {STATUS_LABEL[m.status]}
+        <span className={`shrink-0 text-xs ${m.status === 'failed' ? 'text-red-700' : m.reply === 'demo' || m.reply === 'real' ? 'text-emerald-700' : 'text-surface-800/70'}`}>
+          {statusText(m)}
         </span>
         {cancellable ? (
           <button

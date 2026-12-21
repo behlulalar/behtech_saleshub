@@ -53,6 +53,8 @@ def test_phone_and_hitap_rules():
     assert to_msisdn("0264 123 45 67") is None  # sabit hat
     assert to_msisdn("") is None
     assert format_hitap("ismail yılmaz", "X") == "İsmail bey"
+    assert format_hitap("AYŞE HANIM", "X") == "Ayşe hanım"
+    assert fill_template("{salamlama}", yetkili="Ayşe Hanım", isletme_adi="A", sehir="", personel_adi="B") == "Merhaba Ayşe Hanım"
     assert format_hitap("", "Kuaför Ali") == "Kuaför Ali"
     assert fill_template("{hitap} {x}", yetkili="Ali", isletme_adi="A", sehir="", personel_adi="B") == "Ali bey {x}"
 
@@ -214,3 +216,16 @@ def test_next_batch_is_today_until_batch_exists_and_window_ends(db):
     cfg = planner.get_settings(db, ORG)[1]
     assert feed.next_batch_preview(db, ORG, cfg, DAY, now_min=2 * 60)["day"] == "today"
     assert feed.next_batch_preview(db, ORG, cfg, DAY, now_min=21 * 60)["day"] == "tomorrow"  # pencere bitti
+
+
+def test_unregistered_number_and_stuck_sending_are_not_planned_again(db):
+    a, b = lead(db, "Kayıtsız", "0532 111 11 11"), lead(db, "Yarıda kalan", "0532 222 22 22")
+    db.add(OutreachMessage(organization_id=ORG, lead_id=a.id, phone="905321111111", body="x", status="skipped",
+                           error=planner.NOT_ON_WHATSAPP, batch_date="2026-12-14"))
+    db.add(OutreachMessage(organization_id=ORG, lead_id=b.id, phone="905322222222", body="x", status="sending", batch_date="2026-12-14"))
+    db.commit()
+    _, cfg = planner.get_settings(db, ORG)
+    assert planner.eligible_leads(db, ORG, cfg, 10) == []
+    a.whatsapp = "0532 333 33 33"  # numara düzeltildi
+    db.commit()
+    assert [x.id for x, _ in planner.eligible_leads(db, ORG, cfg, 10)] == [a.id]

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  Bot,
   Calendar,
   CalendarClock,
   CheckCircle2,
@@ -30,6 +31,8 @@ const activityIcons: Record<string, typeof MessageSquare> = {
   durum_degisti: CheckCircle2,
   satis_kaydedildi: CircleDollarSign,
   kayit_olusturuldu: Plus,
+  cevap_geldi: MessageSquare,
+  otomatik_yanit: Bot,
   diger: FileText,
 };
 
@@ -44,6 +47,8 @@ const activityColors: Record<string, string> = {
   durum_degisti: 'bg-slate-100 text-slate-700',
   satis_kaydedildi: 'bg-emerald-100 text-emerald-700',
   kayit_olusturuldu: 'bg-brand-50 text-brand-500',
+  cevap_geldi: 'bg-emerald-100 text-emerald-700',
+  otomatik_yanit: 'bg-gray-100 text-gray-600',
   diger: 'bg-gray-100 text-gray-600',
 };
 
@@ -60,7 +65,7 @@ interface Props {
 
 /** Otomatik gönderim/cevap kayıtları sunucuda UTC saklanır (zaman dilimi eki olmadan); öbürleri yerel saat girilir. */
 function isUtcStamped(activity: Activity) {
-  return activity.activity_type === 'cevap_geldi' || (activity.activity_type === 'mesaj_gonderildi' && /\(otomatik\)/.test(activity.description ?? ''));
+  return activity.activity_type === 'cevap_geldi' || activity.activity_type === 'otomatik_yanit' || (activity.activity_type === 'mesaj_gonderildi' && /\(otomatik\)/.test(activity.description ?? ''));
 }
 
 function formatDate(value: string, utc = false) {

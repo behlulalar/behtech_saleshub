@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
-import type { AgentAlert, DashboardData } from '../types';
+import type { AgentAlert, DashboardData, OutreachReply } from '../types';
 import { AlertTriangle, Bell, Bot, X } from '../ui-icons';
 import { formatDateTime } from './agents/agentUi';
 
 /**
  * Üst çubuktaki bildirim ikonu. İki sekme:
- * - Hatırlatmalar: müşteriyle ilgili (cevap bekleyenler, yaklaşan görüşme/demo/takip). Sahip ve personel.
+ * - Hatırlatmalar: müşteriyle ilgili (sahipte WhatsApp'tan yazanlar; cevap bekleyenler, yaklaşan görüşme/demo/takip). Sahip ve personel.
  * - Ajanlar: sistemle ilgili (çalışmayan/hata veren ajanlar). Yalnız sahip.
  */
 
@@ -26,10 +26,12 @@ export default function NotificationBell({
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>('reminders');
   const [alerts, setAlerts] = useState<AgentAlert[]>([]);
+  const [replies, setReplies] = useState<OutreachReply[]>([]);
 
   const loadAlerts = useCallback(() => {
     if (!isOwner) return;
     api.getAgentAlerts().then((r) => setAlerts(r.alerts)).catch(() => setAlerts([]));
+    api.getOutreachReplies().then((r) => setReplies(r.items)).catch(() => setReplies([]));
   }, [isOwner]);
 
   useEffect(() => {
@@ -47,7 +49,7 @@ export default function NotificationBell({
 
   const waiting = data?.cevap_bekleyen_liste ?? [];
   const upcoming = (data?.otomasyon_bildirimleri ?? []).filter((n) => n.kind === 'yaklasan' || n.kind === 'bugun');
-  const reminderCount = waiting.length + upcoming.length;
+  const reminderCount = replies.length + waiting.length + upcoming.length;
   const total = reminderCount + alerts.length;
 
   const openLead = (id: number) => {
@@ -110,6 +112,21 @@ export default function NotificationBell({
                   <p className="px-4 py-8 text-center text-sm text-surface-800/60">Şu an hatırlatma yok.</p>
                 ) : (
                   <>
+                    {replies.length > 0 ? (
+                      <section>
+                        <h4 className="eyebrow px-4 pb-1 pt-3">WhatsApp'tan yazanlar</h4>
+                        <ul>
+                          {replies.map((r) => (
+                            <li key={r.lead_id}>
+                              <button type="button" onClick={() => openLead(r.lead_id)} className="w-full px-4 py-2 text-left hover:bg-surface-900/5">
+                                <span className="block truncate text-sm font-medium text-surface-900">{r.lead_name}</span>
+                                <span className={`block truncate text-xs ${r.kind === 'demo' ? 'text-emerald-700' : 'text-surface-800/60'}`}>{r.text}</span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    ) : null}
                     {upcoming.length > 0 ? (
                       <section>
                         <h4 className="eyebrow px-4 pb-1 pt-3">Yaklaşanlar</h4>

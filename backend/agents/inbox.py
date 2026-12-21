@@ -8,6 +8,7 @@ Onay etkileri (bulgu türüne göre):
                        Lead'e bağlı olmayan pazarlama taslağı → sahibe "paylaş" görevi (metin açıklamada).
 - market_note        → yalnızca "onaylı" olarak arşivde kalır.
 - segment_suggestion → müşteri avcısının hedef listesine eklenir.
+- close_lead         → lead "Olumsuz" olur (sebep: demodan sonra dönmedi); durumu bu arada değiştiyse uygulanmaz.
 
 Ret: neden + not kaydedilir; tekrar anahtarı kaldığı için aynı bulgu bir daha önerilmez.
 "Hepsini onayla" yoktur; toplu işlem yalnızca reddetmedir.
@@ -27,6 +28,7 @@ from agents.store import _dump, get_settings, load_json
 from app_timezone import local_today
 from database import AgentFinding, CategoryModel, Lead, Task, User
 from lead_automation import apply_lead_automation
+from lost_reasons import normalize_olumsuz_sebep, olumsuz_sebep_label
 from text_format import normalize_lead_text_fields
 
 REJECT_REASONS = {
@@ -213,7 +215,22 @@ def _apply_segment(db: Session, owner: User, org_id: int, f: AgentFinding, data:
     return "agent_settings:lead_hunter"
 
 
+def _apply_close(db: Session, owner: User, org_id: int, f: AgentFinding, data: dict) -> str:
+    lead = _lead_of_org(db, org_id, data.get("lead_id") or f.lead_id)
+    if lead.durum != data.get("from_status"):
+        raise HTTPException(status_code=409, detail="Müşterinin durumu bu arada değişmiş; öneriyi reddedebilirsiniz")
+    reason = normalize_olumsuz_sebep("Olumsuz", data.get("reason"))
+    log_activity(
+        db, user_id=org_id, lead_id=lead.id, activity_type="durum_degisti", title="Durum değişti",
+        description=f"{lead.durum} → Olumsuz (sebep: {olumsuz_sebep_label(reason)})",
+    )
+    lead.durum = "Olumsuz"
+    lead.olumsuz_sebep = reason
+    return f"lead:{lead.id}"
+
+
 EFFECTS = {
+    "close_lead": _apply_close,
     "lead_candidate": _apply_lead_candidate,
     "followup_task": _apply_followup,
     "message_draft": _apply_message_draft,

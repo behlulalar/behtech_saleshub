@@ -2,6 +2,7 @@
 
 - GET   /api/outreach            ayarlar, bugünün kuyruğu, sayaçlar
 - PATCH /api/outreach            mod ve ayarlar (doğrulamalı)
+- GET   /api/outreach/replies    bildirim çanı: demo isteyenler ve yeni yazanlar
 - POST  /api/outreach/prepare    bugünün partisini hazırla (planlandı)
 - POST  /api/outreach/approve    planlıları onayla (ids yoksa bugünün hepsi)
 - POST  /api/outreach/cancel     planlı/onaylı mesajları iptal et
@@ -42,8 +43,9 @@ class ApproveIn(BaseModel):
     ids: Optional[list[int]] = Field(None, max_length=200)
 
 
-def _msg_out(m: OutreachMessage, lead_name: str) -> dict[str, Any]:
+def _msg_out(m: OutreachMessage, lead_name: str, reply: Optional[str]) -> dict[str, Any]:
     return {
+        "reply": reply,  # demo | real | auto | None
         "id": m.id, "lead_id": m.lead_id, "lead_name": lead_name, "phone": m.phone, "body": m.body,
         "variant": m.variant, "status": m.status, "scheduled_at": m.scheduled_at.isoformat() if m.scheduled_at else None,
         "sent_at": m.sent_at.isoformat() if m.sent_at else None, "error": m.error,
@@ -68,6 +70,12 @@ def overview(db: Session = Depends(get_db), user: User = Depends(require_owner))
         .group_by(OutreachMessage.status)
         .all()
     )
+    kinds = feed.reply_kinds(db, org)
+    # Otomatik yanıt "cevap geldi" sayılmaz (eski kayıtların durumu "replied" kalmış olabilir)
+    autos = sum(m.status == "replied" and kinds.get(m.lead_id) == "auto" for m, _ in rows)
+    if autos:
+        counts["replied"] -= autos
+        counts["sent"] = counts.get("sent", 0) + autos
     return {
         "mode": row.mode if row else "off",
         "config": cfg,
@@ -75,10 +83,16 @@ def overview(db: Session = Depends(get_db), user: User = Depends(require_owner))
         "today_cap": planner.effective_cap(cfg, today),
         "counts": counts,
         "eligible_count": len(planner.eligible_leads(db, org, cfg, limit=1000)),
-        "queue": [_msg_out(m, name) for m, name in rows],
+        "queue": [_msg_out(m, name, kinds.get(m.lead_id) if m.sent_at else None) for m, name in rows],
+        "totals": feed.totals(db, org, kinds),
         "log": feed.build_log(db, org, today),
         "next_batch": feed.next_batch_preview(db, org, cfg, today),
     }
+
+
+@router.get("/replies")
+def replies(db: Session = Depends(get_db), user: User = Depends(require_owner)):
+    return {"items": feed.waiting_replies(db, get_org_id(user))}
 
 
 @router.patch("")

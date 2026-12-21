@@ -20,6 +20,7 @@ const SHOWN: Record<string, string[]> = {
   message_draft: ['channel', 'audience', 'draft_model'],
   market_note: ['website'],
   segment_suggestion: [],
+  close_lead: [],
 };
 
 const PRIORITY_LABEL: Record<string, string> = { yuksek: 'Yüksek', orta: 'Orta', dusuk: 'Düşük' };
@@ -48,6 +49,7 @@ function rowDetail(f: AgentFindingItem): string {
     if (place) bits.push(place);
     return bits.join(' · ') || f.summary;
   }
+  if (f.type === 'close_lead') return `Kapatılsın mı? ${f.summary}`;
   return f.summary;
 }
 

@@ -19,7 +19,9 @@ from outreach.config import load_config, minutes, validate_config
 from outreach.render import fill_template, to_msisdn, unresolved_variables
 
 # Bu durumdaki kayıt varsa lead tekrar planlanmaz. İptal/atlanmış kayıt lead'i serbest bırakır.
-BLOCKING = ("planned", "approved", "sent", "failed", "replied")
+# "sending": süreç gönderim anında çöktüyse mesaj gitmiş olabilir; aynı kişiye ikinci kez yazılmaz.
+BLOCKING = ("planned", "approved", "sending", "sent", "failed", "replied")
+NOT_ON_WHATSAPP = "Numara WhatsApp'ta kayıtlı değil"
 FALLBACK_SENDER = "BehTech ekibi"
 
 
@@ -84,6 +86,14 @@ def eligible_leads(db: Session, org_id: int, cfg: dict[str, Any], limit: int) ->
             OutreachMessage.organization_id == org_id, OutreachMessage.status.in_(BLOCKING)
         )
     }
+    # WhatsApp'ta olmayan numara her gün yeniden denenmez; numara düzeltilirse lead yine uygun olur.
+    dead_phones = {
+        phone
+        for (phone,) in db.query(OutreachMessage.phone).filter(
+            OutreachMessage.organization_id == org_id, OutreachMessage.status == "skipped",
+            OutreachMessage.error == NOT_ON_WHATSAPP,
+        )
+    }
     messaged = {
         lead_id
         for (lead_id,) in db.query(LeadActivity.lead_id).filter(
@@ -100,7 +110,7 @@ def eligible_leads(db: Session, org_id: int, cfg: dict[str, Any], limit: int) ->
     seen_phones: set[str] = set()
     for lead in leads:
         phone = to_msisdn(lead.whatsapp)
-        if not phone or lead.id in queued or lead.id in messaged or phone in seen_phones:
+        if not phone or lead.id in queued or lead.id in messaged or phone in seen_phones or phone in dead_phones:
             continue
         seen_phones.add(phone)
         out.append((lead, phone))
@@ -135,7 +145,7 @@ def prepare_batch(
         .filter(
             OutreachMessage.organization_id == org_id,
             OutreachMessage.batch_date == day.isoformat(),
-            OutreachMessage.status.in_(("planned", "approved", "sent", "replied", "failed")),
+            OutreachMessage.status.in_(BLOCKING),
         )
         .count()
     )

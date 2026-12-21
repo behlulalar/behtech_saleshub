@@ -4,7 +4,7 @@
 > aynı PR içinde buraya işlenir. Özellikle "neyi değiştirdik → ne kazandık / ne kaybettik" bilgisi
 > [Değişiklik günlüğü](#7-değişiklik-günlüğü-ve-etkisi) bölümünde ölçümüyle birlikte tutulur.
 >
-> Son güncelleme: 2026-12-10
+> Son güncelleme: 2026-12-21
 
 ## İçindekiler
 
@@ -255,6 +255,7 @@ venv/bin/python -m ai.eval.run_assistant_eval \
 | 2026-12-10 | Pazarlama taslakçısı ilk canlı çalışma (sahip onayıyla gölge mod; 4 Groq çağrısı, Berberler için 4 taslak; spor ve dövme katalogda ürün olmadığı için atlandı). Sorunlar ve düzeltme: ürün açıklamasından "uzantısı üzerinden dağıtım yapılmakta" yarım cümlesi taslağa girmişti → bağlantı ya da dağıtım bilgisi içeren cümle bütünüyle atılır, "SaaS ürünü" "uygulama" olur, teknik terim içeren taslak elenir. Taslaklar fiyat ağırlıklıydı → fiyat yalnız ilk tanıtım mesajına verilir. Kampanya fikri "Kanal: Not" ve tek fiyat cümlesiydi → kanal WhatsApp / Instagram / Telefon / Yüz yüze / E-posta'dan biri olmalı, mesaj en az 5 sözcük | Testler; sonraki çalışmada görülecek |
 | 2026-12-14 | WhatsApp ilk mesaj gönderimi canlıya alındı (Evolution, kendi örneği); cevap yakalama webhook'u: cevap → mesaj "replied", lead "İletişime Geçildi", açık ret → "Olumsuz" | Arkadaş numarasıyla gerçek deneme: 1 mesaj ulaştı. Cevap yakalama gerçek veriyle doğrulanacak |
 | 2026-12-14 | Mesaj hattı: parti her gün pencere başında kendiliğinden hazırlanır (cron `auto_plan`); "Otomatik onayla" ayarı (varsayılan kapalı) açılırsa onay da beklenmez | Kapalıyken sahip "Hepsini onayla" der; açıkken günlük sınır, ısınma ve 3 hata duraklaması yine geçerli |
+| 2026-12-21 | Mesaj hattı: **otomatik yanıt ayrımı ve demo takibi** (`outreach/classify.py`, modelsiz). Karşılama mesajı / Meta AI yanıtı cevap sayılmaz ("Otomatik yanıt"), gerçek cevap beklenir (önceden ilk cevap otomatik yanıtsa sonraki "videoyu atın" hiç kaydedilmiyordu). Demo isteği → sahibe görev + çanda bildirim; "cevap yok" diye kapatılmış müşteri yeniden açılır. Telefondan video gidince müşteri "Demo Gönderildi" olur, görev kapanır. Satış takipçisi: demo hatırlatmasından 4 gün sonra hâlâ ses yoksa **kapatma önerisi** (`close_lead`), sebep "Demodan sonra dönmedi". Ret kalıpları daraltıldı ("bir daha anlatır mısınız", "gerek yok, fiyat verin" ret değil). WhatsApp'ta olmayan numara her gün yeniden denenmez; yarıda kalan gönderim ikinci kez planlanmaz; "Hanım" ünvanı korunur | Canlıdaki 12 cevap elle okundu: 10 otomatik (6–25 sn), 2 gerçek (en erken 153 sn); gerçek cevap oranı %18 değil ~%3. Geçersiz bir numara 7 gün üst üste hak harcamıştı. Telefondan gönderilen videonun yakalanması canlıda henüz görülmedi |
 
 ## 8. Model karşılaştırmaları
 

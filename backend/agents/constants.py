@@ -6,7 +6,8 @@ MODES = ("off", "shadow", "on")
 RUN_STATUSES = ("running", "success", "partial", "skipped_budget", "skipped_locked", "failed")
 RESOURCES = ("places", "tavily", "model_calls")
 STALE_RUN_HOURS = 3
-FINDING_TYPES = ("lead_candidate", "followup_task", "market_note", "message_draft", "segment_suggestion")
+FINDING_TYPES = ("lead_candidate", "followup_task", "market_note", "message_draft", "segment_suggestion",
+                 "close_lead")
 FINDING_STATUSES = ("new", "approved", "edited", "rejected", "expired")
 OPEN_STATUSES = ("new",)
 SOURCE_KINDS = ("places", "web_page", "search_result", "crm")
@@ -55,4 +56,5 @@ FINDING_TYPE_LABELS = {
     "market_note": "Pazar notu",
     "message_draft": "Mesaj taslağı",
     "segment_suggestion": "Hedef önerisi",
+    "close_lead": "Kapatma önerisi",
 }

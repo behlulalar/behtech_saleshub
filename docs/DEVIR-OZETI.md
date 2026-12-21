@@ -1,10 +1,10 @@
-# BehTech Sales Hub — Devir Özeti (10 Aralık 2026)
+# BehTech Sales Hub — Devir Özeti (21 Aralık 2026)
 
 Bu dosya yeni bir sohbete devretmek için yazıldı. Yeni sohbetin ilk mesajı şu olabilir:
 
 > `docs/DEVIR-OZETI.md` dosyasını oku, sonra "Sıradaki iş" bölümünden devam et.
 
-Bu sürüm PR #90'a kadar günceldir (8 Aralık sürümü PR #55'e kadardı). Önceki devir özeti (6 Aralık, PR #21'e kadar): `~/Desktop/Editler/PROJE-DEVIR-OZETI.md`. Bu belge onun
+§1–§4'ün çoğu PR #90'a kadar (10 Aralık) günceldir; sonrası için **§2.1 Mesaj hattı ve PR #91–#124** bölümüne bakın. Önceki devir özeti (6 Aralık, PR #21'e kadar): `~/Desktop/Editler/PROJE-DEVIR-OZETI.md`. Bu belge onun
 yerine geçer; oradaki altyapı bilgileri burada güncellendi.
 
 Ayrıntılı teknik belgeler (bunları da oku, burada tekrar edilmedi):
@@ -150,6 +150,20 @@ Daha eskisi (#1–#21) önceki devir özetinde. Ayrıntılar `docs/ai/ASISTAN-VE
 | #86 | Görevler: işletme adına tıklayınca müşteri kartı açılır (ayrı oturumda yapıldı) |
 | #87 | **Toplu işlemler**: gelen kutusunda seçim kutuları, toplu onay / toplu ret (nedenle); Rakipler'de toplu kaldırma. Uç `POST /agents/findings/bulk` |
 | #88–#90 | Müşteri avcısı **"Şimdi tara"**: her kayıtlı hedefin yanında düğme, sıraya bakmadan o hedefi hemen tarar (`POST /agents/lead_hunter/scan`, 24 saat kuralı, günlük Places hakkından). Kilit uygulama klasörüne taşındı (#90 — önceki hali canlıda `/tmp` salt okunur olduğu için hata veriyordu) |
+
+---
+
+### 2.1 Mesaj hattı ve PR #91–#124 (10–21 Aralık)
+
+- **Mesaj hattı** (`backend/outreach/`, Asistan → Mesaj hattı): seçilen kategorideki "Yeni" müşterilere WhatsApp'tan ilk
+  tanıtım mesajı. Evolution API; cron dakikada bir `deploy/run-outreach.sh`, günlük `/var/log/behtech-outreach.log`.
+  - `planner.py` parti ve saatler (pencere, ısınma, günlük sınır), `sender.py` gönderim (3 hatada kendini durdurur),
+    `inbound.py` gelen mesaj (webhook), `classify.py` cevap türü (otomatik / ret / demo / diğer), `feed.py` sayfa özetleri.
+  - Canlıda **açık**, otomatik onaylı, yalnızca berber. 21 Aralık'a kadar 67 mesaj, 2 gerçek cevap, 10 otomatik yanıt.
+  - Uygun müşteri bitince hat boş kalır (18–20 Aralık'ta 2 mesaj gitti); besleyen, onaylanan avcı adaylarıdır.
+- Dört ajan da 14 Aralık'tan beri **açık** modda. Avcı onay oranı %90 (88/98). Pazarlama taslakçısı yazıldı (#94, #96).
+- Ayrıca: bildirim çanı (#103), menüde alt sayfalar (#98–#99), avcı hedeflerini beklemeye alma (#116, #121),
+  adayları sektöre göre gruplama ve elle tarama bütçesi (#122–#123).
 
 ---
 

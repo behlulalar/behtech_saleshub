@@ -12,6 +12,7 @@ const APPROVE_EFFECT: Partial<Record<FindingType, string>> = {
   market_note: "Notlar Rakipler sekmesine bilgi kartı olarak geçer.",
   message_draft: "Müşteriye bağlı taslaklar kaydına not düşülür; pazarlama taslakları için size görev açılır. Hiçbiri gönderilmez.",
   segment_suggestion: "Hedefler müşteri avcısının listesine eklenir.",
+  close_lead: "Müşteriler “Demodan sonra dönmedi” nedeniyle Olumsuz olarak kapatılır.",
 };
 
 type Failure = { id: number; title: string; detail: string };

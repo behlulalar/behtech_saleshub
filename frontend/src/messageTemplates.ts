@@ -66,21 +66,22 @@ export function formatHitap(yetkili: string, isletmeAdi: string): string {
     return fallback || 'Merhaba';
   }
 
-  const withoutBey = raw.replace(/\s+bey$/i, '').trim();
-  const firstName = (withoutBey.split(/\s+/)[0] || withoutBey).trim();
+  const title = /\s+han[ıiIİ]m$/i.test(raw) ? 'hanım' : 'bey';
+  const withoutTitle = raw.replace(/\s+(bey|han[ıiIİ]m)$/i, '').trim();
+  const firstName = (withoutTitle.split(/\s+/)[0] || withoutTitle).trim();
   if (!firstName) return 'Merhaba';
 
   const normalized =
     firstName.charAt(0).toLocaleUpperCase('tr-TR') +
     firstName.slice(1).toLocaleLowerCase('tr-TR');
-  return `${normalized} bey`;
+  return `${normalized} ${title}`;
 }
 
-/** Kurucu şehir dışı mesajları: "İsmail Bey" */
+/** Kurucu şehir dışı mesajları: "İsmail Bey", "Ayşe Hanım" */
 export function formatHitapBey(yetkili: string, isletmeAdi: string): string {
   const hitap = formatHitap(yetkili, isletmeAdi);
   if (hitap === 'Merhaba') return '';
-  return hitap.replace(/\sbey$/i, ' Bey');
+  return hitap.replace(/\sbey$/, ' Bey').replace(/\shanım$/, ' Hanım');
 }
 
 export function formatOwnerOutsideSalamlama(yetkili: string, isletmeAdi: string): string {
