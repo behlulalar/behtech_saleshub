@@ -14,8 +14,9 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     create_engine,
+    event,
 )
-from sqlalchemy.orm import declarative_base, sessionmaker
+from sqlalchemy.orm import Session, declarative_base, relationship, sessionmaker
 
 from config import settings
 
@@ -66,6 +67,13 @@ class User(Base):
     email_verified = Column(Boolean, default=False, nullable=False)
     token_version = Column(Integer, default=0, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+def member_name(user: User | None) -> str:
+    """Ekipte görünen ad: mesaj adı, yoksa kullanıcı adı."""
+    if user is None:
+        return ""
+    return (user.display_name or "").strip() or user.username
 
 
 class EmailVerificationToken(Base):
@@ -206,6 +214,10 @@ class Lead(Base):
     teklif_fiyat = Column(Numeric(12, 2), nullable=True)
     teklif_tarihi = Column(String(20), default="")
 
+    # Müşteriden sorumlu çalışan; boşsa müşteri şirket sahibindedir.
+    assigned_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    assigned_at = Column(DateTime, nullable=True)
+
     intelligence_score = Column(Integer, nullable=True)
     intelligence_updated_at = Column(DateTime, nullable=True)
 
@@ -218,6 +230,8 @@ class Lead(Base):
 
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    assignee = relationship("User", foreign_keys=[assigned_user_id])
 
 
 class OutreachSettings(Base):
@@ -294,6 +308,25 @@ class LeadActivity(Base):
     message_variant = Column(String(120), nullable=True)
     message_body = Column(Text, nullable=True)
     channel = Column(String(30), nullable=True)
+    # Kaydı giren kişi; otomatik kayıtlarda (mesaj hattı, ajanlar) boş kalır.
+    actor_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+
+    actor = relationship("User", foreign_keys=[actor_user_id])
+
+    @property
+    def actor_name(self) -> str:
+        return member_name(self.actor)
+
+
+@event.listens_for(Session, "before_flush")
+def _stamp_activity_actor(session, _flush_context, _instances) -> None:
+    """Oturumdaki kullanıcı (auth.verify_token yazar) yeni aktivite kayıtlarına işlenir."""
+    actor_id = session.info.get("actor_user_id")
+    if actor_id is None:
+        return
+    for obj in session.new:
+        if isinstance(obj, LeadActivity) and obj.actor_user_id is None:
+            obj.actor_user_id = actor_id
 
 
 class LeadAttachment(Base):

@@ -82,6 +82,7 @@ def verify_token(
                 detail="E-posta adresiniz doğrulanmamış. Gelen kutunuzu kontrol edin.",
             )
 
+        db.info["actor_user_id"] = user.id  # yeni aktivite kayıtlarına yapan kişi olarak işlenir
         return user
     except JWTError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Oturum süresi doldu")

@@ -28,6 +28,8 @@ CONTACT_ACTIVITY_TYPES = frozenset(
     {
         "mesaj_gonderildi",
         "telefon_gorusmesi",
+        "arama_cevapsiz",
+        "ziyaret",
         "demo_gonderildi",
     }
 )
