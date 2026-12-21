@@ -3,7 +3,8 @@
 Yalnızca CRM okur. Takip zamanı gelmiş lead'leri kodla seçer, gerekçeyi kodla yazar, mesaj taslağını modele
 yazdırır ve taslağı kodla denetler; denetimden geçmeyen ya da model yoksa sabit şablon kullanılır.
 Lead başına tek kart (`followup_task`): onaylanınca görev açılır ve taslak "gönderilmedi" notuyla geçmişe yazılır.
-Hiçbir şey göndermez, lead durumunu değiştirmez.
+Demo hatırlatmasından sonra da susan müşteri için `close_lead` önerir; onaylanınca lead "Olumsuz" olur.
+Hiçbir şey göndermez, onaysız lead durumunu değiştirmez.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from agents import llm as agent_llm
 from agents.orchestrator import AgentContext, BudgetExhausted, register
-from agents.store import EvidenceIn
+from agents.store import EvidenceIn, load_json
 from app_timezone import local_today
 from category_pause import paused_category_ids
 from config import settings
@@ -29,7 +30,9 @@ DEFAULT_DAILY_MAX = 10
 MAX_DAILY_MAX = 20
 REPEAT_DAYS = 7
 DRAFT_TITLE = "Mesaj taslağı (gönderilmedi)"  # inbox._apply_message_draft ile aynı başlık
-NON_CONTACT_TYPES = ("kayit_olusturuldu", "durum_degisti")
+CLOSE_AFTER_DAYS = 4  # demo hatırlatmasından sonra bu kadar gün ses yoksa kapatma önerilir
+NON_CONTACT_TYPES = ("kayit_olusturuldu", "durum_degisti", "otomatik_yanit")
+CUSTOMER_TYPES = ("cevap_geldi", "telefon_gorusmesi", "gorusme_yapildi")  # müşterinin karşılık verdiği temaslar
 MAX_DRAFT_CHARS = 600
 
 S_OFFER = "Teklif Verildi"
@@ -48,6 +51,7 @@ RULES: dict[str, tuple[int, str, str]] = {
     "scheduled": (3, "orta", "planlı takip"),
     "overdue_task": (4, "orta", "gecikmiş görev takibi"),
     "quiet": (5, "dusuk", "uzun sessizlik takibi"),
+    "close_demo": (6, "dusuk", "demodan sonra dönmedi, kapatılsın mı?"),
 }
 PRIORITY_RANK = {"yuksek": 0, "orta": 1, "dusuk": 2}
 
@@ -60,6 +64,7 @@ ACTIVITY_LABELS = {
     "gorusme_yapildi": "görüşme yapıldı",
     "telefon_gorusmesi": "telefon görüşmesi",
     "gorusme_planlandi": "görüşme planlandı",
+    "cevap_geldi": "müşteri yazdı",
     "diger": "not",
 }
 DATE_FIELD_LABELS = {
@@ -178,11 +183,43 @@ def _catalog_offer(db: Session, lead: Lead) -> Optional[dict]:
     return offer
 
 
-def _rule_for(lead: Lead, last: date, idle: int, today: date, overdue: Optional[Task]) -> Optional[tuple[str, str]]:
+def _demo_reminders(db: Session, org_id: int) -> dict[int, date]:
+    """lead → onaylanmış son demo hatırlatmasının günü."""
+    out: dict[int, date] = {}
+    rows = db.query(AgentFinding).filter(
+        AgentFinding.organization_id == org_id, AgentFinding.agent_key == AGENT_KEY,
+        AgentFinding.type == "followup_task", AgentFinding.status.in_(("approved", "edited")),
+        AgentFinding.lead_id.isnot(None), AgentFinding.decided_at.isnot(None),
+    )
+    for f in rows:
+        if load_json(f.payload_json, {}).get("rule") == "demo":
+            out[f.lead_id] = max(out.get(f.lead_id, date.min), f.decided_at.date())
+    return out
+
+
+def _last_customer_contacts(db: Session, org_id: int) -> dict[int, date]:
+    rows = (
+        db.query(LeadActivity.lead_id, func.max(func.coalesce(LeadActivity.activity_date, LeadActivity.created_at)))
+        .join(Lead, Lead.id == LeadActivity.lead_id)
+        .filter(Lead.user_id == org_id, LeadActivity.activity_type.in_(CUSTOMER_TYPES))
+        .group_by(LeadActivity.lead_id)
+        .all()
+    )
+    return {lead_id: when.date() for lead_id, when in rows if when is not None}
+
+
+def _rule_for(lead: Lead, last: date, idle: int, today: date, overdue: Optional[Task],
+              reminded: Optional[date] = None) -> Optional[tuple[str, str]]:
+    """`reminded`: demo hatırlatması onaylandı ve müşteri o günden beri karşılık vermedi."""
     durum = lead.durum or ""
+    if durum == S_DEMO and reminded is not None and overdue is None:
+        quiet = (today - max(last, reminded)).days
+        if quiet >= CLOSE_AFTER_DAYS:
+            return "close_demo", f"Demo gönderildi, hatırlatma yapıldı, {quiet} gündür cevap yok"
+        return None
     if durum == S_OFFER and idle >= 5:
         return "offer", f"Teklif verildi, {idle} gündür temas yok"
-    if durum == S_DEMO and idle >= 3:
+    if durum == S_DEMO and reminded is None and idle >= 3:
         return "demo", f"Demo gönderildi, {idle} gündür temas yok"
     if durum == S_MEETING:
         meeting = parse_day(lead.gorusme_tarihi)
@@ -237,18 +274,25 @@ def select_candidates(db: Session, org_id: int, today: Optional[date] = None,
         .all()
     }
     activities = _last_activities(db, org_id)
+    reminders = _demo_reminders(db, org_id)
+    answered = _last_customer_contacts(db, org_id)
     cats = {c.id: c.label for c in db.query(CategoryModel).filter(CategoryModel.user_id == org_id).all()}
 
     out: list[Candidate] = []
     for lead in leads:
-        if lead.category in paused or lead.id in planned or lead.id in recent:
+        if lead.category in paused or lead.id in planned:
             continue
         last, last_label = last_contact(lead, activities.get(lead.id), today)
         idle = (today - last).days
-        hit = _rule_for(lead, last, idle, today, overdue.get(lead.id))
+        reminded = reminders.get(lead.id)
+        if reminded is not None and answered.get(lead.id, date.min) >= reminded:
+            reminded = None
+        hit = _rule_for(lead, last, idle, today, overdue.get(lead.id), reminded)
         if hit is None:
             continue
         rule, reason = hit
+        if lead.id in recent and rule != "close_demo":  # kapatma önerisi hatırlatmanın devamıdır
+            continue
         evidence = [f"Durum: {lead.durum}", f"Son temas: {last.isoformat()} ({last_label})"]
         if (lead.teklif or "").strip():
             evidence.append(f"Teklif: {lead.teklif.strip()}")
@@ -470,8 +514,20 @@ def run(ctx: AgentContext) -> None:
     use_model = _ai_ready()
     if not use_model:
         ctx.log("Müşteri verisine uygun model yok (Groq anahtarı tanımlı değil); taslaklar sabit şablondan")
-    counts = {"model": 0, "template": 0}
+    counts = {"model": 0, "template": 0, "close": 0}
     for c in candidates:
+        if c.rule == "close_demo":
+            ctx.add_finding(
+                finding_type="close_lead",
+                title=_title(c),
+                summary=c.reason,
+                dedupe_key=c.dedupe_key,
+                evidence=[EvidenceIn(source_kind="crm", quote=q, trusted=True) for q in c.evidence],
+                payload={"lead_id": c.lead.id, "from_status": S_DEMO, "reason": "demo_sessiz", "rule": c.rule},
+                lead_id=c.lead.id,
+            )
+            counts["close"] += 1
+            continue
         draft, note, model_label = None, "", ""
         if use_model:
             try:
@@ -518,4 +574,5 @@ def run(ctx: AgentContext) -> None:
             payload=payload,
             lead_id=c.lead.id,
         )
-    ctx.log(f"{len(candidates)} takip önerisi: {counts['model']} model taslağı, {counts['template']} şablon")
+    ctx.log(f"{len(candidates)} takip önerisi: {counts['model']} model taslağı, {counts['template']} şablon, "
+            f"{counts['close']} kapatma önerisi")

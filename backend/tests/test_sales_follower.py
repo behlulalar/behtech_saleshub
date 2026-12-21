@@ -141,7 +141,7 @@ def _cand(db, **kw):
 
 def test_templates_pass_their_own_check(db):
     c = _cand(db)
-    for rule in sf.RULES:
+    for rule in sf.TEMPLATES:
         c.rule = rule
         assert sf.check_draft(sf.template_draft(c), c) is None, rule
 
@@ -323,3 +323,41 @@ def test_gender_guess_rejected(db):
     c = _cand(db)
     text = "Merhaba Ahmet,\nAhmet Bey, kısa bir tanıtım yapmak isteriz. İyi çalışmalar dileriz. BehTech"
     assert "cinsiyet" in sf.check_draft(text, c)
+
+
+# --- Demodan sonra susanlar --------------------------------------------------------------------------
+
+
+def _reminded(db, row, days_ago):
+    db.add(AgentFinding(organization_id=ORG, agent_key="sales_follower", type="followup_task", status="approved", title="t",
+                        payload_json=json.dumps({"rule": "demo"}), dedupe_key=f"d{row.id}", lead_id=row.id,
+                        decided_at=datetime.combine(TODAY - timedelta(days=days_ago), datetime.min.time()),
+                        created_at=datetime.combine(TODAY - timedelta(days=days_ago), datetime.min.time())))
+    db.commit()
+
+
+def test_silent_after_demo_reminder_suggests_closing_and_approval_closes(db):
+    row = lead(db, "Suskun", "Demo Gönderildi", activity_days=8, activity="demo_gonderildi")
+    fresh = lead(db, "Yeni hatırlatılan", "Demo Gönderildi", activity_days=8, activity="demo_gonderildi")
+    _reminded(db, row, 4)
+    _reminded(db, fresh, 3)
+    cands = sf.select_candidates(db, ORG, TODAY, now=datetime.combine(TODAY, datetime.min.time()))
+    assert [(c.lead.isletme_adi, c.rule) for c in cands] == [("Suskun", "close_demo")]
+
+    set_mode(db, ORG, "sales_follower", "shadow")
+    run_agent(db, ORG, "sales_follower")
+    f = db.query(AgentFinding).filter_by(type="close_lead").one()
+    assert f.lead_id == row.id
+    approve(db, db.get(User, ORG), ORG, f.id)
+    assert (row.durum, row.olumsuz_sebep) == ("Olumsuz", "demo_sessiz")
+
+
+def test_no_closing_when_customer_answered_or_reminder_task_is_open(db):
+    answered = lead(db, "Cevaplayan", "Demo Gönderildi", activity_days=1, activity="cevap_geldi")
+    undone = lead(db, "Hatırlatılmayan", "Demo Gönderildi", activity_days=9, activity="demo_gonderildi")
+    _reminded(db, answered, 6)
+    _reminded(db, undone, 6)
+    db.add(Task(organization_id=ORG, created_by_user_id=ORG, assignee_user_id=ORG, lead_id=undone.id, title="hatırlat",
+                due_date=TODAY - timedelta(days=6)))
+    db.commit()
+    assert all(c.rule != "close_demo" for c in sf.select_candidates(db, ORG, TODAY))

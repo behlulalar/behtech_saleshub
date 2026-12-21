@@ -8,6 +8,7 @@ export const OLUMSUZ_SEBEPLER = [
   { key: 'yanlis_kisi', tr: 'Yanlış kişi / numara', en: 'Wrong person / number' },
   { key: 'zamani_degil', tr: 'Şimdilik zamanı değil', en: 'Not the right time' },
   { key: 'cevap_yok', tr: 'Cevap vermedi, kapatıldı', en: 'No reply, closed' },
+  { key: 'demo_sessiz', tr: 'Demodan sonra dönmedi', en: 'Went silent after demo' },
   { key: 'diger', tr: 'Diğer', en: 'Other' },
 ] as const;
 

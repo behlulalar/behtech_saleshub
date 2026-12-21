@@ -13,6 +13,7 @@ VALID_OLUMSUZ_SEBEPLER: frozenset[str] = frozenset(
         "yanlis_kisi",  # yanlış kişi veya numara / karar verici değil
         "zamani_degil",  # şimdilik zamanı değil
         "cevap_yok",  # cevap vermedi, kapatıldı
+        "demo_sessiz",  # demo istedi/aldı, sonra dönmedi
         "diger",
     }
 )
@@ -25,6 +26,7 @@ OLUMSUZ_SEBEP_TR: dict[str, str] = {
     "yanlis_kisi": "Yanlış kişi / numara",
     "zamani_degil": "Şimdilik zamanı değil",
     "cevap_yok": "Cevap vermedi, kapatıldı",
+    "demo_sessiz": "Demodan sonra dönmedi",
     "diger": "Diğer",
 }
 
