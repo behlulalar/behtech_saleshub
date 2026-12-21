@@ -103,11 +103,14 @@ def _build_automation_notifications(
     return notifications[:15]
 
 
-def build_dashboard(db: Session, user_id: int) -> dict:
+def build_dashboard(db: Session, user_id: int, assigned_to: int | None = None) -> dict:
     today = local_today()
     week_start = today - timedelta(days=today.weekday())
 
-    leads = db.query(Lead).filter(Lead.user_id == user_id).all()
+    query = db.query(Lead).filter(Lead.user_id == user_id)
+    if assigned_to is not None:
+        query = query.filter(Lead.assigned_user_id == assigned_to)
+    leads = query.all()
     cat_map = get_category_map(db, user_id)
 
     toplam = len(leads)

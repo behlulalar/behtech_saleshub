@@ -11,10 +11,9 @@ interface Props {
   onClose: () => void;
   onSuccess: () => void;
   /** Personel seçtiklerini doğrudan eklemez; yönetici onayına talep olarak gönderir. */
-  requestMode?: boolean;
 }
 
-export default function LeadDiscoveryModal({ categories, defaultCategoryId, onClose, onSuccess, requestMode = false }: Props) {
+export default function LeadDiscoveryModal({ categories, defaultCategoryId, onClose, onSuccess }: Props) {
   const { app } = useLocale();
   const t = app.leadDiscovery;
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
@@ -152,28 +151,17 @@ export default function LeadDiscoveryModal({ categories, defaultCategoryId, onCl
           low_digital_presence: item.low_digital_presence,
         })),
       };
-      if (requestMode) {
-        const response = await api.requestDiscoveredLeads(payload);
-        setNotice(
-          t.requestSuccess
-            .replace('{created}', String(response.created))
-            .replace('{skipped}', String(response.skipped)),
-        );
-      } else {
-        const response = await api.importDiscoveredLeads(payload);
-        setNotice(
-          t.importSuccess
-            .replace('{created}', String(response.created))
-            .replace('{updated}', String(response.updated)),
-        );
-      }
+      const response = await api.importDiscoveredLeads(payload);
+      setNotice(
+        t.importSuccess
+          .replace('{created}', String(response.created))
+          .replace('{updated}', String(response.updated)),
+      );
       onSuccess();
       setResults((prev) =>
         prev.map((item) =>
           selectedIds.has(item.google_place_id)
-            ? requestMode
-              ? { ...item, already_requested: true }
-              : { ...item, already_in_crm: true }
+            ? { ...item, already_in_crm: true }
             : item,
         ),
       );
@@ -201,7 +189,7 @@ export default function LeadDiscoveryModal({ categories, defaultCategoryId, onCl
                 <Compass size={18} className="text-brand-500" />
                 {t.title}
               </h2>
-              <p className="mt-1 text-sm text-surface-800/60">{requestMode ? t.subtitleEmployee : t.subtitle}</p>
+              <p className="mt-1 text-sm text-surface-800/60">{t.subtitle}</p>
               {usage ? (
                 <p className="mt-2 inline-flex rounded bg-surface-100 px-2.5 py-1 text-xs font-medium text-surface-800/70">
                   {usageLabel}
@@ -358,11 +346,7 @@ export default function LeadDiscoveryModal({ categories, defaultCategoryId, onCl
               disabled={importing || scanning || selectedIds.size === 0}
               className="btn-primary"
             >
-              {requestMode
-                ? importing
-                  ? t.requesting
-                  : t.requestSelected.replace('{count}', String(selectedIds.size))
-                : importing
+              {importing
                   ? t.importing
                   : t.importSelected.replace('{count}', String(selectedIds.size))}
             </button>

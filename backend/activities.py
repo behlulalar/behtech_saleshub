@@ -11,6 +11,8 @@ ACTIVITY_TYPES: dict[str, str] = {
     "demo_gonderildi": "Demo gönderildi",
     "teklif_verildi": "Teklif verildi",
     "telefon_gorusmesi": "Telefon görüşmesi yapıldı",
+    "arama_cevapsiz": "Arandı, ulaşılamadı",
+    "ziyaret": "Ziyaret edildi",
     "gorusme_planlandi": "Görüşme planlandı",
     "gorusme_yapildi": "Görüşme yapıldı",
     "takip_yapildi": "Takip yapıldı",
@@ -350,8 +352,14 @@ def ensure_lead_activities(db: Session, lead: Lead) -> bool:
     if exists:
         return False
 
-    record_activities(db, lead.user_id, lead.id, build_initial_activities(lead))
-    db.commit()
+    # Eski veriden türetilen geçmiş, sayfayı açan kişinin işi değildir.
+    actor_id = db.info.pop("actor_user_id", None)
+    try:
+        record_activities(db, lead.user_id, lead.id, build_initial_activities(lead))
+        db.commit()
+    finally:
+        if actor_id is not None:
+            db.info["actor_user_id"] = actor_id
     return True
 
 

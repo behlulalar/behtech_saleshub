@@ -60,6 +60,25 @@ def _migrate_lead_offer_columns(db: Session) -> None:
     db.commit()
 
 
+def _migrate_team_columns(db: Session) -> None:
+    """Çalışan ataması ve kaydı giren kişi. Lead/LeadActivity sorgulanmadan önce eklenmeli."""
+    inspector = inspect(db.bind)
+    tables = inspector.get_table_names()
+    for table, columns in (
+        ("leads", (("assigned_user_id", "INTEGER REFERENCES users(id) ON DELETE SET NULL"), ("assigned_at", "TIMESTAMP"))),
+        ("lead_activities", (("actor_user_id", "INTEGER REFERENCES users(id) ON DELETE SET NULL"),)),
+    ):
+        if table not in tables:
+            continue
+        existing = {c["name"] for c in inspector.get_columns(table)}
+        for name, ddl in columns:
+            if name not in existing:
+                db.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+        indexed = columns[0][0]
+        db.execute(text(f"CREATE INDEX IF NOT EXISTS ix_{table}_{indexed} ON {table} ({indexed})"))
+    db.commit()
+
+
 def run_migrations(db: Session) -> None:
     inspector = inspect(db.bind)
     tables = inspector.get_table_names()
@@ -68,6 +87,7 @@ def run_migrations(db: Session) -> None:
         return
 
     _migrate_lead_offer_columns(db)
+    _migrate_team_columns(db)
 
     cols = {c["name"] for c in inspector.get_columns("users")}
     if "role" not in cols:

@@ -138,9 +138,12 @@ def test_archive_hides_and_blocks_offer(as_user):
     assert client.post(f"/api/products/{p['id']}/unarchive").json()["archived"] is False
 
 
-def test_catalog_is_owner_only_and_org_scoped(as_user):
+def test_catalog_is_edited_by_owner_only_and_org_scoped(as_user):
     p = _create(as_user(1))
-    assert as_user(2).get("/api/products").status_code == 403
+    emp = as_user(2)
+    assert [x["id"] for x in emp.get("/api/products").json()] == [p["id"]]
+    assert emp.put(f"/api/products/{p['id']}", json=PRODUCT).status_code == 403
+    assert emp.post("/api/products", json=PRODUCT).status_code == 403
     other = as_user(9)
     assert other.get("/api/products").json() == []
     assert other.put(f"/api/products/{p['id']}", json=PRODUCT).status_code == 404
@@ -183,13 +186,15 @@ def test_offer_snapshot_survives_catalog_change(as_user):
     assert lead["offer"]["product_name"] == "Randevu Sistemi"
 
 
-def test_offer_hidden_from_employee_and_clearable(as_user):
+def test_employee_offers_only_on_assigned_lead_and_clearable(as_user, db):
     owner = as_user(1)
     p = _create(owner)
-    owner.put("/api/leads/10/offer", json={"product_id": p["id"], "months": 1})
-    emp_view = as_user(2).get("/api/leads/10").json()
-    assert emp_view["offer"] is None and emp_view["teklif"] == ""
-    assert as_user(2).put("/api/leads/10/offer", json={"product_id": p["id"], "months": 1}).status_code == 403
+    offer = {"product_id": p["id"], "months": 1}
+    assert as_user(2).put("/api/leads/10/offer", json=offer).status_code == 404
+    db.get(Lead, 10).assigned_user_id = 2
+    db.commit()
+    assert as_user(2).put("/api/leads/10/offer", json=offer).status_code == 200
+    assert as_user(2).get("/api/leads/10").json()["offer"]["product_id"] == p["id"]
     owner = as_user(1)
     assert owner.delete("/api/leads/10/offer").status_code == 204
     assert owner.get("/api/leads/10").json()["offer"] is None

@@ -102,7 +102,10 @@ def eligible_leads(db: Session, org_id: int, cfg: dict[str, Any], limit: int) ->
     }
     leads = (
         db.query(Lead)
-        .filter(Lead.user_id == org_id, Lead.category.in_(categories), Lead.durum == "Yeni")
+        .filter(
+            Lead.user_id == org_id, Lead.category.in_(categories), Lead.durum == "Yeni",
+            Lead.assigned_user_id.is_(None),  # çalışana verilen müşteriye hat kendiliğinden yazmaz
+        )
         .order_by(Lead.created_at.asc(), Lead.id.asc())
         .all()
     )

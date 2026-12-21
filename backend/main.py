@@ -27,13 +27,15 @@ from activities import (
 from analytics import build_analytics, build_daily_contact_analytics, parse_analytics_anchor
 from auth import authenticate_user, bump_token_version, create_access_token, require_verified_user, verify_token
 from config import settings
-from database import CategoryModel, EmailVerificationToken, Lead, LeadActivity, LeadAttachment, LeadRequest, LeadTag, PasswordResetToken, TagModel, User, get_db, init_db
+from database import CategoryModel, EmailVerificationToken, Lead, LeadActivity, LeadAttachment, LeadRequest, LeadTag, PasswordResetToken, TagModel, User, get_db, init_db, member_name
 from ai.router import router as ai_router
 from agent.router import router as agent_router
 from agent.enrich_router import router as agent_enrich_router
 from intelligence.router import router as intelligence_router
 from message_templates import router as message_templates_router
 from tasks import router as tasks_router
+from team import maps_url
+from team import router as team_router
 from boards import router as boards_router
 from agents.router import router as agents_router
 from outreach.router import router as outreach_router
@@ -43,7 +45,7 @@ from intelligence.business_events import LEAD_CREATED, OFFER_SENT, TASK_COMPLETE
 from logging_config import log_event, setup_logging
 from app_timezone import local_today
 from email_service import generate_reset_token, hash_token, send_password_reset_email, send_verification_email
-from lead_automation import apply_lead_automation
+from lead_automation import VALID_STATUSES, apply_lead_automation
 from lost_reasons import normalize_olumsuz_sebep, olumsuz_sebep_label
 from lead_import import (
     build_import_template_xlsx,
@@ -56,8 +58,10 @@ from lead_discovery import (
     DiscoveryError,
     QuotaExceededError,
     discover_leads,
+    existing_lead_index,
     get_usage_summary,
     import_discovered_leads,
+    normalize_phone,
     request_discovered_leads,
 )
 from lead_attachments import (
@@ -98,10 +102,13 @@ from revenue import build_revenue
 from roles import (
     ROLE_EMPLOYEE,
     ROLE_OWNER,
+    find_lead_or_404,
     get_employee_or_404,
     get_org_id,
+    is_employee,
     require_company_account,
     require_owner,
+    scope_leads,
     user_response,
 )
 from schemas import (
@@ -199,6 +206,7 @@ app.include_router(agent_router, prefix="/api/agent", tags=["agent"])
 app.include_router(agent_enrich_router, prefix="/api/agent", tags=["agent"])
 app.include_router(intelligence_router, prefix="/api/intelligence", tags=["intelligence"])
 app.include_router(message_templates_router, prefix="/api/message-templates", tags=["message-templates"])
+app.include_router(team_router, prefix="/api/team", tags=["team"])
 app.include_router(tasks_router, prefix="/api/tasks", tags=["tasks"])
 app.include_router(boards_router, prefix="/api/boards", tags=["boards"])
 app.include_router(agents_router, prefix="/api/agents", tags=["agents"])
@@ -218,10 +226,8 @@ VALID_TAG_COLORS = {
 
 VALID_PRIORITIES = {"dusuk", "orta", "yuksek"}
 
-VALID_STATUSES = {
-    "Yeni", "İletişime Geçildi", "Takip Bekliyor", "Demo Gönderildi", "Görüşme Planlandı",
-    "Teklif Verildi", "Müşteri", "Olumsuz", "Cevap Yok",
-}
+# Kategori kimliği yerine geçer; slugify alt çizgiyle başlayan kimlik üretmez, çakışmaz.
+ALL_CATEGORIES = "_all"
 
 PRIORITY_ORDER = case(
     (Lead.oncelik == "yuksek", 1),
@@ -338,17 +344,10 @@ def get_category_or_404(db: Session, user_id: int, category_id: str) -> Category
     return category
 
 
-def category_response(db: Session, user_id: int, category: CategoryModel) -> CategoryResponse:
-    lead_count = (
-        db.query(Lead)
-        .filter(Lead.user_id == user_id, Lead.category == category.id)
-        .count()
-    )
-    uncontacted_count = (
-        db.query(Lead)
-        .filter(Lead.user_id == user_id, Lead.category == category.id, Lead.durum == "Yeni")
-        .count()
-    )
+def category_response(db: Session, user: User, category: CategoryModel) -> CategoryResponse:
+    leads = scope_leads(db.query(Lead), user).filter(Lead.category == category.id)
+    lead_count = leads.count()
+    uncontacted_count = leads.filter(Lead.durum == "Yeni").count()
     return CategoryResponse(
         id=category.id,
         label=category.label,
@@ -380,9 +379,8 @@ def _offer_dict(db: Session, lead: Lead) -> dict | None:
     return offer.model_dump() if offer else None
 
 
-def lead_response(db: Session, user_id: int, lead: Lead, viewer: User | None = None) -> LeadResponse:
+def lead_response(db: Session, user_id: int, lead: Lead) -> LeadResponse:
     tags = get_lead_tags(db, user_id, lead.id)
-    hide_sensitive = viewer is not None and viewer.role == ROLE_EMPLOYEE
     return LeadResponse(
         id=lead.id,
         category=lead.category,
@@ -403,13 +401,16 @@ def lead_response(db: Session, user_id: int, lead: Lead, viewer: User | None = N
         demo_tarihi=_lead_str(lead.demo_tarihi),
         gorusme_tarihi=_lead_str(lead.gorusme_tarihi),
         gorusme_saati=_lead_str(lead.gorusme_saati),
-        teklif="" if hide_sensitive else _lead_str(lead.teklif),
+        teklif=_lead_str(lead.teklif),
         sonuc=_lead_str(lead.sonuc),
-        satis_tutari=0 if hide_sensitive else float(lead.satis_tutari or 0),
-        satis_tarihi="" if hide_sensitive else _lead_str(lead.satis_tarihi),
+        satis_tutari=float(lead.satis_tutari or 0),
+        satis_tarihi=_lead_str(lead.satis_tarihi),
         notlar=_lead_str(lead.notlar),
         olumsuz_sebep=_lead_str(lead.olumsuz_sebep),
-        offer=None if hide_sensitive else _offer_dict(db, lead),
+        offer=_offer_dict(db, lead),
+        assigned_user_id=lead.assigned_user_id,
+        assignee_name=member_name(lead.assignee),
+        maps_url=maps_url(lead),
         tags=tags,
         created_at=lead.created_at,
         updated_at=lead.updated_at,
@@ -915,7 +916,7 @@ def list_categories(db: Session = Depends(get_db), user: User = Depends(verify_t
         .order_by(CategoryModel.label)
         .all()
     )
-    return [category_response(db, org_id, cat) for cat in categories]
+    return [category_response(db, user, cat) for cat in categories]
 
 
 @app.post("/api/categories", response_model=CategoryResponse, status_code=201)
@@ -942,7 +943,7 @@ def create_category(
     db.add(category)
     db.commit()
     db.refresh(category)
-    return category_response(db, user.id, category)
+    return category_response(db, user, category)
 
 
 @app.put("/api/categories/{category_id}", response_model=CategoryResponse)
@@ -993,7 +994,7 @@ def update_category(
 
     db.commit()
     db.refresh(category)
-    return category_response(db, user.id, category)
+    return category_response(db, user, category)
 
 
 @app.delete("/api/categories/{category_id}")
@@ -1138,21 +1139,28 @@ def delete_tag(
 
 @app.get("/api/leads", response_model=PaginatedLeadResponse)
 def list_leads(
-    category: str = Query(...),
+    category: str = Query(..., description=f"Kategori kimliği ya da bütün kategoriler için {ALL_CATEGORIES}"),
     search: Optional[str] = None,
     durum: Optional[str] = None,
     tag: Optional[str] = None,
     oncelik: Optional[str] = None,
     sehir: Optional[str] = None,
+    assignee: Optional[str] = Query(default=None, pattern=r"^(none|\d+)$"),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=settings.leads_page_size, ge=1, le=settings.leads_page_size_max),
     db: Session = Depends(get_db),
     user: User = Depends(verify_token),
 ):
     org_id = get_org_id(user)
-    get_category_or_404(db, org_id, category)
+    query = scope_leads(db.query(Lead), user)
+    if category != ALL_CATEGORIES:
+        get_category_or_404(db, org_id, category)
+        query = query.filter(Lead.category == category)
 
-    query = db.query(Lead).filter(Lead.user_id == org_id, Lead.category == category)
+    if assignee == "none":
+        query = query.filter(Lead.assigned_user_id.is_(None))
+    elif assignee:
+        query = query.filter(Lead.assigned_user_id == int(assignee))
 
     if durum:
         query = query.filter(Lead.durum == durum)
@@ -1179,6 +1187,7 @@ def list_leads(
             | (Lead.yetkili.ilike(term))
             | (Lead.sehir.ilike(term))
             | (Lead.notlar.ilike(term))
+            | (Lead.whatsapp.ilike(term))
         )
 
     total = query.with_entities(Lead.id).distinct().count()
@@ -1194,12 +1203,17 @@ def list_leads(
     )
 
     return PaginatedLeadResponse(
-        items=[lead_response(db, org_id, lead, viewer=user) for lead in leads],
+        items=[lead_response(db, org_id, lead) for lead in leads],
         total=total,
         page=page,
         page_size=page_size,
         total_pages=total_pages,
     )
+
+
+def find_same_phone(db: Session, org_id: int, phone: str) -> bool:
+    normalized = normalize_phone(phone or "")
+    return bool(normalized) and normalized in existing_lead_index(db, org_id)[1]
 
 
 def get_lead_or_404(db: Session, user_id: int, lead_id: int) -> Lead:
@@ -1212,40 +1226,46 @@ def get_lead_or_404(db: Session, user_id: int, lead_id: int) -> Lead:
 @app.get("/api/leads/{lead_id}", response_model=LeadResponse)
 def get_lead(lead_id: int, db: Session = Depends(get_db), user: User = Depends(verify_token)):
     org_id = get_org_id(user)
-    lead = get_lead_or_404(db, org_id, lead_id)
-    return lead_response(db, org_id, lead, viewer=user)
+    lead = find_lead_or_404(db, user, lead_id)
+    return lead_response(db, org_id, lead)
 
 
 @app.post("/api/leads", response_model=LeadResponse, status_code=201)
 def create_lead(
-    data: LeadCreate, db: Session = Depends(get_db), user: User = Depends(require_owner)
+    data: LeadCreate, db: Session = Depends(get_db), user: User = Depends(verify_token)
 ):
-    get_category_or_404(db, user.id, data.category)
+    org_id = get_org_id(user)
+    get_category_or_404(db, org_id, data.category)
 
     if data.oncelik not in VALID_PRIORITIES:
         raise HTTPException(status_code=400, detail="Geçersiz öncelik")
 
     try:
-        validate_tag_ids(db, user.id, data.tag_ids)
+        validate_tag_ids(db, org_id, data.tag_ids)
     except ValueError:
         raise HTTPException(status_code=400, detail="Geçersiz etiket seçimi")
 
     lead_fields = apply_lead_automation(data.model_dump(exclude={"tag_ids"}))
-    lead = Lead(user_id=user.id, **lead_fields)
+    lead = Lead(user_id=org_id, **lead_fields)
+    if is_employee(user):
+        if find_same_phone(db, org_id, lead.whatsapp):
+            raise HTTPException(status_code=409, detail="Bu numara zaten müşteri listesinde kayıtlı")
+        lead.assigned_user_id = user.id
+        lead.assigned_at = datetime.utcnow()
     db.add(lead)
     db.flush()
-    sync_lead_tags(db, user.id, lead.id, data.tag_ids)
-    record_activities(db, user.id, lead.id, activities_for_new_lead(data.model_dump()))
+    sync_lead_tags(db, org_id, lead.id, data.tag_ids)
+    record_activities(db, org_id, lead.id, activities_for_new_lead(data.model_dump()))
     emit_business_event(
         db,
-        user.id,
+        org_id,
         LEAD_CREATED,
         lead_id=lead.id,
         payload={"durum": lead.durum, "category": lead.category},
     )
     db.commit()
     db.refresh(lead)
-    return lead_response(db, user.id, lead)
+    return lead_response(db, org_id, lead)
 
 
 @app.get("/api/leads/discover/usage", response_model=PlacesUsageResponse)
@@ -1363,26 +1383,29 @@ def request_discovered_leads_endpoint(
 def import_discovered_leads_endpoint(
     data: LeadDiscoveryImportRequest,
     db: Session = Depends(get_db),
-    user: User = Depends(require_owner),
+    user: User = Depends(verify_token),
 ):
     category = data.category.strip()
-    get_category_or_404(db, user.id, category)
+    org_id = get_org_id(user)
+    get_category_or_404(db, org_id, category)
 
     places = [item.model_dump() for item in data.places]
     try:
         result = import_discovered_leads(
             db,
-            user.id,
+            org_id,
             category=category,
             places=places,
             city=data.city,
+            assigned_to=user.id if is_employee(user) else None,
         )
     except DiscoveryError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     log_event(
         logger,
         "leads_discovery_imported",
-        user_id=user.id,
+        user_id=org_id,
+        actor_id=user.id,
         category=category,
         created=result["created"],
         updated=result["updated"],
@@ -1477,9 +1500,10 @@ def update_lead(
     lead_id: int,
     data: LeadUpdate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_owner),
+    user: User = Depends(verify_token),
 ):
-    lead = get_lead_or_404(db, user.id, lead_id)
+    org_id = get_org_id(user)
+    lead = find_lead_or_404(db, user, lead_id)
     if data.oncelik not in VALID_PRIORITIES:
         raise HTTPException(status_code=400, detail="Geçersiz öncelik")
 
@@ -1488,24 +1512,24 @@ def update_lead(
     update_data["olumsuz_sebep"] = normalize_olumsuz_sebep(
         update_data.get("durum"), update_data.get("olumsuz_sebep")
     )
-    sync_gorusme_activity_on_update(db, lead, update_data, user.id, lead_id)
+    sync_gorusme_activity_on_update(db, lead, update_data, org_id, lead_id)
     sync_mesaj_activity_on_update(db, lead, update_data, lead_id)
-    record_activities(db, user.id, lead_id, activities_for_lead_update(lead, update_data))
+    record_activities(db, org_id, lead_id, activities_for_lead_update(lead, update_data))
 
     for key, value in update_data.items():
         setattr(lead, key, value)
 
     try:
-        sync_lead_tags(db, user.id, lead_id, data.tag_ids)
+        sync_lead_tags(db, org_id, lead_id, data.tag_ids)
     except ValueError:
         raise HTTPException(status_code=400, detail="Geçersiz etiket seçimi")
 
     new_durum = update_data.get("durum", lead.durum)
-    emit_stage_change_if_needed(db, user.id, lead_id, old_durum, new_durum)
+    emit_stage_change_if_needed(db, org_id, lead_id, old_durum, new_durum)
 
     db.commit()
     db.refresh(lead)
-    return lead_response(db, user.id, lead)
+    return lead_response(db, org_id, lead)
 
 
 @app.post("/api/leads/bulk-update", response_model=LeadBulkUpdateResponse)
@@ -1586,10 +1610,11 @@ def add_lead_payment(
     lead_id: int,
     data: LeadPaymentCreate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_owner),
+    user: User = Depends(verify_token),
 ):
     """Tekliften bağımsız alınan tutarı kasaya ekler; gelir istatistiklerinde görünür."""
-    lead = get_lead_or_404(db, user.id, lead_id)
+    org_id = get_org_id(user)
+    lead = find_lead_or_404(db, user, lead_id)
     increment = round(float(data.amount), 2)
     paid_at = (data.paid_at or "").strip()
     if paid_at:
@@ -1615,7 +1640,7 @@ def add_lead_payment(
         paid_dt = datetime.utcnow()
     log_activity(
         db,
-        user_id=user.id,
+        user_id=org_id,
         lead_id=lead_id,
         activity_type="satis_kaydedildi",
         title="Ödeme kaydedildi",
@@ -1624,7 +1649,7 @@ def add_lead_payment(
     )
     db.commit()
     db.refresh(lead)
-    return lead_response(db, user.id, lead)
+    return lead_response(db, org_id, lead)
 
 
 @app.delete("/api/leads/{lead_id}")
@@ -1641,7 +1666,7 @@ def list_activities(
     lead_id: int, db: Session = Depends(get_db), user: User = Depends(verify_token)
 ):
     org_id = get_org_id(user)
-    lead = get_lead_or_404(db, org_id, lead_id)
+    lead = find_lead_or_404(db, user, lead_id)
     ensure_lead_activities(db, lead)
     sync_lead_mesaj_activity_date(db, lead)
     activities = (
@@ -1651,14 +1676,6 @@ def list_activities(
         .all()
     )
 
-    if user.role == ROLE_EMPLOYEE:
-        sanitized = []
-        for activity in activities:
-            if activity.activity_type in {"teklif_verildi", "satis_kaydedildi"}:
-                activity.description = ""
-            sanitized.append(activity)
-        return sanitized
-
     return activities
 
 
@@ -1667,9 +1684,10 @@ def create_activity(
     lead_id: int,
     data: ActivityCreate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_owner),
+    user: User = Depends(verify_token),
 ):
-    get_lead_or_404(db, user.id, lead_id)
+    org_id = get_org_id(user)
+    find_lead_or_404(db, user, lead_id)
 
     if data.activity_type not in ACTIVITY_TYPES:
         raise HTTPException(status_code=400, detail="Geçersiz aktivite türü")
@@ -1682,7 +1700,7 @@ def create_activity(
         recent = (
             db.query(LeadActivity)
             .filter(
-                LeadActivity.user_id == user.id,
+                LeadActivity.user_id == org_id,
                 LeadActivity.lead_id == lead_id,
                 LeadActivity.activity_type == "mesaj_gonderildi",
                 LeadActivity.message_body == message_body,
@@ -1696,7 +1714,7 @@ def create_activity(
 
     activity = log_activity(
         db,
-        user_id=user.id,
+        user_id=org_id,
         lead_id=lead_id,
         activity_type=data.activity_type,
         title=title,
@@ -1709,7 +1727,7 @@ def create_activity(
     if data.activity_type == "teklif_verildi":
         emit_business_event(
             db,
-            user.id,
+            org_id,
             OFFER_SENT,
             lead_id=lead_id,
             payload={"activity_type": data.activity_type},
@@ -1717,7 +1735,7 @@ def create_activity(
     elif data.activity_type in {"gorusme_yapildi", "telefon_gorusmesi", "takip_yapildi"}:
         emit_business_event(
             db,
-            user.id,
+            org_id,
             TASK_COMPLETED,
             lead_id=lead_id,
             payload={"activity_type": data.activity_type},
@@ -1733,21 +1751,24 @@ def update_activity(
     activity_id: int,
     data: ActivityUpdate,
     db: Session = Depends(get_db),
-    user: User = Depends(require_owner),
+    user: User = Depends(verify_token),
 ):
-    get_lead_or_404(db, user.id, lead_id)
+    org_id = get_org_id(user)
+    find_lead_or_404(db, user, lead_id)
 
     activity = (
         db.query(LeadActivity)
         .filter(
             LeadActivity.id == activity_id,
             LeadActivity.lead_id == lead_id,
-            LeadActivity.user_id == user.id,
+            LeadActivity.user_id == org_id,
         )
         .first()
     )
     if not activity:
         raise HTTPException(status_code=404, detail="Aktivite bulunamadı")
+    if is_employee(user) and activity.actor_user_id != user.id:
+        raise HTTPException(status_code=403, detail="Yalnızca kendi kaydınızı düzenleyebilirsiniz")
 
     if data.activity_type is not None:
         if data.activity_type not in ACTIVITY_TYPES:
@@ -1915,10 +1936,11 @@ def list_activity_types(user: User = Depends(verify_token)):
 
 @app.get("/api/stats/{category}", response_model=StatsResponse)
 def get_stats(category: str, db: Session = Depends(get_db), user: User = Depends(verify_token)):
-    org_id = get_org_id(user)
-    get_category_or_404(db, org_id, category)
-
-    leads = db.query(Lead).filter(Lead.user_id == org_id, Lead.category == category).all()
+    query = scope_leads(db.query(Lead), user)
+    if category != ALL_CATEGORIES:
+        get_category_or_404(db, get_org_id(user), category)
+        query = query.filter(Lead.category == category)
+    leads = query.all()
     by_status: dict[str, int] = {}
     by_priority: dict[str, int] = {"dusuk": 0, "orta": 0, "yuksek": 0}
     demo_count = 0
@@ -2021,6 +2043,10 @@ def delete_employee(
     employee = get_employee_or_404(db, user.id, employee_id)
     if employee.id == user.id:
         raise HTTPException(status_code=400, detail="Kendi hesabınızı silemezsiniz")
+    # Müşteriler silinmez, sahibine döner.
+    db.query(Lead).filter(Lead.user_id == user.id, Lead.assigned_user_id == employee.id).update(
+        {"assigned_user_id": None, "assigned_at": None}
+    )
     db.delete(employee)
     db.commit()
     return {"message": "Personel silindi"}

@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from auth import verify_token
 from security import get_allowed_employee_domains
-from database import User
+from database import Lead, User
 
 ROLE_OWNER = "owner"
 ROLE_EMPLOYEE = "employee"
@@ -55,6 +55,7 @@ def user_response(user: User, owner: User | None = None) -> dict:
         company_email_domains = get_allowed_employee_domains(org_owner.email)
 
     return {
+        "id": user.id,
         "username": user.username,
         "email": user.email,
         "role": user.role or ROLE_OWNER,
@@ -65,6 +66,25 @@ def user_response(user: User, owner: User | None = None) -> dict:
         "email_verified": bool(user.email_verified),
         "company_email_domains": company_email_domains,
     }
+
+
+def is_employee(user: User) -> bool:
+    return user.role == ROLE_EMPLOYEE
+
+
+def scope_leads(query, user: User):
+    """Lead sorgusunu kullanıcının görebildikleriyle sınırlar: çalışan yalnızca kendine verilenleri görür."""
+    query = query.filter(Lead.user_id == get_org_id(user))
+    if is_employee(user):
+        query = query.filter(Lead.assigned_user_id == user.id)
+    return query
+
+
+def find_lead_or_404(db: Session, user: User, lead_id: int) -> Lead:
+    lead = scope_leads(db.query(Lead), user).filter(Lead.id == lead_id).first()
+    if not lead:
+        raise HTTPException(status_code=404, detail="Kayıt bulunamadı")
+    return lead
 
 
 def get_employee_or_404(db: Session, owner_id: int, employee_id: int) -> User:

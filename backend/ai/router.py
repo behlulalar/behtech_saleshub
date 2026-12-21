@@ -46,8 +46,10 @@ from ai.capabilities.summarize_lead import run_summarize_lead
 from ai.deps import (
     ai_is_configured,
     diagnosis_history_interpret_available,
+    check_lead_access,
     diagnosis_interpret_available,
     get_ai_context,
+    get_ai_lead_context,
     require_ai_enabled,
     require_chat_enabled,
 )
@@ -155,7 +157,7 @@ def set_ai_provider(body: ProviderChoice, db: Session = Depends(get_db), _user: 
 
 @router.get("/status", response_model=AiStatusResponse)
 def get_ai_status(
-    ctx: tuple[Session, object, int] = Depends(get_ai_context),
+    ctx: tuple[Session, object, int] = Depends(get_ai_lead_context),
 ):
     db, _user, org_id = ctx
     usage = usage_summary(db, org_id)
@@ -188,13 +190,14 @@ def get_ai_status(
 @router.post("/suggest-message", response_model=SuggestMessageResponse)
 def suggest_message(
     body: SuggestMessageRequest,
-    ctx: tuple[Session, object, int] = Depends(get_ai_context),
+    ctx: tuple[Session, object, int] = Depends(get_ai_lead_context),
 ):
     require_ai_enabled()
     if not ai_is_configured():
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="AI yapılandırılmıyor")
 
     db, user, org_id = ctx
+    check_lead_access(db, user, body.lead_id)
     if body.template_id not in ("intro", "followUp", "demo", "meeting"):
         raise HTTPException(status_code=422, detail="Geçersiz template_id")
 
@@ -222,13 +225,14 @@ def suggest_message(
 @router.post("/summarize-lead", response_model=SummarizeLeadResponse)
 def summarize_lead(
     body: SummarizeLeadRequest,
-    ctx: tuple[Session, object, int] = Depends(get_ai_context),
+    ctx: tuple[Session, object, int] = Depends(get_ai_lead_context),
 ):
     require_ai_enabled()
     if not ai_is_configured():
         raise HTTPException(status_code=503, detail="AI yapılandırılmıyor")
 
     db, user, org_id = ctx
+    check_lead_access(db, user, body.lead_id)
     try:
         summary, insights, run_id = run_summarize_lead(
             db,

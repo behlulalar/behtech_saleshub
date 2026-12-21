@@ -1,5 +1,8 @@
 import { ANALYTICS_VIEWS, type AnalyticsView, type IntelligenceView } from './types';
 
+/** Bütün sektörlerdeki müşteriler; sunucu aynı değeri kategori yerine kabul eder. */
+export const ALL_LEADS_VIEW = '_all';
+
 /**
  * Menüde tek kapı, sayfanın üstünde sekme olan sayfa grupları.
  * "Asistan": sohbet, teşhis, öneriler, şirket özeti, araştırmacı.

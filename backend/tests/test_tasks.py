@@ -41,7 +41,7 @@ def db(monkeypatch):
     monkeypatch.setattr(automation, "local_today", lambda: TODAY)
     monkeypatch.setattr(
         dashboard, "build_dashboard",
-        lambda _db, _org: {"bugunku_gorevler_liste": [{"isletme_adi": "Alaz Kuaför"}],
+        lambda _db, _org, assigned_to=None: {"bugunku_gorevler_liste": [{"isletme_adi": "Alaz Kuaför"}],
                            "yaklasan_takipler": [{"isletme_adi": "X", "days_until": 1}, {"isletme_adi": "Y", "days_until": 3}]},
     )
     yield s
