@@ -170,9 +170,6 @@ def test_employee_selection_becomes_pending_requests_and_approval_keeps_google_d
         "places": [{**PLACES[0], "low_digital_presence": True}, PLACES[1]],
     }
 
-    forbidden = client.post("/api/leads/discover/import", json=payload, headers=_auth(emp_token))
-    assert forbidden.status_code == 403
-
     res = client.post("/api/leads/discover/request", json=payload, headers=_auth(emp_token))
     assert res.status_code == 200, res.text
     assert res.json() == {"created": 2, "skipped": 0}
@@ -221,6 +218,29 @@ def test_employee_selection_becomes_pending_requests_and_approval_keeps_google_d
         db.close()
     dup_res = client.post(f"/api/lead-requests/{dup_id}/approve", headers=_auth(owner_token))
     assert dup_res.status_code == 409
+
+
+def test_employee_import_goes_straight_to_own_list(client, org):
+    owner, employee = org
+    db = SessionLocal()
+    try:  # sahibindeki kayıt: çalışan eklemeye kalkınca el değiştirmez
+        db.add(Lead(user_id=owner.id, category="kuafor", isletme_adi="Kırmızı", google_place_id="place-b"))
+        db.commit()
+    finally:
+        db.close()
+    payload = {"category": "kuafor", "city": "Sakarya", "places": PLACES}
+    res = client.post("/api/leads/discover/import", json=payload, headers=_auth(_token(employee)))
+    assert res.status_code == 200, res.text
+    assert (res.json()["created"], res.json()["updated"], res.json()["skipped"]) == (1, 0, 1)
+
+    db = SessionLocal()
+    try:
+        leads = {x.google_place_id: x for x in db.query(Lead).filter(Lead.user_id == owner.id)}
+        assert leads["place-a"].assigned_user_id == employee.id
+        assert leads["place-b"].assigned_user_id is None
+        assert leads["place-b"].isletme_adi == "Kırmızı"
+    finally:
+        db.close()
 
 
 def test_owner_cannot_use_request_endpoint(client, org):

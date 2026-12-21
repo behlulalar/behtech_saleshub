@@ -63,6 +63,8 @@ ACTIVITY_LABELS = {
     "teklif_verildi": "teklif verildi",
     "gorusme_yapildi": "görüşme yapıldı",
     "telefon_gorusmesi": "telefon görüşmesi",
+    "arama_cevapsiz": "arandı, ulaşılamadı",
+    "ziyaret": "ziyaret",
     "gorusme_planlandi": "görüşme planlandı",
     "cevap_geldi": "müşteri yazdı",
     "diger": "not",
@@ -246,7 +248,8 @@ def select_candidates(db: Session, org_id: int, today: Optional[date] = None,
     paused = paused_category_ids(db, org_id)
     leads = (
         db.query(Lead)
-        .filter(Lead.user_id == org_id, Lead.durum.notin_(EXCLUDED_STATUSES))
+        # Çalışana verilen müşteriyi çalışan takip eder; sahibine ayrıca öneri düşmez.
+        .filter(Lead.user_id == org_id, Lead.assigned_user_id.is_(None), Lead.durum.notin_(EXCLUDED_STATUSES))
         .all()
     )
     if not leads:

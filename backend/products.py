@@ -5,7 +5,7 @@
 - Silme yok: ürün arşivlenir; eski tekliflerde adı görünmeye devam eder.
 - Teklif: lead'e ürün + süre + fiyat + tarih bağlanır. Fiyat verilmezse katalog fiyatı yazılır; indirimli fiyat
   elle girilebilir. Teklif anındaki fiyat saklanır, katalog sonradan değişse de teklif değişmez.
-- Fiyatlar hassas bilgi: katalog ve teklif uçları yalnızca şirket sahibine açık (lead yanıtında çalışana gizlenir).
+- Katalogu yalnızca şirket sahibi düzenler. Çalışan katalogu okur ve kendine verilen müşteriye teklif girer.
 """
 
 from __future__ import annotations
@@ -20,9 +20,10 @@ from sqlalchemy.orm import Session
 
 from activities import log_activity
 from app_timezone import local_today
+from auth import verify_token
 from database import Lead, Product, ProductPrice, User, get_db
 from intelligence.business_events import OFFER_SENT, emit_business_event
-from roles import get_org_id, require_owner
+from roles import find_lead_or_404, get_org_id, require_owner
 
 router = APIRouter()
 lead_offer_router = APIRouter()
@@ -161,7 +162,7 @@ def _set_prices(db: Session, product: Product, prices: list[PriceIn]) -> None:
 def list_products(
     include_archived: bool = Query(False),
     db: Session = Depends(get_db),
-    user: User = Depends(require_owner),
+    user: User = Depends(verify_token),
 ):
     q = db.query(Product).filter(Product.organization_id == get_org_id(user))
     if not include_archived:
@@ -241,17 +242,10 @@ def lead_offer(db: Session, lead: Lead) -> OfferOut | None:
     )
 
 
-def _lead_or_404(db: Session, org_id: int, lead_id: int) -> Lead:
-    lead = db.query(Lead).filter(Lead.id == lead_id, Lead.user_id == org_id).first()
-    if not lead:
-        raise HTTPException(status_code=404, detail="Kayıt bulunamadı")
-    return lead
-
-
 @lead_offer_router.put("/{lead_id}/offer", response_model=OfferOut)
-def set_lead_offer(lead_id: int, data: OfferIn, db: Session = Depends(get_db), user: User = Depends(require_owner)):
+def set_lead_offer(lead_id: int, data: OfferIn, db: Session = Depends(get_db), user: User = Depends(verify_token)):
     org_id = get_org_id(user)
-    lead = _lead_or_404(db, org_id, lead_id)
+    lead = find_lead_or_404(db, user, lead_id)
     product = _product_or_404(db, org_id, data.product_id)
     if product.archived_at is not None:
         raise HTTPException(status_code=400, detail="Arşivlenmiş ürün teklif edilemez")
@@ -288,8 +282,8 @@ def set_lead_offer(lead_id: int, data: OfferIn, db: Session = Depends(get_db), u
 
 
 @lead_offer_router.delete("/{lead_id}/offer", status_code=204)
-def clear_lead_offer(lead_id: int, db: Session = Depends(get_db), user: User = Depends(require_owner)):
-    lead = _lead_or_404(db, get_org_id(user), lead_id)
+def clear_lead_offer(lead_id: int, db: Session = Depends(get_db), user: User = Depends(verify_token)):
+    lead = find_lead_or_404(db, user, lead_id)
     lead.teklif_urun_id = None
     lead.teklif_sure_ay = None
     lead.teklif_fiyat = None

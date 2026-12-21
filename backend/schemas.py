@@ -75,6 +75,7 @@ class ResetPasswordRequest(BaseModel):
 
 
 class UserResponse(BaseModel):
+    id: int
     username: str
     email: str
     role: str = "owner"
@@ -253,8 +254,11 @@ class LeadPaymentCreate(BaseModel):
 class LeadResponse(LeadBase):
     id: int
     category: str
-    # Ürün kataloğundan yapılandırılmış teklif (products.OfferOut); çalışana gizlenir.
+    # Ürün kataloğundan yapılandırılmış teklif (products.OfferOut).
     offer: Optional[dict] = None
+    assigned_user_id: Optional[int] = None
+    assignee_name: str = ""
+    maps_url: str = ""
     tags: list[TagResponse] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
@@ -557,6 +561,8 @@ class ActivityResponse(BaseModel):
     message_variant: Optional[str] = None
     message_body: Optional[str] = None
     channel: Optional[str] = None
+    actor_user_id: Optional[int] = None
+    actor_name: str = ""
 
     class Config:
         from_attributes = True

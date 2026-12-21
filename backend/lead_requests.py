@@ -158,6 +158,8 @@ def approve_lead_request(db: Session, owner: User, request_id: int) -> Lead:
         longitude=request.longitude,
         google_rating=request.google_rating,
         google_rating_count=request.google_rating_count,
+        assigned_user_id=requester.id if requester else None,
+        assigned_at=datetime.utcnow() if requester else None,
         **lead_payload,
     )
     db.add(lead)

@@ -239,7 +239,7 @@ def _apply_reply(db: Session, msg: OutreachMessage, lead: Lead, text: str, at: d
     if wants_demo and lead.durum != "Olumsuz":
         db.add(
             Task(
-                organization_id=lead.user_id, created_by_user_id=lead.user_id, assignee_user_id=lead.user_id,
+                organization_id=lead.user_id, created_by_user_id=lead.user_id, assignee_user_id=lead.assigned_user_id or lead.user_id,
                 lead_id=lead.id, title=f"{lead.isletme_adi.strip()} — demo videosunu gönder"[:255],
                 description=f"WhatsApp'tan yazdı: “{snippet}”", due_date=local_today(), priority="yuksek", source=TASK_SOURCE,
             )

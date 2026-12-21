@@ -383,17 +383,17 @@ def test_diagnoses_api_owner_and_employee(client):
 
     try:
         with patch("intelligence.router.compute_diagnoses", return_value=payload):
-            for role in ("owner", "employee"):
+            for role, expected in (("owner", 200), ("employee", 403)):
                 app.dependency_overrides[verify_token] = lambda r=role: _override_user(r)
                 app.dependency_overrides[get_db] = _db
                 res = client.get(
                     "/api/intelligence/diagnoses",
                     headers={"Authorization": "Bearer test"},
                 )
-                assert res.status_code == 200, role
-                body = res.json()
-                assert body["items"] == []
-                assert body["period_type"] == "monthly"
+                assert res.status_code == expected, role
+                if expected == 200:
+                    assert res.json()["items"] == []
+                    assert res.json()["period_type"] == "monthly"
     finally:
         settings.diagnosis_engine_enabled = prev
         app.dependency_overrides.clear()

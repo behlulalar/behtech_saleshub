@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from app_timezone import local_today
 from auth import verify_token
 from database import Board, BoardColumn, Lead, Task, User, get_db
-from roles import get_org_id
+from roles import get_org_id, is_employee, scope_leads
 
 router = APIRouter()
 
@@ -250,8 +250,8 @@ def _check_assignee(db: Session, org_id: int, assignee_id: int) -> None:
         raise HTTPException(status_code=400, detail="Görev yalnızca ekibinizden birine atanabilir")
 
 
-def _check_lead(db: Session, org_id: int, lead_id: int) -> None:
-    if not db.query(Lead.id).filter(Lead.id == lead_id, Lead.user_id == org_id).first():
+def _check_lead(db: Session, user: User, lead_id: int) -> None:
+    if not scope_leads(db.query(Lead.id), user).filter(Lead.id == lead_id).first():
         raise HTTPException(status_code=400, detail="Müşteri bulunamadı")
 
 
@@ -353,7 +353,7 @@ def today_view(db: Session = Depends(get_db), user: User = Depends(verify_token)
     outs = _outs(db, rows)
     by_id = {o.id: o for o in outs}
 
-    dashboard = build_dashboard(db, get_org_id(user))
+    dashboard = build_dashboard(db, get_org_id(user), assigned_to=user.id if is_employee(user) else None)
     tomorrow_followups = [i for i in (dashboard.get("yaklasan_takipler") or []) if i.get("days_until") == 1]
     return {
         "date": today.isoformat(),
@@ -372,7 +372,7 @@ def create_task(body: TaskCreate, db: Session = Depends(get_db), user: User = De
     if assignee != user.id:
         _check_assignee(db, org_id, assignee)
     if body.lead_id is not None:
-        _check_lead(db, org_id, body.lead_id)
+        _check_lead(db, user, body.lead_id)
     board_id, column_id = _resolve_place(db, user, body.board_id, body.column_id)
     open_count = (
         db.query(Task)
@@ -420,7 +420,7 @@ def update_task(task_id: int, body: TaskUpdate, db: Session = Depends(get_db), u
     if body.clear_lead:
         task.lead_id = None
     elif body.lead_id is not None:
-        _check_lead(db, org_id, body.lead_id)
+        _check_lead(db, user, body.lead_id)
         task.lead_id = body.lead_id
     if body.clear_board:
         task.board_id, task.column_id, task.position = None, None, 0

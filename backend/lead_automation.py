@@ -2,6 +2,10 @@ from app_timezone import local_today
 from database import Lead
 from text_format import normalize_lead_text_fields
 
+VALID_STATUSES = {
+    "Yeni", "İletişime Geçildi", "Takip Bekliyor", "Demo Gönderildi", "Görüşme Planlandı",
+    "Teklif Verildi", "Müşteri", "Olumsuz", "Cevap Yok",
+}
 DEMO_EARLY_STATUSES = {"Yeni", "İletişime Geçildi", "Takip Bekliyor", "Cevap Yok"}
 
 

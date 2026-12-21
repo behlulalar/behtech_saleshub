@@ -5,7 +5,6 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from auth import verify_token
 from database import User, get_db
 from intelligence.action_proposals import (
     create_proposal_from_lead,
@@ -55,7 +54,7 @@ def get_intelligence_kpis(
     period: str = Query(default="monthly", pattern="^(daily|weekly|monthly)$"),
     date: Optional[str] = Query(default=None, description="YYYY-MM-DD veya monthly için YYYY-MM"),
     db: Session = Depends(get_db),
-    user: User = Depends(verify_token),
+    user: User = Depends(require_owner),
 ):
     org_id = get_org_id(user)
     anchor: date | None = None
@@ -65,9 +64,6 @@ def get_intelligence_kpis(
         anchor = parse_report_anchor(period, date, None)
 
     include_revenue = (user.account_type or "company") == "company"
-    if user.role == "employee":
-        owner = db.query(User).filter(User.id == org_id).first()
-        include_revenue = bool(owner and (owner.account_type or "company") == "company")
 
     data = compute_kpis(db, org_id, period_type=period, anchor=anchor, include_revenue=include_revenue)
     return IntelligenceKpisResponse(**data)
@@ -78,7 +74,7 @@ def get_intelligence_insights(
     limit: int = Query(default=20, ge=1, le=50),
     refresh_org: bool = Query(default=False),
     db: Session = Depends(get_db),
-    user: User = Depends(verify_token),
+    user: User = Depends(require_owner),
 ):
     org_id = get_org_id(user)
     if refresh_org:
@@ -104,7 +100,7 @@ def get_intelligence_diagnoses(
     ),
     severity: Optional[str] = Query(default=None, pattern="^(low|medium|high|critical)$"),
     db: Session = Depends(get_db),
-    user: User = Depends(verify_token),
+    user: User = Depends(require_owner),
 ):
     if not settings.diagnosis_engine_enabled:
         raise HTTPException(status_code=404, detail="Diagnosis Engine etkin değil")

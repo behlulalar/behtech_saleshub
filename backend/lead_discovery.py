@@ -646,7 +646,9 @@ def import_discovered_leads(
     category: str,
     places: list[dict[str, Any]],
     city: str,
+    assigned_to: int | None = None,
 ) -> dict[str, Any]:
+    """`assigned_to`: ekleyen çalışan. Yeni kayıtlar ona verilir; başkasındaki kayda dokunulmaz."""
     _ensure_category_not_paused(db, user_id, category)
     by_place, by_phone = existing_lead_index(db, user_id)
     created = 0
@@ -665,6 +667,10 @@ def import_discovered_leads(
         existing = by_place.get(place_id)
         if not existing and phone_norm:
             existing = by_phone.get(phone_norm)
+
+        if existing and assigned_to is not None and existing.assigned_user_id != assigned_to:
+            skipped += 1
+            continue
 
         if existing:
             existing.google_place_id = place_id
@@ -695,6 +701,8 @@ def import_discovered_leads(
             longitude=place.get("longitude"),
             google_rating=place.get("rating"),
             google_rating_count=place.get("rating_count"),
+            assigned_user_id=assigned_to,
+            assigned_at=datetime.utcnow() if assigned_to is not None else None,
             **payload,
         )
         db.add(lead)
