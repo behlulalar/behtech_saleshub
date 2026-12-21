@@ -32,18 +32,19 @@ def format_hitap(yetkili: str, isletme_adi: str) -> str:
     raw = (yetkili or "").strip()
     if not raw:
         return (isletme_adi or "").strip() or "Merhaba"
-    without = re.sub(r"\s+bey$", "", raw, flags=re.I).strip()
+    title = "hanım" if re.search(r"\s+han[ıiIİ]m$", raw, flags=re.I) else "bey"
+    without = re.sub(r"\s+(bey|han[ıiIİ]m)$", "", raw, flags=re.I).strip()
     first = (without.split() or [without])[0].strip()
     if not first:
         return "Merhaba"
-    return f"{_tr_upper(first[0])}{_tr_lower(first[1:])} bey"
+    return f"{_tr_upper(first[0])}{_tr_lower(first[1:])} {title}"
 
 
 def format_salamlama(yetkili: str, isletme_adi: str) -> str:
     hitap = format_hitap(yetkili, isletme_adi)
     if hitap == "Merhaba":
         return "Merhaba"
-    return "Merhaba " + re.sub(r"\sbey$", " Bey", hitap)
+    return "Merhaba " + re.sub(r"\s(bey|hanım)$", lambda m: f" {m.group(1).capitalize()}", hitap)
 
 
 def fill_template(body: str, *, yetkili: str, isletme_adi: str, sehir: str, personel_adi: str) -> str:

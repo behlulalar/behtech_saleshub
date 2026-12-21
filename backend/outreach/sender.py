@@ -38,7 +38,7 @@ def sent_today(db: Session, org_id: int, day_iso: str) -> int:
         .filter(
             OutreachMessage.organization_id == org_id,
             OutreachMessage.batch_date == day_iso,
-            OutreachMessage.status.in_(("sent", "replied")),
+            OutreachMessage.status.in_(("sending", "sent", "replied")),
         )
         .count()
     )
@@ -125,7 +125,7 @@ def send_due(
         if client.connection_state() != "open":
             return _result("bağlı değil")
         if not client.is_registered(msg.phone):
-            msg.status, msg.error = "skipped", "Numara WhatsApp'ta kayıtlı değil"
+            msg.status, msg.error = "skipped", planner.NOT_ON_WHATSAPP
             db.commit()
             return _result("atlandı", message_id=msg.id, reason=msg.error)
     except EvolutionError as exc:  # ön kontrol hatası: mesaj denenmedi, bir sonraki dakikada yeniden bakılır
