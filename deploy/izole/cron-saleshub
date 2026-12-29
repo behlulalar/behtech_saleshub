@@ -1,4 +1,4 @@
-# SalesHub — yedek, WhatsApp kayıt temizliği, mesaj hattı göndericisi. Ajanlar ve özet e-postaları BİLEREK kapalı.
+# SalesHub — yedek, WhatsApp kayıt temizliği, mesaj hattı göndericisi, ajan takvimi. Özet e-postaları BİLEREK kapalı.
 CRON_TZ=Europe/Istanbul
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
@@ -7,3 +7,5 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 */5 * * * * root /opt/behtech-sales-hub/izole/evolution-temizle.sh >> /var/log/saleshub-evolution.log 2>&1
 # Yalnızca uygulamada modu "açık" olan hat için gönderir; saat ve sınırları uygulama denetler.
 * * * * * root flock -n /run/saleshub-outreach.lock docker exec saleshub_backend python jobs/run_outreach.py >> /var/log/saleshub-outreach.log 2>&1
+# Takvimi gelen ve uygulamada kapalı olmayan ajanları çalıştırır.
+*/15 * * * * root flock -n /run/saleshub-agents.lock docker exec saleshub_backend python jobs/run_agents.py --due >> /var/log/saleshub-agents.log 2>&1
