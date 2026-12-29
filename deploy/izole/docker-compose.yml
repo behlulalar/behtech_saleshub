@@ -37,7 +37,7 @@ services:
       - /opt/behtech-sales-hub/uploads:/app/uploads
     ports:
       - "127.0.0.1:18080:8000"
-    networks: [saleshub]
+    networks: [saleshub, evolution]
     depends_on:
       db: {condition: service_healthy}
     mem_limit: 700m
@@ -51,10 +51,75 @@ services:
       retries: 3
       start_period: 40s
 
+  # WhatsApp bağlantısı: yalnızca SalesHub'ın. Port dışarı açılmaz; CRM veritabanının ağına giremez.
+  evolution_db:
+    image: postgres:16-alpine
+    container_name: saleshub_evolution_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: evolution
+      POSTGRES_USER: evolution
+      POSTGRES_PASSWORD: ${EVOLUTION_DB_PASSWORD:?EVOLUTION_DB_PASSWORD gerekli (evolution-kur.sh üretir)}
+    volumes:
+      - evolution_pgdata:/var/lib/postgresql/data
+    networks: [evolution_db]
+    mem_limit: 256m
+    cpus: 0.5
+    logging: *log
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U evolution -d evolution"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  evolution:
+    image: evoapicloud/evolution-api:v2.3.7@sha256:1bd8afc4a6cf48822e6cf02469aeae7bd35a12a6b616eacd1291926307f4d339
+    container_name: saleshub_evolution
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Istanbul
+      SERVER_URL: http://saleshub_evolution:8080
+      AUTHENTICATION_API_KEY: ${EVOLUTION_ADMIN_KEY:?EVOLUTION_ADMIN_KEY gerekli (evolution-kur.sh üretir)}
+      AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES: "false"
+      DATABASE_ENABLED: "true"
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://evolution:${EVOLUTION_DB_PASSWORD}@saleshub_evolution_db:5432/evolution?schema=public
+      DATABASE_CONNECTION_CLIENT_NAME: saleshub
+      DATABASE_SAVE_DATA_INSTANCE: "true"
+      DATABASE_SAVE_DATA_NEW_MESSAGE: "true"
+      DATABASE_SAVE_MESSAGE_UPDATE: "true"
+      DATABASE_SAVE_DATA_CONTACTS: "true"
+      DATABASE_SAVE_DATA_CHATS: "true"
+      DATABASE_SAVE_DATA_HISTORIC: "true"
+      CACHE_REDIS_ENABLED: "false"
+      CACHE_LOCAL_ENABLED: "true"
+      DEL_INSTANCE: "false"
+      TELEMETRY_ENABLED: "false"
+      LOG_LEVEL: ERROR,WARN
+      LOG_BAILEYS: error
+    volumes:
+      - evolution_instances:/evolution/instances
+    networks: [evolution, evolution_db]
+    depends_on:
+      evolution_db: {condition: service_healthy}
+    mem_limit: 1g
+    cpus: 1.0
+    security_opt: ["no-new-privileges:true"]
+    logging: *log
+
 networks:
   saleshub:
     name: saleshub_net
+  evolution:
+    name: saleshub_evolution_net
+  evolution_db:
+    name: saleshub_evolution_db_net
+    internal: true
 
 volumes:
   pgdata:
     name: saleshub_pgdata
+  evolution_pgdata:
+    name: saleshub_evolution_pgdata
+  evolution_instances:
+    name: saleshub_evolution_instances
