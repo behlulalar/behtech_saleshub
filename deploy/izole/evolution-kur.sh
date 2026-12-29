@@ -60,7 +60,7 @@ kod, _ = istek("GET", f"/instance/connectionState/{ornek}")
 if kod == 404:
     kod, _ = istek("POST", "/instance/create", {
         "instanceName": ornek, "token": token, "integration": "WHATSAPP-BAILEYS", "qrcode": False,
-        "groupsIgnore": True, "rejectCall": False, "readMessages": False, "alwaysOnline": False, "syncFullHistory": True,
+        "groupsIgnore": True, "rejectCall": False, "readMessages": False, "alwaysOnline": False, "syncFullHistory": False,
     })
     if kod not in (200, 201):
         raise SystemExit(f"HATA: örnek açılamadı ({kod})")
