@@ -88,7 +88,8 @@ sekmeli gruplar `frontend/src/navGroups.ts`.
 > [deploy/izole/](../deploy/izole/), yedekler [deploy/BACKUP.md](../deploy/BACKUP.md). Aşağıdaki tablo ve "Canlıya alma
 > sırası"ndaki `ssh demo`, systemd ve cron bilgileri **eski sunucuya aittir**, uygulama.
 > Aynı sunucuda Berber çalışıyor (`/opt/berber`, `berber_*`, `gdrive_berber`): **hiçbirine dokunma.**
-> Mesaj hattı, ajanlar ve özet e-postaları yeni sunucuda bilerek kapalı.
+> Mesaj hattı ve özet e-postaları yeni sunucuda bilerek kapalı. Ajanlardan yalnız müşteri avcısı açık (her gün 04:00; berber: Düzce,
+> Kocaeli, Bursa). Google Places anahtarı 29 Aralık'ta 403 ACCESS_DENIED verdi; düzelene kadar aday gelmez.
 > **Evolution (WhatsApp):** SalesHub'ın kendi konteynerleri `saleshub_evolution` + `saleshub_evolution_db`; dışarıya port açmaz,
 > CRM veritabanına ve Berber'e erişemez. Kurulum `izole/evolution-kur.sh` (yeniden çalıştırılabilir), QR uygulamadan okutulur.
 > Yönetici anahtarı `izole/.env`'de, uygulama yalnız kendi örneğinin anahtarını bilir (`backend.env`).
