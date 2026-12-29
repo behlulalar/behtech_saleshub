@@ -93,8 +93,12 @@ sekmeli gruplar `frontend/src/navGroups.ts`.
 > CRM veritabanına ve Berber'e erişemez. Kurulum `izole/evolution-kur.sh` (yeniden çalıştırılabilir), QR uygulamadan okutulur.
 > Yönetici anahtarı `izole/.env`'de, uygulama yalnız kendi örneğinin anahtarını bilir (`backend.env`).
 > WhatsApp oturumu gece yedeğine girmez; kaybolursa QR yeniden okutulur.
-> **Mesaj hattını açmadan önce:** veritabanı 27 Ekim yedeğinden kuruldu, eski sunucudan giden 67 mesajın kaydı yok. O kişiler
-> işaretlenmeden hat açılırsa aynı işletmelere yeniden yazılır. `deploy/run-outreach.sh` Docker'da çalışmaz (venv ister).
+> SalesHub numarası 29 Aralık'ta bağlandı; eski sohbetler de geldi. Groq ve Google Places anahtarları tanımlı.
+> **Eski mesajlar:** WhatsApp geçmişinde 30 Kasım–24 Aralık arasında 134 kişiye tanıtım mesajı var. 14–24 Aralık'takiler (63)
+> CRM'deki tarihli kayıtlarla gün gün uyuşuyor. 30 Kasım–9 Aralık'taki 71 mesaj kişi kişi eşleştirilemedi (WhatsApp numara yerine
+> gizli kimlik veriyor); 28 Aralık'ta yüklenen "Mesaj doğrulanmadı" / "kayıtsız sohbet" notlu kayıtlar bunlar olabilir.
+> CRM'de "Yeni" durumunda berber yok, hat yalnız "Yeni"lere yazar. Risk, avcının CRM'de olmayan eski bir kişiyi yeniden bulmasıdır.
+> **Mesaj hattı hâlâ kapalı:** ayarı ve şablonu yok; `deploy/run-outreach.sh` Docker'da çalışmaz (venv ister).
 > **Servis anahtarları:** `ssh -t berbersaas /opt/behtech-sales-hub/izole/anahtar-ekle.sh` (gizli giriş; Groq ve Google Places).
 > Canlı sayım: `ssh berbersaas 'docker exec saleshub_db psql -U behtech_crm_user -d behtech_crm_db -Atc "select count(*) from leads"'`
 > (29 Aralık: **589**).
