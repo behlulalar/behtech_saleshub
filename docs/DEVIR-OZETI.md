@@ -88,7 +88,7 @@ sekmeli gruplar `frontend/src/navGroups.ts`.
 > [deploy/izole/](../deploy/izole/), yedekler [deploy/BACKUP.md](../deploy/BACKUP.md). Aşağıdaki tablo ve "Canlıya alma
 > sırası"ndaki `ssh demo`, systemd ve cron bilgileri **eski sunucuya aittir**, uygulama.
 > Aynı sunucuda Berber çalışıyor (`/opt/berber`, `berber_*`, `gdrive_berber`): **hiçbirine dokunma.**
-> Mesaj hattı, ajanlar ve özet e-postaları yeni sunucuda bilerek kapalı; yalnız yedek cron'u var.
+> Mesaj hattı, ajanlar ve özet e-postaları yeni sunucuda bilerek kapalı.
 > **Evolution (WhatsApp):** SalesHub'ın kendi konteynerleri `saleshub_evolution` + `saleshub_evolution_db`; dışarıya port açmaz,
 > CRM veritabanına ve Berber'e erişemez. Kurulum `izole/evolution-kur.sh` (yeniden çalıştırılabilir), QR uygulamadan okutulur.
 > Yönetici anahtarı `izole/.env`'de, uygulama yalnız kendi örneğinin anahtarını bilir (`backend.env`).
@@ -98,7 +98,10 @@ sekmeli gruplar `frontend/src/navGroups.ts`.
 > CRM'deki tarihli kayıtlarla gün gün uyuşuyor. 30 Kasım–9 Aralık'taki 71 mesaj kişi kişi eşleştirilemedi (WhatsApp numara yerine
 > gizli kimlik veriyor); 28 Aralık'ta yüklenen "Mesaj doğrulanmadı" / "kayıtsız sohbet" notlu kayıtlar bunlar olabilir.
 > CRM'de "Yeni" durumunda berber yok, hat yalnız "Yeni"lere yazar. Risk, avcının CRM'de olmayan eski bir kişiyi yeniden bulmasıdır.
-> **Mesaj hattı hâlâ kapalı:** ayarı ve şablonu yok; `deploy/run-outreach.sh` Docker'da çalışmaz (venv ister).
+> **Mesaj hattı hâlâ kapalı:** ayarı ve şablonu yok. Dakikalık gönderici yeni sunucuda kurulu (`/etc/cron.d/saleshub`), uygulamada
+> hat açılana kadar bir şey göndermez. Eski `deploy/run-outreach.sh` Docker'da kullanılmaz.
+> **WhatsApp kaydı sınırlı (sahip kararı):** rehber, sohbet listesi ve geçmiş kaydedilmez; `izole/evolution-temizle.sh` 5 dakikada bir
+> tanıtım mesajı yazmadığımız kişilerin mesajlarını siler (eski 134 sohbet `saleshub.sakla` listesinde).
 > **Servis anahtarları:** `ssh -t berbersaas /opt/behtech-sales-hub/izole/anahtar-ekle.sh` (gizli giriş; Groq ve Google Places).
 > Canlı sayım: `ssh berbersaas 'docker exec saleshub_db psql -U behtech_crm_user -d behtech_crm_db -Atc "select count(*) from leads"'`
 > (29 Aralık: **589**).
