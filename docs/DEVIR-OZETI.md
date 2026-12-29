@@ -83,6 +83,15 @@ sekmeli gruplar `frontend/src/navGroups.ts`.
 
 ## 1. Altyapı
 
+> **29 Aralık 2026 — sunucu değişti.** Canlı sistem artık `ssh berbersaas` üzerinde, `/opt/behtech-sales-hub` altında
+> Docker ile çalışıyor: `saleshub_backend` (`127.0.0.1:18080`) ve `saleshub_db` (Postgres 16). Kurulum dosyaları
+> [deploy/izole/](../deploy/izole/), yedekler [deploy/BACKUP.md](../deploy/BACKUP.md). Aşağıdaki tablo ve "Canlıya alma
+> sırası"ndaki `ssh demo`, systemd ve cron bilgileri **eski sunucuya aittir**, uygulama.
+> Aynı sunucuda Berber çalışıyor (`/opt/berber`, `berber_*`, `gdrive_berber`): **hiçbirine dokunma.**
+> Mesaj hattı, ajanlar ve özet e-postaları yeni sunucuda bilerek kapalı; yalnız yedek cron'u var.
+> Canlı sayım: `ssh berbersaas 'docker exec saleshub_db psql -U behtech_crm_user -d behtech_crm_db -Atc "select count(*) from leads"'`
+> (29 Aralık: **589**).
+
 | Konu | Değer |
 |---|---|
 | Depo | `~/Desktop/musteri_takip_programi` (GitHub `behlulalar/behtech_saleshub`, `main` = canlı) |

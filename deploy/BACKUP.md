@@ -1,5 +1,40 @@
 # BehTech Sales Hub — Yedekleme (Google Drive)
 
+## Güncel kurulum (29 Aralık 2026'dan beri)
+
+Canlı sistem `berbersaas` sunucusunda, Berber'den izole çalışır. Yedeği tek betik alır: `deploy/izole/yedek.sh`.
+
+| | |
+|---|---|
+| **Zaman** | 03:00 yedek, 09:00 kontrol (İstanbul) — `/etc/cron.d/saleshub` |
+| **Sunucudaki yedekler** | `/opt/behtech-sales-hub/yedekler`, 14 gün |
+| **Drive klasörü** | `SalesHub_Yedekleri_2026` (otomatik silme yok) |
+| **rclone bağlantısı** | `gdrive_saleshub`, kapsam `drive.file` |
+| **rclone ayar dosyası** | `/opt/behtech-sales-hub/rclone/rclone.conf` (600) |
+| **Günlük** | `/var/log/saleshub-yedek.log` |
+
+- Her gece döküm geçici bir veritabanına yüklenip müşteri sayısı karşılaştırılır. Hata olursa e-posta gider.
+- **Berber'in `/root/.config/rclone/rclone.conf` dosyasına ve `gdrive_berber` bağlantısına dokunma.** Elle rclone
+  çalıştırırken her zaman SalesHub'ın dosyasını ver.
+- **Açık iş:** bağlantı rclone'un ortak Google istemcisini kullanıyor; rclone bunun 2026 içinde kapatılacağını
+  bildiriyor. SalesHub'a ait bir `client_id` ile yeniden bağlanılmalı. `drive.file` izni istemci başına geçerli
+  olduğundan, ortak istemci başka rclone kurulumlarının oluşturduğu klasörleri de görebiliyor; kendi istemcimiz
+  bunu da ayırır. Yeni istemci bugünkü klasörü göremeyebilir, geçişten sonra `yedek.sh kontrol` çalıştır.
+- Eski yedekler (27 Ekim 2026'ya kadar) Drive'da `saleshub_yedekleri` klasöründe duruyor.
+
+Son yedekleri indirme:
+
+```bash
+export RCLONE_CONFIG=/opt/behtech-sales-hub/rclone/rclone.conf
+rclone copy gdrive_saleshub:SalesHub_Yedekleri_2026 /root/geri-yukleme --max-age 26h
+```
+
+Canlının üzerine yükleme; önce `saleshub_db` içinde geçici bir veritabanına yükleyip kontrol et.
+
+---
+
+## Eski kurulum (artık kullanılmıyor)
+
 Berber sisteminizdeki **`randevu_yedekleri`** mantığının aynısı: dump dosyası doğrudan Drive'daki klasöre gider.
 
 ## Hesap ve klasör
