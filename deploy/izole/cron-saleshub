@@ -1,0 +1,6 @@
+# SalesHub — yalnızca yedek. Mesaj hattı, ajanlar ve özet e-postaları BİLEREK kapalı (eksik dönem tamamlanana kadar).
+CRON_TZ=Europe/Istanbul
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+0 3 * * * root /opt/behtech-sales-hub/izole/yedek.sh >> /var/log/saleshub-yedek.log 2>&1
+0 9 * * * root /opt/behtech-sales-hub/izole/yedek.sh kontrol >> /var/log/saleshub-yedek.log 2>&1
