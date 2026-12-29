@@ -89,6 +89,13 @@ sekmeli gruplar `frontend/src/navGroups.ts`.
 > sırası"ndaki `ssh demo`, systemd ve cron bilgileri **eski sunucuya aittir**, uygulama.
 > Aynı sunucuda Berber çalışıyor (`/opt/berber`, `berber_*`, `gdrive_berber`): **hiçbirine dokunma.**
 > Mesaj hattı, ajanlar ve özet e-postaları yeni sunucuda bilerek kapalı; yalnız yedek cron'u var.
+> **Evolution (WhatsApp):** SalesHub'ın kendi konteynerleri `saleshub_evolution` + `saleshub_evolution_db`; dışarıya port açmaz,
+> CRM veritabanına ve Berber'e erişemez. Kurulum `izole/evolution-kur.sh` (yeniden çalıştırılabilir), QR uygulamadan okutulur.
+> Yönetici anahtarı `izole/.env`'de, uygulama yalnız kendi örneğinin anahtarını bilir (`backend.env`).
+> WhatsApp oturumu gece yedeğine girmez; kaybolursa QR yeniden okutulur.
+> **Mesaj hattını açmadan önce:** veritabanı 27 Ekim yedeğinden kuruldu, eski sunucudan giden 67 mesajın kaydı yok. O kişiler
+> işaretlenmeden hat açılırsa aynı işletmelere yeniden yazılır. `deploy/run-outreach.sh` Docker'da çalışmaz (venv ister).
+> **Servis anahtarları:** `ssh -t berbersaas /opt/behtech-sales-hub/izole/anahtar-ekle.sh` (gizli giriş; Groq ve Google Places).
 > Canlı sayım: `ssh berbersaas 'docker exec saleshub_db psql -U behtech_crm_user -d behtech_crm_db -Atc "select count(*) from leads"'`
 > (29 Aralık: **589**).
 
